@@ -155,7 +155,7 @@ src="https://www.facebook.com/tr?id=1869366867779995&ev=PageView&noscript=1"
   </div>
 
   <div class="section">
-    <div id="adminApiBox" hidden style="margin-bottom:24px"><div class="section-title">🔑 APIs cadastradas</div><button class="btn" onclick="loadAdminApis()">Atualizar</button> <button class="btn" onclick="document.getElementById('adminApiBox').hidden=true">Fechar</button><div id="adminApiList" style="margin-top:12px"></div></div><div class="section-title">📊 Indicadores da plataforma</div>
+    <div id="adminApiBox" hidden style="margin-bottom:24px"><div class="section-title">🔑 APIs cadastradas — Saldos Spot</div><button class="btn" onclick="loadAdminApis()">Atualizar</button> <button class="btn" onclick="document.getElementById('adminApiBox').hidden=true">Fechar</button><div id="adminApiList" style="margin-top:12px"></div></div><div class="section-title">📊 Indicadores da plataforma</div>
     <div class="two">
       <div class="panel">
         <div class="panel-head"><b>Clientes por plano</b><span>assinaturas ativas</span></div>
@@ -317,25 +317,29 @@ async function api(url,options={}){
 
 async function loadAdminApis(){
  const box=document.getElementById("adminApiBox"), list=document.getElementById("adminApiList");
- box.hidden=false; list.textContent="Carregando...";
- box.scrollIntoView({behavior:"smooth",block:"center"});
+ box.hidden=false;list.textContent="Carregando APIs e saldos...";
+ box.scrollIntoView({behavior:"smooth",block:"start"});
  try{
  const d=await api("/api/admin/binance-accounts");
  list.replaceChildren();
+ const table=document.createElement("table");table.style.width="100%";table.style.minWidth="760px";
+ const head=table.createTHead().insertRow();
+ for(const label of ["ID / Conta Binance","Titular","Status","USDT livre","USDT bloqueado","Negociação","Ações"]){const th=document.createElement("th");th.textContent=label;head.append(th);}
+ const body=table.createTBody();
+ const jobs=[];
  for(const a of d.accounts||[]){
- const row=document.createElement("div");row.className="card";row.style.marginBottom="8px";
- const title=document.createElement("div");title.textContent="#"+a.id+" · "+(a.name||"Sem nome")+" · "+(a.active?"Ativa":"Inativa");
- const owner=document.createElement("div");owner.className="small";owner.textContent=(a.owner_name||"")+" · "+(a.owner_email||"");
- const btn=document.createElement("button");btn.className="btn";btn.textContent="Editar nome";btn.onclick=async()=>{
- const name=prompt("Nome da API",a.name||"");if(!name||!name.trim())return;
- try{await api("/api/admin/binance-accounts/"+encodeURIComponent(a.id),{method:"PATCH",body:JSON.stringify({name:name.trim()})});await loadAdminApis();}catch(e){alert(e.message);}
- };
- const balance=document.createElement("div");balance.className="small";balance.textContent="Saldo Spot USDT: não consultado";
- const check=document.createElement("button");check.className="btn";check.textContent="Consultar saldo";check.style.marginLeft="8px";
- check.onclick=async()=>{check.disabled=true;balance.textContent="Consultando Binance...";try{const b=await api("/api/admin/binance-accounts/"+encodeURIComponent(a.id)+"/balance");balance.textContent="USDT livre: "+Number(b.free).toLocaleString("pt-BR",{maximumFractionDigits:8})+" · Bloqueado: "+Number(b.locked).toLocaleString("pt-BR",{maximumFractionDigits:8})+" · Negociação: "+(b.canTrade?"habilitada":"desabilitada");}catch(e){balance.textContent=e.message;}finally{check.disabled=false;}};
- row.append(title,owner,balance,btn,check);list.append(row);
+ const row=body.insertRow();
+ const cell=(value)=>{const td=row.insertCell();td.textContent=value;return td;};
+ cell("#"+a.id+" · "+(a.name||"Sem nome"));cell((a.owner_name||"")+" · "+(a.owner_email||""));cell(a.active?"Ativa":"Inativa");
+ const free=cell("—"),locked=cell("—"),trade=cell("Não consultado"),actions=cell("");
+ const edit=document.createElement("button");edit.className="btn";edit.textContent="Editar nome";
+ edit.onclick=async()=>{const name=prompt("Nome da API",a.name||"");if(!name||!name.trim())return;try{await api("/api/admin/binance-accounts/"+encodeURIComponent(a.id),{method:"PATCH",body:JSON.stringify({name:name.trim()})});await loadAdminApis();}catch(e){alert(e.message);}};
+ const check=document.createElement("button");check.className="btn";check.textContent="Consultar saldo";
+ const refresh=async()=>{check.disabled=true;trade.textContent="Consultando...";try{const b=await api("/api/admin/binance-accounts/"+encodeURIComponent(a.id)+"/balance");const fmt=n=>Number(n).toLocaleString("pt-BR",{maximumFractionDigits:8});free.textContent=fmt(b.free);locked.textContent=fmt(b.locked);trade.textContent=b.canTrade?"Habilitada":"Desabilitada";}catch(e){free.textContent="—";locked.textContent="—";trade.textContent=e.message;}finally{check.disabled=false;}};
+ check.onclick=refresh;actions.append(edit,check);
  }
- if(!list.children.length)list.textContent="Nenhuma API cadastrada.";
+ const wrap=document.createElement("div");wrap.style.overflowX="auto";wrap.append(table);list.append(wrap);
+ if(!body.rows.length)list.textContent="Nenhuma API cadastrada.";
  }catch(e){list.textContent=e.message;}
 }
 

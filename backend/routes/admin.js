@@ -617,4 +617,23 @@ router.patch("/binance-accounts/:id",authMiddleware,async(req,res)=>{
   }catch(e){res.status(500).json({error:"Não foi possível atualizar a API."});}
 });
 
+
+router.get("/binance-accounts/:id/balance",authMiddleware,async(req,res)=>{
+  if(!isAdmin(req))return deny(res);
+  const id=Number(req.params.id);
+  if(!Number.isSafeInteger(id)||id<=0)return res.status(400).json({error:"Conta inválida."});
+  try{
+    const q=await db.query("SELECT id,user_id,api_key_encrypted,api_secret_encrypted FROM binance_accounts WHERE id=$1",[id]);
+    const a=q.rows[0];
+    if(!a)return res.status(404).json({error:"Conta não encontrada."});
+    // Saldos privados somente para o próprio titular.
+    if(String(a.user_id)!==String(req.user?.id||req.user?.userId))return res.status(403).json({error:"Saldo privado: requer autorização do titular."});
+    const cryptoService=require("../services/cryptoService");
+    const Binance=require("binance-api-node").default;
+    const client=Binance({apiKey:cryptoService.decrypt(a.api_key_encrypted),apiSecret:cryptoService.decrypt(a.api_secret_encrypted),recvWindow:10000});
+    const info=await client.accountInfo();
+    const usdt=(info.balances||[]).find(b=>b.asset==="USDT");
+    res.json({success:true,free:Number(usdt?.free||0),locked:Number(usdt?.locked||0),canTrade:info.canTrade===true});
+  }catch(e){res.status(502).json({error:"Não foi possível consultar a Binance. Verifique conexão e permissões."});}
+});
 module.exports = router;

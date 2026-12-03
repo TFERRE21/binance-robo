@@ -324,18 +324,18 @@ async function loadAdminApis(){
  list.replaceChildren();
  const table=document.createElement("table");table.style.width="100%";table.style.minWidth="760px";
  const head=table.createTHead().insertRow();
- for(const label of ["ID / Conta Binance","Titular","Status","USDT livre","USDT bloqueado","Negociação","Ações"]){const th=document.createElement("th");th.textContent=label;head.append(th);}
+ for(const label of ["ID / Conta Binance","Titular","Status","USDT livre","USDT bloqueado","Patrimônio estimado","Criptomoedas Spot","Negociação","Ações"]){const th=document.createElement("th");th.textContent=label;head.append(th);}
  const body=table.createTBody();
  const jobs=[];
  for(const a of d.accounts||[]){
  const row=body.insertRow();
  const cell=(value)=>{const td=row.insertCell();td.textContent=value;return td;};
  cell("#"+a.id+" · "+(a.name||"Sem nome"));cell((a.owner_name||"")+" · "+(a.owner_email||""));cell(a.active?"Ativa":"Inativa");
- const free=cell("—"),locked=cell("—"),trade=cell("Não consultado"),actions=cell("");
+ const free=cell("—"),locked=cell("—"),total=cell("—"),assets=cell("—"),trade=cell("Não consultado"),actions=cell("");
  const edit=document.createElement("button");edit.className="btn";edit.textContent="Editar nome";
  edit.onclick=async()=>{const name=prompt("Nome da API",a.name||"");if(!name||!name.trim())return;try{await api("/api/admin/binance-accounts/"+encodeURIComponent(a.id),{method:"PATCH",body:JSON.stringify({name:name.trim()})});await loadAdminApis();}catch(e){alert(e.message);}};
  const check=document.createElement("button");check.className="btn";check.textContent="Consultar saldo";
- const refresh=async()=>{check.disabled=true;trade.textContent="Consultando...";try{const b=await api("/api/admin/binance-accounts/"+encodeURIComponent(a.id)+"/balance");const fmt=n=>Number(n).toLocaleString("pt-BR",{maximumFractionDigits:8});free.textContent=fmt(b.free);locked.textContent=fmt(b.locked);trade.textContent=b.canTrade?"Habilitada":"Desabilitada";}catch(e){free.textContent="—";locked.textContent="—";trade.textContent=e.message;}finally{check.disabled=false;}};
+ const refresh=async()=>{check.disabled=true;trade.textContent="Consultando...";try{const b=await api("/api/admin/binance-accounts/"+encodeURIComponent(a.id)+"/balance");const fmt=n=>Number(n).toLocaleString("pt-BR",{maximumFractionDigits:8});free.textContent=fmt(b.free);locked.textContent=fmt(b.locked);total.textContent=fmt(b.totalUSDT)+" USDT"+(b.unpriced?" (parcial)":"");assets.replaceChildren();for(const a of b.assets||[]){const line=document.createElement("div");line.textContent=a.asset+" · Livre: "+fmt(a.free)+" · Bloqueado: "+fmt(a.locked)+" · "+(a.valueUSDT===null?"Sem cotação":fmt(a.valueUSDT)+" USDT");assets.append(line);}if(!assets.children.length)assets.textContent="Sem ativos";trade.textContent=b.canTrade?"Habilitada":"Desabilitada";}catch(e){free.textContent="—";locked.textContent="—";total.textContent="—";assets.textContent="—";trade.textContent=e.message;}finally{check.disabled=false;}};
  check.onclick=refresh;actions.append(edit,check);
  }
  const wrap=document.createElement("div");wrap.style.overflowX="auto";wrap.append(table);list.append(wrap);

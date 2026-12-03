@@ -125,6 +125,7 @@ src="https://www.facebook.com/tr?id=1869366867779995&ev=PageView&noscript=1"
   <div class="logo">Cripto<span>Pro</span> <small style="font-size:10px;color:#8492a4">ADMINISTRADOR</small></div>
   <div class="header-right">
     <div class="online"><span class="dot"></span> SISTEMA ONLINE</div>
+    <button type="button" class="btn" id="adminApiHeaderBtn" style="background:#f0c52e;color:#071019;border-color:#f0c52e" onclick="loadAdminApis()">🔑 Gerenciar APIs</button>
     <button class="btn" onclick="location.href='/index.html'">← Painel</button>
     <button class="btn" onclick="logout()">↪ Sair</button>
   </div>
@@ -148,7 +149,7 @@ src="https://www.facebook.com/tr?id=1869366867779995&ev=PageView&noscript=1"
     <div class="card"><div class="card-top"><span class="label">Receita mensal</span><span class="icon">💰</span></div><div class="value" id="revenue">—</div><div class="small">Assinaturas ativas</div></div>
     <div class="card"><div class="card-top"><span class="label">Visitas ao site</span><span class="icon">👁️</span></div><div class="value" id="visits">—</div><div class="small">Contador será ativado no próximo passo</div></div>
     <div class="card"><div class="card-top"><span class="label">Robôs</span><span class="icon">🤖</span></div><div class="value" id="running">—</div><div class="small" id="robotsDetail">—</div></div>
-    <div class="card"><div class="card-top"><span class="label">APIs Binance</span><span class="icon">🔑</span></div><div class="value" id="apis">—</div><div class="small" id="apiDetail">—</div><button class="btn" style="margin-top:10px" onclick="loadAdminApis()">Gerenciar APIs →</button></div>
+    <div class="card"><div class="card-top"><span class="label">APIs Binance</span><span class="icon">🔑</span></div><div class="value" id="apis">—</div><div class="small" id="apiDetail">—</div><button type="button" class="btn" id="adminApiCardBtn" style="display:block!important;visibility:visible!important;margin-top:10px;background:#f0c52e;color:#071019" onclick="loadAdminApis()">Gerenciar APIs →</button></div>
     <div class="card"><div class="card-top"><span class="label">Pendentes</span><span class="icon">⏳</span></div><div class="value" id="pending">—</div><div class="small">Pagamentos pendentes</div></div>
     <div class="card"><div class="card-top"><span class="label">Expiradas / canceladas</span><span class="icon">📌</span></div><div class="value" id="inactiveSubs">—</div><div class="small">Assinaturas não ativas</div></div>
   </div>

@@ -597,4 +597,24 @@ router.patch("/support/tickets/:id/status", authMiddleware, async (req, res) => 
 });
 
 
+
+router.get("/binance-accounts", authMiddleware, async (req,res)=>{
+  if(!isAdmin(req)) return deny(res);
+  try {
+    const result=await db.query(`SELECT a.id,a.user_id,a.name,a.active,a.updated_at,u.name AS owner_name,u.email AS owner_email FROM binance_accounts a JOIN users u ON u.id=a.user_id ORDER BY a.id DESC`);
+    res.json({success:true,accounts:result.rows});
+  } catch(e){res.status(500).json({success:false,error:"Não foi possível listar as APIs."});}
+});
+router.patch("/binance-accounts/:id",authMiddleware,async(req,res)=>{
+  if(!isAdmin(req)) return deny(res);
+  const id=Number(req.params.id), name=String(req.body?.name||"").trim();
+  if(!Number.isSafeInteger(id)||id<=0||!name||name.length>120) return res.status(400).json({error:"Dados inválidos."});
+  try {
+    const result=await db.query("UPDATE binance_accounts SET name=$1,updated_at=NOW() WHERE id=$2 RETURNING id,name,active",[name,id]);
+    if(!result.rows.length)return res.status(404).json({error:"API não encontrada."});
+    console.info("[ADMIN API] rename", {admin:req.user.id,account:id});
+    res.json({success:true,account:result.rows[0]});
+  }catch(e){res.status(500).json({error:"Não foi possível atualizar a API."});}
+});
+
 module.exports = router;

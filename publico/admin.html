@@ -330,7 +330,10 @@ async function loadAdminApis(){
  const name=prompt("Nome da API",a.name||"");if(!name||!name.trim())return;
  try{await api("/api/admin/binance-accounts/"+encodeURIComponent(a.id),{method:"PATCH",body:JSON.stringify({name:name.trim()})});await loadAdminApis();}catch(e){alert(e.message);}
  };
- row.append(title,owner,btn);list.append(row);
+ const balance=document.createElement("div");balance.className="small";balance.textContent="Saldo Spot USDT: não consultado";
+ const check=document.createElement("button");check.className="btn";check.textContent="Consultar saldo";check.style.marginLeft="8px";
+ check.onclick=async()=>{check.disabled=true;balance.textContent="Consultando Binance...";try{const b=await api("/api/admin/binance-accounts/"+encodeURIComponent(a.id)+"/balance");balance.textContent="USDT livre: "+Number(b.free).toLocaleString("pt-BR",{maximumFractionDigits:8})+" · Bloqueado: "+Number(b.locked).toLocaleString("pt-BR",{maximumFractionDigits:8})+" · Negociação: "+(b.canTrade?"habilitada":"desabilitada");}catch(e){balance.textContent=e.message;}finally{check.disabled=false;}};
+ row.append(title,owner,balance,btn,check);list.append(row);
  }
  if(!list.children.length)list.textContent="Nenhuma API cadastrada.";
  }catch(e){list.textContent=e.message;}

@@ -148,13 +148,13 @@ src="https://www.facebook.com/tr?id=1869366867779995&ev=PageView&noscript=1"
     <div class="card"><div class="card-top"><span class="label">Receita mensal</span><span class="icon">💰</span></div><div class="value" id="revenue">—</div><div class="small">Assinaturas ativas</div></div>
     <div class="card"><div class="card-top"><span class="label">Visitas ao site</span><span class="icon">👁️</span></div><div class="value" id="visits">—</div><div class="small">Contador será ativado no próximo passo</div></div>
     <div class="card"><div class="card-top"><span class="label">Robôs</span><span class="icon">🤖</span></div><div class="value" id="running">—</div><div class="small" id="robotsDetail">—</div></div>
-    <div class="card"><div class="card-top"><span class="label">APIs Binance</span><span class="icon">🔑</span></div><div class="value" id="apis">—</div><div class="small" id="apiDetail">—</div></div>
+    <div class="card"><div class="card-top"><span class="label">APIs Binance</span><span class="icon">🔑</span></div><div class="value" id="apis">—</div><div class="small" id="apiDetail">—</div><button class="btn" style="margin-top:10px" onclick="loadAdminApis()">Gerenciar APIs →</button></div>
     <div class="card"><div class="card-top"><span class="label">Pendentes</span><span class="icon">⏳</span></div><div class="value" id="pending">—</div><div class="small">Pagamentos pendentes</div></div>
     <div class="card"><div class="card-top"><span class="label">Expiradas / canceladas</span><span class="icon">📌</span></div><div class="value" id="inactiveSubs">—</div><div class="small">Assinaturas não ativas</div></div>
   </div>
 
   <div class="section">
-    <div class="section-title">📊 Indicadores da plataforma</div>
+    <div id="adminApiBox" hidden style="margin-bottom:24px"><div class="section-title">🔑 APIs cadastradas</div><button class="btn" onclick="loadAdminApis()">Atualizar</button> <button class="btn" onclick="document.getElementById('adminApiBox').hidden=true">Fechar</button><div id="adminApiList" style="margin-top:12px"></div></div><div class="section-title">📊 Indicadores da plataforma</div>
     <div class="two">
       <div class="panel">
         <div class="panel-head"><b>Clientes por plano</b><span>assinaturas ativas</span></div>
@@ -311,6 +311,28 @@ async function api(url,options={}){
   const d=await r.json().catch(()=>({}));
   if(!r.ok) throw new Error(d.message||d.error||d.erro||"Erro ao consultar o servidor.");
   return d;
+}
+
+
+async function loadAdminApis(){
+ const box=document.getElementById("adminApiBox"), list=document.getElementById("adminApiList");
+ box.hidden=false; list.textContent="Carregando...";
+ box.scrollIntoView({behavior:"smooth",block:"center"});
+ try{
+ const d=await api("/api/admin/binance-accounts");
+ list.replaceChildren();
+ for(const a of d.accounts||[]){
+ const row=document.createElement("div");row.className="card";row.style.marginBottom="8px";
+ const title=document.createElement("div");title.textContent="#"+a.id+" · "+(a.name||"Sem nome")+" · "+(a.active?"Ativa":"Inativa");
+ const owner=document.createElement("div");owner.className="small";owner.textContent=(a.owner_name||"")+" · "+(a.owner_email||"");
+ const btn=document.createElement("button");btn.className="btn";btn.textContent="Editar nome";btn.onclick=async()=>{
+ const name=prompt("Nome da API",a.name||"");if(!name||!name.trim())return;
+ try{await api("/api/admin/binance-accounts/"+encodeURIComponent(a.id),{method:"PATCH",body:JSON.stringify({name:name.trim()})});await loadAdminApis();}catch(e){alert(e.message);}
+ };
+ row.append(title,owner,btn);list.append(row);
+ }
+ if(!list.children.length)list.textContent="Nenhuma API cadastrada.";
+ }catch(e){list.textContent=e.message;}
 }
 
 async function loadDashboard(){

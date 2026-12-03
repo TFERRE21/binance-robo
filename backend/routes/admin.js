@@ -633,7 +633,14 @@ router.get("/binance-accounts/:id/balance",authMiddleware,async(req,res)=>{
     const client=Binance({apiKey:cryptoService.decrypt(a.api_key_encrypted),apiSecret:cryptoService.decrypt(a.api_secret_encrypted),recvWindow:10000});
     const info=await client.accountInfo();
     const usdt=(info.balances||[]).find(b=>b.asset==="USDT");
-    res.json({success:true,free:Number(usdt?.free||0),locked:Number(usdt?.locked||0),canTrade:info.canTrade===true});
+    const prices=await client.prices();
+    const assets=(info.balances||[]).filter(b=>Number(b.free)>0||Number(b.locked)>0).map(b=>{
+      const free=Number(b.free||0),locked=Number(b.locked||0);
+      const direct=Number(prices[b.asset+"USDT"]),inverse=Number(prices["USDT"+b.asset]);
+      const price=b.asset==="USDT"?1:direct>0?direct:inverse>0?1/inverse:null;
+      return {asset:b.asset,free,locked,valueUSDT:price===null?null:(free+locked)*price};
+    });
+    res.json({success:true,free:Number(usdt?.free||0),locked:Number(usdt?.locked||0),canTrade:info.canTrade===true,assets,totalUSDT:assets.reduce((s,b)=>s+(b.valueUSDT??0),0),unpriced:assets.filter(b=>b.valueUSDT===null).length});
   }catch(e){res.status(502).json({error:"Não foi possível consultar a Binance. Verifique conexão e permissões."});}
 });
 module.exports = router;

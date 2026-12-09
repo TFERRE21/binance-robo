@@ -1081,7 +1081,12 @@ async function quickReservedUsdt(client,userId,accountId,excludeRobotId=null){
   return rate>0?totalBrl/rate:0;
 }
 
+async function hasOperationalAccess(userId){
+ const r=await db.query(`SELECT u.id FROM users u WHERE u.id=$1 AND u.active=true AND (u.created_at>NOW()-INTERVAL '72 hours' OR EXISTS(SELECT 1 FROM subscriptions s WHERE s.user_id=u.id AND s.status='ACTIVE' AND COALESCE(s.payment_provider,'')<>'TRIAL' AND (s.expires_at IS NULL OR s.expires_at>NOW())))`,[userId]);
+ return r.rows.length>0;
+}
 async function buy(userId,account,config,symbol,robotId=1){
+  if(!await hasOperationalAccess(userId))throw new Error('Teste encerrado ou plano vencido: novas compras bloqueadas.');
   const client=clientFor(account);
   const info=await client.exchangeInfo();
   const si=info.symbols.find(s=>s.symbol===symbol);
@@ -1729,6 +1734,7 @@ async function loop(userId,accountId,robotId=1){
         /*
          * 2. VERIFICA QUANTAS OPERAÃÃES ESTÃO ABERTAS
          */
+        if(!await hasOperationalAccess(userId)){await sleep(15000);continue;}
         const limit=Math.max(
           1,
           Number(config.max_operations)||1

@@ -2387,6 +2387,8 @@ router.post("/trial", authMiddleware, async (req, res) => {
       });
     }
 
+    const eligibility=await db.query("SELECT id FROM users WHERE id=$1 AND active=true AND created_at>NOW()-INTERVAL '72 hours'",[userId]);
+    if(!eligibility.rows.length)return res.status(403).json({success:false,message:"O período gratuito de 72 horas desde o cadastro terminou."});
     // Verifica se o usuário já utilizou o teste anteriormente
     const trialAnterior = await db.query(
       `
@@ -2453,7 +2455,7 @@ router.post("/trial", authMiddleware, async (req, res) => {
         NOW(),
         NOW(),
         NOW(),
-        NOW() + INTERVAL '3 days'
+        (SELECT created_at + INTERVAL '72 hours' FROM users WHERE id=$1)
       )
       RETURNING
         id,

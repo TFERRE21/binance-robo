@@ -1,4 +1,5 @@
 const db = require("./db");
+const pushReceipts = require("./pushReceipt");
 
 let webpush = null;
 try {
@@ -48,6 +49,7 @@ async function createSchema() {
     attempts INTEGER NOT NULL DEFAULT 1, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY(user_id,slot)
   )`);
+  await pushReceipts.ensureSchema();
   configurePush();
 }
 
@@ -95,7 +97,7 @@ function validPushSubscription(subscription) {
 
 async function pushStatus(userId,endpoint=null){
   const r=await db.query('SELECT COUNT(*)::int AS devices, COUNT(*) FILTER (WHERE endpoint=$2)::int AS current FROM push_subscriptions WHERE user_id=$1',[userId,endpoint]);
-  return {configured:pushConfigured(),devices:Number(r.rows[0]?.devices||0),currentDevice:Number(r.rows[0]?.current||0)>0};
+  return {configured:pushConfigured(),devices:Number(r.rows[0]?.devices||0),currentDevice:Number(r.rows[0]?.current||0)>0,latest:await pushReceipts.latest(userId,endpoint)};
 }
 
 async function savePushSubscription(userId, subscription) {
@@ -120,7 +122,16 @@ async function removePushSubscription(userId, endpoint) {
   );
 }
 
+function truncateUtf8(value,limit=2450){
+  let text=String(value||"");
+  if(Buffer.byteLength(text,"utf8")<=limit)return text;
+  let out="",size=0;
+  for(const char of text){const bytes=Buffer.byteLength(char,"utf8");if(size+bytes>limit-45)break;out+=char;size+=bytes;}
+  return out+"… Abra o painel para o resumo completo.";
+}
+
 async function sendPush(userId, payload, {endpoint=null}={}) {
+  await ensureSchema();
   if (!pushConfigured()) {
     return { sent: false, reason: "push_not_configured" };
   }
@@ -137,22 +148,27 @@ async function sendPush(userId, payload, {endpoint=null}={}) {
 
   let sent = 0;
   const errors = [];
+  const receipts = [];
 
   for (const row of r.rows) {
+    let receipt=null;
     try {
       if(!validPushSubscription(row.subscription_json)){
         await db.query("DELETE FROM push_subscriptions WHERE id=$1",[row.id]);
         errors.push({reason:"subscription_invalid"});continue;
       }
-      await webpush.sendNotification(
+      receipt=await pushReceipts.create(userId,row.id);
+      receipts.push(receipt.id);
+      const response=await webpush.sendNotification(
         row.subscription_json,
         JSON.stringify({
-          title: payload.title,
-          body: payload.body,
-          icon: "/favicon.ico",
-          badge: "/favicon.ico",
+          title: truncateUtf8(payload.title,160),
+          body: truncateUtf8(payload.body),
+          icon: "/icons/criptopro-192.png",
+          badge: "/icons/criptopro-badge.png",
           url: payload.url || "/index.html",
-          tag: payload.tag || "criptopro-alert-"+Date.now()
+          tag: payload.tag || "criptopro-alert-"+Date.now(),
+          receipt
         }),
         {
           TTL: Math.min(14400,Math.max(60,Number(payload.ttl)||3600)),
@@ -161,9 +177,12 @@ async function sendPush(userId, payload, {endpoint=null}={}) {
         }
       );
       sent++;
+      try{await pushReceipts.providerResult(receipt.id,{status:response?.statusCode||201});}
+      catch(e){console.warn("[PUSH] comprovante de aceitação indisponível",e.message);}
     } catch (e) {
       const status = Number(e.statusCode || 0);
       const message = String(e.message || e);
+      if(receipt)await pushReceipts.providerResult(receipt.id,{status:status||null,error:status===404||status===410?"subscription_expired":status===401||status===403?"vapid_rejected":status===413?"payload_too_large":status===429?"rate_limited":"provider_error"}).catch(()=>{});
       if (status === 404 || status === 410) {
         await db.query("DELETE FROM push_subscriptions WHERE id=$1", [row.id]);
         errors.push({status, reason:"subscription_expired"});
@@ -179,7 +198,7 @@ async function sendPush(userId, payload, {endpoint=null}={}) {
     count: sent,
     subscriptions: r.rows.length,
     reason: sent > 0 ? null : (r.rows.length ? "push_delivery_failed" : "no_active_push_subscription"),
-    errors
+    errors,receipts
   };
 }
 
@@ -323,5 +342,6 @@ module.exports = {
   cleanPhone,
   pushStatus,
   pushConfigured,
-  validPushSubscription
+  validPushSubscription,
+  truncateUtf8
 };

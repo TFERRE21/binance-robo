@@ -4,6 +4,9 @@
 <!-- CRIPTOPRO BUILD 2026-10-06-BRL01 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icons/criptopro-192.png">
+<meta name="theme-color" content="#101827">
 <title>CriptoPro — Automação Binance e Criptomoedas</title>
 <meta name="description" content="CriptoPro é uma plataforma de automação e gerenciamento de operações em criptomoedas, com integração à Binance e painel de controle online.">
 <meta name="google-adsense-account" content="ca-pub-6472882150880001">
@@ -1143,10 +1146,15 @@ select.plan-locked{
   </div>
   <div class="notification-actions">
     <button id="saveNotificationButton" type="button">💾 SALVAR NOTIFICAÇÕES</button>
-    <button id="enablePushButton" type="button">📲 ATIVAR NESTE APARELHO</button><button id="testNotificationButton" type="button">🔔 TESTAR RESUMO</button>
+    <button id="enablePushButton" type="button">📲 ATIVAR NESTE APARELHO</button>
+    <button id="reconnectPushButton" type="button">Reconectar aparelho</button>
+    <button id="testLocalPushButton" type="button">Testar no Android</button>
+    <button id="testPushDeliveryButton" type="button">Testar recebimento</button>
+    <button id="testNotificationButton" type="button">🔔 TESTAR RESUMO</button>
   </div>
   <div id="pushDeviceStatus" class="notification-message" role="status">Verificando aparelho...</div>
   <div id="notificationMessage" class="notification-message" role="status"></div>
+  <div id="pushReceiptStatus" class="notification-message" role="status"></div>
   <pre id="notificationPreview" hidden style="white-space:pre-wrap;overflow-wrap:anywhere;background:var(--soft,#f4f6f9);border:1px solid var(--line,#dbe3ef);color:var(--ink,#243045);padding:12px;border-radius:8px;font:12px/1.6 Arial,sans-serif;margin-top:10px"></pre>
 </section>
 <section id="accountPhoneCard" class="api-selector" >
@@ -4432,11 +4440,31 @@ init();
     const reg=await navigator.serviceWorker.getRegistration("/");
     return reg?reg.pushManager.getSubscription():null;
   }
+  function describeReceipt(receipt){
+    if(!receipt)return "Sem comprovante de entrega.";
+    const stamp=receipt.displayedAt||receipt.receivedAt||receipt.acceptedAt||receipt.createdAt;
+    const time=stamp?new Date(stamp).toLocaleTimeString("pt-BR"):"";
+    const lines={
+      displayed:"Android: notificação criada pelo navegador. Se não apareceu na barra, verifique notificações do Chrome, Não Perturbe e canais silenciosos.",
+      display_failed:"Android recebeu a mensagem, mas não conseguiu criar a notificação ("+(receipt.reason||"erro")+"). Verifique a permissão do navegador.",
+      received:"Mensagem recebida pelo navegador; aguardando exibição.",
+      accepted:"Provedor aceitou, mas o Android ainda não confirmou o recebimento.",
+      provider_failed:"Envio rejeitado pelo provedor ("+(receipt.providerStatus||receipt.reason||"erro")+"). Reconecte o aparelho.",
+      pending:"Aguardando resposta do provedor."
+    };
+    return (lines[receipt.phase]||"Situação desconhecida.")+(time?" · "+time:"");
+  }
+  function showReceipt(receipt){
+    const el=document.getElementById("pushReceiptStatus");
+    if(!el)return;
+    el.textContent=describeReceipt(receipt);
+    el.className="notification-message"+(receipt?.phase==="displayed"?" success":receipt?.phase==="display_failed"||receipt?.phase==="provider_failed"?" error":"");
+  }
   async function refreshDeviceStatus(){
     const el=document.getElementById("pushDeviceStatus");
     if(!el)return;
     if(!pushSupported()){
-      el.textContent="Este navegador não permite push. No iPhone, adicione o site à Tela de Início e abra por ela; no Android, use um navegador compatível.";
+      el.textContent="Este navegador não permite push. No iPhone, adicione o site à Tela de Início e abra por ela; no Android, use o Chrome.";
       return;
     }
     try{
@@ -4446,26 +4474,41 @@ init();
       if(!r.ok||!d.success)throw new Error(d.message||"Falha na verificação.");
       const device=Notification.permission==="denied"?"Permissão bloqueada nas configurações do navegador":d.currentDevice&&Notification.permission==="granted"?"Este aparelho está vinculado":"Este aparelho ainda não está vinculado";
       el.textContent=(d.configured?device:"Servidor de push não configurado")+" · "+d.devices+" aparelho(s) cadastrado(s)";
+      if(d.latest)showReceipt(d.latest);
     }catch(e){el.textContent="Não foi possível verificar o aparelho.";}
   }
-  async function enableCriptoProPush(){
-    if(!pushSupported())throw new Error("Navegador sem suporte ao push. No iPhone, adicione à Tela de Início e abra por ela.");
-    // Solicitar permissão imediatamente a partir do clique do usuário.
+  async function ensurePushWorker(){
+    const registration=await navigator.serviceWorker.register("/sw.js",{scope:"/",updateViaCache:"none"});
+    await registration.update().catch(()=>{});
+    const waiting=registration.installing||registration.waiting;
+    if(waiting&&waiting.state!=="activated"){
+      await new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>{waiting.removeEventListener("statechange",check);reject(new Error("Atualização do serviço de push demorou. Reabra o painel."));},15000);
+        function check(){
+          if(waiting.state==="activated"||waiting.state==="redundant"){clearTimeout(timer);waiting.removeEventListener("statechange",check);if(waiting.state==="redundant")reject(new Error("Não foi possível atualizar o serviço de notificações."));else resolve();}
+        }
+        waiting.addEventListener("statechange",check);check();
+      });
+    }
+    let timer;
+    return Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("Serviço de notificações não ativado. Reabra o painel.")),15000);})]).finally(()=>clearTimeout(timer));
+  }
+  async function enableCriptoProPush(force=false){
+    if(!pushSupported())throw new Error("Use o Chrome no Android ou o aplicativo da Tela de Início no iPhone.");
     const permission=Notification.permission==="granted"?"granted":await Notification.requestPermission();
-    if(permission!=="granted")throw new Error("Permita notificações nas configurações do navegador e tente novamente.");
+    if(permission!=="granted")throw new Error("Permita notificações do site e do Chrome nas configurações do Android.");
     const keyResponse=await notificationApi("/api/notifications/vapid-public-key");
     const keyData=await keyResponse.json();
     if(!keyResponse.ok||!keyData.success)throw new Error(keyData.message||"Push ainda não configurado no servidor.");
     const serverKey=uint8FromBase64Url(keyData.publicKey);
-    await navigator.serviceWorker.register("/sw.js?v=20261216-2",{updateViaCache:"none"});
-    let timer;
-    const registration=await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("Não foi possível ativar o serviço de notificações. Atualize a página.")),15000);})]).finally(()=>clearTimeout(timer));
+    const registration=await ensurePushWorker();
     let subscription=await registration.pushManager.getSubscription();
     const oldKey=subscription?.options?.applicationServerKey;
-    if(subscription&&(subscription.expirationTime&&subscription.expirationTime<=Date.now()||oldKey&&String(new Uint8Array(oldKey))!==String(serverKey))){
+    if(subscription&&(force||subscription.expirationTime&&subscription.expirationTime<=Date.now()||oldKey&&String(new Uint8Array(oldKey))!==String(serverKey))){
       const endpoint=subscription.endpoint;
       await subscription.unsubscribe();
-      await notificationApi("/api/notifications/push/unsubscribe",{method:"POST",body:JSON.stringify({endpoint})});
+      const removal=await notificationApi("/api/notifications/push/unsubscribe",{method:"POST",body:JSON.stringify({endpoint})});
+      if(!removal.ok)throw new Error("Não foi possível remover o vínculo anterior. Tente ativar novamente.");
       subscription=null;
     }
     if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:serverKey});
@@ -4473,21 +4516,45 @@ init();
     const d=await r.json();
     if(!r.ok||!d.success)throw new Error(d.message||"Não foi possível vincular o aparelho.");
     document.getElementById("notifyPush").checked=true;
-    notificationMessage("Aparelho vinculado. Toque em Testar resumo para conferir a recepção.","success");
+    notificationMessage(force?"Aparelho reconectado com nova inscrição. Toque em Testar recebimento.":"Aparelho vinculado. Toque em Testar recebimento.","success");
     await refreshDeviceStatus();
   }
-
-  async function testCriptoProNotification(){
+  async function testLocalNotification(){
+    if(!pushSupported())throw new Error("Use o Chrome no Android.");
+    const permission=Notification.permission==="granted"?"granted":await Notification.requestPermission();
+    if(permission!=="granted")throw new Error("O Chrome ou o Android está bloqueando a permissão de notificação.");
+    const registration=await ensurePushWorker();
+    await registration.showNotification("CriptoPro · Teste local",{body:"Teste direto do navegador, sem depender do servidor. Se aparecer, o Android permite notificações.",tag:"criptopro-local-"+Date.now(),icon:"/icons/criptopro-192.png",data:{url:"/index.html"}});
+    notificationMessage("O navegador criou o teste local. Se não estiver na barra de notificações, verifique os canais, as permissões e o modo Não Perturbe do Android.","success");
+  }
+  async function waitForReceipt(id){
+    if(!id)return;
+    for(let i=0;i<15;i++){
+      try{
+        const r=await notificationApi("/api/notifications/push/receipt/"+encodeURIComponent(id));
+        const d=await r.json();
+        if(r.ok&&d.receipt){showReceipt(d.receipt);if(["displayed","display_failed","provider_failed"].includes(d.receipt.phase))return;}
+      }catch(_){}
+      await new Promise(resolve=>setTimeout(resolve,2000));
+    }
+    // Não confundir aceitação do provedor com entrega. O status também
+    // será atualizado quando o cliente retornar ao painel.
+    const el=document.getElementById("pushReceiptStatus");
+    if(el)el.textContent+=" Ainda sem confirmação final. Aguarde ou reconecte e teste novamente.";
+  }
+  async function testCriptoProNotification(mode="push"){
     const subscription=await getLocalPushSubscription();
     if(!subscription||Notification.permission!=="granted")throw new Error("Ative as notificações neste aparelho antes de testar.");
+    await ensurePushWorker();
     const preview=document.getElementById("notificationPreview");
     if(preview){preview.hidden=true;preview.textContent="";}
-    notificationMessage("Consultando saldos e operações reais...","");
-    const r=await notificationApi("/api/notifications/test",{method:"POST",body:JSON.stringify({endpoint:subscription.endpoint})});
+    notificationMessage(mode==="summary"?"Consultando saldos e operações reais...":"Enviando teste ao aparelho vinculado...","");
+    const r=await notificationApi("/api/notifications/test",{method:"POST",body:JSON.stringify({endpoint:subscription.endpoint,mode})});
     const d=await r.json().catch(()=>({}));
-    if(preview&&d.preview){preview.textContent=d.preview;preview.hidden=false;}
-    if(!r.ok||!d.success){await refreshDeviceStatus();throw new Error(d.message||"Não foi possível enviar o resumo de teste.");}
-    notificationMessage(d.message,"success");
+    if(preview&&d.preview&&mode==="summary"){preview.textContent=d.preview;preview.hidden=false;}
+    if(!r.ok||!d.success){if(d.receiptId)await waitForReceipt(d.receiptId);throw new Error(d.message||"Não foi possível enviar o teste.");}
+    notificationMessage(d.message,"");
+    await waitForReceipt(d.receiptId);
     await refreshDeviceStatus();
   }
 
@@ -4508,8 +4575,11 @@ init();
       });
     }
     bind(save,saveCriptoProNotifications);
-    bind(enable,enableCriptoProPush);
-    bind(document.getElementById("testNotificationButton"),testCriptoProNotification);
+    bind(enable,()=>enableCriptoProPush(false));
+    bind(document.getElementById("reconnectPushButton"),()=>enableCriptoProPush(true));
+    bind(document.getElementById("testLocalPushButton"),testLocalNotification);
+    bind(document.getElementById("testPushDeliveryButton"),()=>testCriptoProNotification("push"));
+    bind(document.getElementById("testNotificationButton"),()=>testCriptoProNotification("summary"));
     loadCriptoProNotifications();
     refreshDeviceStatus();
     document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshDeviceStatus();});

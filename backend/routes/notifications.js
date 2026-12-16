@@ -2,10 +2,12 @@ const express = require("express");
 const authMiddleware = require("../middleware/auth");
 const notifications = require("../services/notificationService");
 const robotEngine = require("../services/robotEngine");
+const receipts = require("../services/pushReceipt");
 
 const router = express.Router();
 
 router.get("/vapid-public-key", authMiddleware, async (req,res) => {
+  try{await notifications.ensureSchema();}catch(_){return res.status(503).json({success:false,message:"Serviço de push indisponível."});}
   if (!notifications.pushConfigured()) return res.status(503).json({success:false,message:"Push ainda não configurado no servidor."});
   return res.json({success:true,publicKey:process.env.VAPID_PUBLIC_KEY});
 });
@@ -61,31 +63,44 @@ router.post("/push/unsubscribe", authMiddleware, async (req,res) => {
   }
 });
 
+// Recebimento assinado pelo nonce de cada mensagem; não requer sessão,
+// pois o service worker também executa enquanto o painel está fechado.
+router.post("/push/receipt",async(req,res)=>{
+  if(!receipts.validAck(req.body))return res.sendStatus(400);
+  try{await notifications.ensureSchema();await receipts.acknowledge(req.body);return res.status(204).end();}
+  catch(_){return res.sendStatus(503);}
+});
+
+router.get("/push/receipt/:id",authMiddleware,async(req,res)=>{
+  try{await notifications.ensureSchema();const result=await receipts.get(req.user.id,req.params.id);if(!result)return res.status(404).json({success:false});return res.json({success:true,receipt:result});}
+  catch(_){return res.status(503).json({success:false,message:"Comprovante indisponível."});}
+});
+
 router.post("/test", authMiddleware, async (req,res) => {
   try {
     await notifications.ensureSchema();
-
-    const resumo = await robotEngine.getNotificationSummary(req.user.id);
-    const body = robotEngine.formatNotificationSummary(resumo,{teste:true});
-
+    const endpoint=req.body?.endpoint;
+    if(typeof endpoint!=="string"||!endpoint)return res.status(400).json({success:false,message:"Ative as notificações neste aparelho antes do teste."});
+    const simple=req.body?.mode!=="summary";
+    // O teste de transporte não depende de consulta à Binance.
+    const body=simple?"CriptoPro: teste de entrega no seu Android. Se você viu este aviso, o navegador está recebendo as notificações.":robotEngine.formatNotificationSummary(await robotEngine.getNotificationSummary(req.user.id),{teste:true});
     const push=await notifications.sendPush(req.user.id,{
-      title:"🔔 Resumo CriptoPro — TESTE",
-      body,url:"/index.html",tag:"criptopro-resumo-teste-"+Date.now(),urgency:"high",ttl:3600
-    },{endpoint:req.body?.endpoint||null});
-    // A aceitação do provedor não prova a exibição pelo aparelho.
+      title:simple?"CriptoPro · Teste de notificação":"CriptoPro · Resumo de teste",
+      body,url:"/index.html",tag:"criptopro-teste-"+Date.now(),urgency:"high",ttl:3600
+    },{endpoint});
     const diagnostics={count:push.count||0,subscriptions:push.subscriptions||0,reason:push.reason||null,errors:(push.errors||[]).map(e=>({status:e.status,reason:e.reason}))};
     const messages={
       push_not_configured:"Notificações push não configuradas no servidor.",
-      push_disabled:"As notificações estão desativadas. Salve as preferências ou ative o celular.",
-      no_active_push_subscription:"Nenhum aparelho ativo. Abra o painel no celular e toque em Ativar neste aparelho.",
-      push_delivery_failed:"O serviço de push rejeitou a entrega. Reative as notificações neste aparelho."
+      push_disabled:"As notificações estão desativadas. Ative neste aparelho.",
+      no_active_push_subscription:"Nenhum vínculo ativo. Reconecte o aparelho.",
+      push_delivery_failed:"O provedor rejeitou o envio. Reconecte o aparelho e tente novamente."
     };
-    if(!push.sent)return res.status(400).json({success:false,message:messages[push.reason]||"Não foi possível enviar o teste.",diagnostics,preview:body});
-    return res.json({success:true,message:`Teste aceito pelo serviço de push para ${push.count} aparelho(s). Confira a notificação na tela do celular.`,diagnostics,preview:body});
-
+    const receiptId=push.receipts?.[0]||null;
+    if(!push.sent)return res.status(400).json({success:false,message:messages[push.reason]||"Não foi possível enviar o teste.",diagnostics,receiptId,preview:body});
+    return res.json({success:true,message:"Provedor aceitou o teste. Aguardando confirmação do aparelho.",diagnostics,receiptId,preview:body});
   } catch (error) {
-    console.error("NOTIFICATION TEST:",error);
-    return res.status(500).json({success:false,message:"Não foi possível gerar o resumo de teste: "+(error.message||"erro")});
+    console.error("NOTIFICATION TEST:",error.message);
+    return res.status(500).json({success:false,message:"Não foi possível enviar o teste de notificação."});
   }
 });
 

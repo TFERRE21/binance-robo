@@ -836,139 +836,15 @@ select.plan-locked{
 }
 </style>
 
-<style id="cp-theme-css-v2">
-/* CRIPTOPRO THEME V2 — visual only; does not alter existing functions */
-body.cp-light{
-  background:#f4f6f8 !important;
-  color:#17202a !important;
-}
-body.cp-light .header{
-  background:#ffffff !important;
-  border-bottom:1px solid #dfe4ea !important;
-  box-shadow:0 2px 12px rgba(20,30,45,.08) !important;
-}
-body.cp-light .logo{color:#17202a !important}
-body.cp-light .status{color:#667085 !important}
-body.cp-light .top-btn,
-body.cp-light .language{
-  background:#ffffff !important;
-  color:#273142 !important;
-  border-color:#d7dde5 !important;
-}
-body.cp-light .top-btn:hover{background:#eef2f6 !important}
-body.cp-light .logout{color:#c43f3f !important}
-body.cp-light .layout{background:#f4f6f8 !important}
-body.cp-light .main{background:#f4f6f8 !important}
-body.cp-light .sidebar{
-  background:#ffffff !important;
-  border-color:#dfe4ea !important;
-}
-body.cp-light .welcome h1,
-body.cp-light .chart-title,
-body.cp-light .operation-title,
-body.cp-light .section-title,
-body.cp-light .side-title,
-body.cp-light .module-title,
-body.cp-light .stat-value,
-body.cp-light .action-title,
-body.cp-light .limit-title,
-body.cp-light .api-selector-title,
-body.cp-light .operation-chart-title,
-body.cp-light .news-title,
-body.cp-light .robot-strategy-head-title,
-body.cp-light .api-account-name,
-body.cp-light .api-slot-title,
-body.cp-light .robot-slot-title{color:#17202a !important}
-body.cp-light .welcome p,
-body.cp-light .chart-sub,
-body.cp-light .side-sub,
-body.cp-light .stat-sub,
-body.cp-light .api-selector-help,
-body.cp-light .selected-account,
-body.cp-light .module-desc,
-body.cp-light .action-desc,
-body.cp-light .operation-chart-sub,
-body.cp-light .operation-chart-status,
-body.cp-light .chart-status,
-body.cp-light .limit-row,
-body.cp-light .api-account-info,
-body.cp-light .robot-slot-sub,
-body.cp-light .robot-slot-meta{color:#667085 !important}
-body.cp-light .stat,
-body.cp-light .chart-card,
-body.cp-light .operation-card,
-body.cp-light .module,
-body.cp-light .limit-box,
-body.cp-light .api-selector,
-body.cp-light .video-card,
-body.cp-light .api-slot,
-body.cp-light .operation-chart-panel,
-body.cp-light .robot-control-card{
-  background:#ffffff !important;
-  border-color:#dfe4ea !important;
-  box-shadow:0 3px 14px rgba(20,30,45,.05) !important;
-}
-body.cp-light .module{color:#17202a !important}
-body.cp-light .module:hover{background:#fff9e8 !important;border-color:#e6c65d !important}
-body.cp-light .action{color:#17202a !important;border-color:#dfe4ea !important}
-body.cp-light .action.primary{color:#111 !important}
-body.cp-light .action.robot{background:#f7f9fc !important}
-body.cp-light .action.learn{background:#f7f9fc !important}
-body.cp-light .api-selector select,
-body.cp-light .report-account-bar select,
-body.cp-light .operation-chart-select,
-body.cp-light .field input,
-body.cp-light .field select,
-body.cp-light .language{
-  background:#ffffff !important;
-  color:#17202a !important;
-  border-color:#d7dde5 !important;
-}
-body.cp-light .operation-item,
-body.cp-light .operation-pnl-box,
-body.cp-light .operation-live-head,
-body.cp-light .operation-sell-order,
-body.cp-light .robot-strategy-detail,
-body.cp-light .robot-strategy-chart,
-body.cp-light .robot-strategy-chart-wrap,
-body.cp-light .robot-slot-card{
-  background:#f8fafc !important;
-  border-color:#dfe4ea !important;
-}
-body.cp-light .operation-value,
-body.cp-light .operation-pnl-main,
-body.cp-light .btc-price,
-body.cp-light .operation-chart-price{color:#17202a !important}
-body.cp-light .security{color:#496653 !important;background:#f0faf4 !important;border-color:#c9ead7 !important}
-body.cp-light .notice{background:#fffaf0 !important;border-color:#eadcae !important;color:#667085 !important}
-body.cp-light .modal-bg{background:rgba(20,25,35,.45) !important}
-body.cp-light .modal{background:#ffffff !important;border-color:#dfe4ea !important;color:#17202a !important}
-body.cp-light .modal-header{border-color:#dfe4ea !important}
-body.cp-light .modal-title{color:#17202a !important}
-body.cp-light .modal-subtitle,
-body.cp-light .field label,
-body.cp-light .field-help{color:#667085 !important}
-body.cp-light .close{color:#667085 !important}
-body.cp-light .btn{background:#ffffff !important;color:#273142 !important;border-color:#d7dde5 !important}
-body.cp-light .btn-primary{background:#f0b90b !important;color:#111 !important;border-color:#f0b90b !important}
-body.cp-light .robot-api-alert{background:#fffaf0 !important;color:#4b5563 !important;border-color:#eadcae !important}
-body.cp-light #robotRealtimeLog{background:#ffffff !important;color:#273142 !important;border-color:#dfe4ea !important}
-body.cp-light #operationChartTV{background:#ffffff !important}
-body.cp-light .chart-detail{background:#ffffff !important}
-body.cp-light .cp-theme-toggle{font-weight:900 !important}
-</style>
 <script>
-/* Apply the light theme before the page is shown. */
+/* Novo painel: tema claro como padrão, com preferência própria após a escolha. */
 (function(){
   try{
-    var saved=localStorage.getItem('criptopro_theme_v2');
+    var saved=localStorage.getItem('criptopro_theme_v3');
     document.documentElement.setAttribute('data-cp-theme', saved==='dark'?'dark':'light');
   }catch(e){document.documentElement.setAttribute('data-cp-theme','light');}
 })();
 </script>
-<style>
-html[data-cp-theme="light"] body{background:#f4f6f8 !important;color:#17202a !important}
-</style>
 <style id="copy-robot-level-theme">
 /* CRIPTOPRO — níveis visuais dos robôs */
 .robot-slot-card.level-1{border-color:rgba(113,156,255,.42);background:linear-gradient(135deg,rgba(65,105,180,.12),rgba(255,255,255,.025))}
@@ -992,6 +868,7 @@ html[data-cp-theme="light"] body{background:#f4f6f8 !important;color:#17202a !im
 .robot-strategy-tab[data-strategy="avancado"]{border-color:rgba(177,105,255,.48)}
 .robot-strategy-tab[data-strategy="elite"]{border-color:rgba(255,112,112,.48)}
 </style>
+<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261216-1">
 </head>
 
 <body>
@@ -999,34 +876,25 @@ html[data-cp-theme="light"] body{background:#f4f6f8 !important;color:#17202a !im
   <div class="logo">Cripto<span>Pro</span></div>
   <div class="header-right">
     <div class="status"><span class="status-dot"></span>ONLINE</div>
-    <button class="top-btn" onclick="voltarPlanos()">← Voltar</button>
-    <button class="top-btn" type="button" onclick="window.location.href='/suporte.html?origem=%2Findex.html'">🎫 Meus Chamados</button>
-    <button class="top-btn" id="notificationsTopButton" type="button">🔔 Notificações</button>
-    <button class="top-btn admin-btn" id="adminPanelBtn" type="button" onclick="window.location.href='/admin.html'">🛡️ PAINEL ADM</button>
+    <button class="top-btn" onclick="voltarPlanos()">Planos</button>
+    <button class="top-btn" type="button" onclick="window.location.href='/suporte.html?origem=%2Findex.html'">Meus chamados</button>
+    <button class="top-btn" id="notificationsTopButton" type="button">Notificações</button>
+    <button class="top-btn admin-btn" id="adminPanelBtn" type="button" onclick="window.location.href='/admin.html'">Administração</button>
     <button class="top-btn cp-theme-toggle" id="cpThemeToggleV2" type="button">🌙 Escuro</button>
-    <select class="language" id="language" onchange="changeLanguage()">
+    <select class="language" aria-label="Idioma" id="language" onchange="changeLanguage()">
       <option value="en">🇺🇸 EN</option>
       <option value="pt" selected>🇧🇷 PT</option>
     </select>
-    <button class="top-btn logout" onclick="logout()">↪ Sair</button>
+    <button class="top-btn logout" onclick="logout()">Sair</button>
   </div>
 </header>
 
 <div class="layout">
 <main class="main">
-
-<section class="welcome">
+<section class="welcome" id="dashboardOverview">
   <div>
     <h1 id="welcomeTitle">Olá!</h1>
-    <p id="welcomeText">Este é o seu painel individual da Binance. Suas contas ficam separadas de outros usuários.</p>
-  </div>
-
-  <div class="robot-api-alert" id="robotApiAlert">
-    <div class="robot-api-icon">⚠️</div>
-    <div>
-      <strong>API Binance necessária</strong>
-      Cadastre e selecione uma API Binance antes de iniciar qualquer robô.
-    </div>
+    <p id="welcomeText">Acompanhe sua carteira e controle seus robôs em um só lugar.</p>
   </div>
 
   <div class="plan-badge">
@@ -1035,40 +903,30 @@ html[data-cp-theme="light"] body{background:#f4f6f8 !important;color:#17202a !im
     <small id="planValidity">Validade: carregando...</small>
   </div>
 </section>
-
-<section id="accountPhoneCard" class="api-selector" style="margin-top:16px;">
-  <div class="api-selector-top">
-    <div>
-      <div class="api-selector-title">👤 Minha conta</div>
-      <div class="api-selector-help">Cadastre ou troque o número de telefone da sua conta.</div>
-    </div>
-  </div>
-  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-    <input id="accountPhone" type="tel" placeholder="+55 61 99931-1160"
-      autocomplete="tel" inputmode="tel"
-      style="flex:1;min-width:260px;height:42px;border:1px solid rgba(255,255,255,.1);border-radius:9px;background:#080d14;color:#e5ebf3;padding:0 12px;outline:none;font-weight:800;">
-    <button id="saveAccountPhone" type="button" style="height:42px;border:1px solid rgba(240,185,11,.3);background:rgba(240,185,11,.08);color:#f0b90b;border-radius:9px;padding:0 14px;font-size:10px;font-weight:900;">💾 SALVAR TELEFONE</button>
-  </div>
-  <div id="accountPhoneMessage" class="message" style="margin-top:10px;"></div>
-</section>
-
-<section class="api-selector">
+<nav class="mobile-section-nav" aria-label="Navegação do painel"><a href="#dashboardOverview" data-nav="dashboardOverview"><span class="nav-dot">⌂</span>Visão geral</a>
+<a href="#robotControlCard" data-nav="robotControlCard"><span class="nav-dot">◉</span>Meus robôs</a>
+<a href="#operationSection" data-nav="operationSection"><span class="nav-dot">↗</span>Posições abertas</a>
+<a href="#quickRobotPanel" data-nav="quickRobotPanel"><span class="nav-dot">ϟ</span>Operações rápidas</a>
+<a href="#marketChartCard" data-nav="marketChartCard"><span class="nav-dot">⌁</span>Mercado</a>
+<a href="#dashboardResources" data-nav="dashboardResources"><span class="nav-dot">▤</span>Recursos e relatórios</a>
+<a href="#smallBalancesCard" data-nav="smallBalancesCard"><span class="nav-dot">◈</span>Pequenos saldos</a>
+<a href="#accountPhoneCard" data-nav="accountPhoneCard"><span class="nav-dot">⚙</span>Minha conta</a></nav>
+<section class="api-selector account-panel" id="dashboardAccount">
   <div class="api-selector-top">
     <div class="api-selector-title" id="apiSelectorTitle">API Binance em uso</div>
     <div class="api-selector-help" id="apiSelectorHelp">Selecione qual conta será exibida no painel</div>
   </div>
   <div class="api-selector-row">
-    <select id="accountSelector" onchange="prepareAccount(this.value)">
+    <select aria-label="Conta Binance" id="accountSelector" onchange="prepareAccount(this.value)">
       <option value="">Carregando APIs...</option>
     </select>
     <button class="load-panel-btn" id="loadPanelBtn" onclick="loadPendingAccount()">↻ Carregar painel</button>
-    <button class="load-panel-btn" id="smallBalancesTopBtn" onclick="document.getElementById('smallBalancesCard')?.scrollIntoView({behavior:'smooth',block:'center'})">🧹 Pequenos saldos → USDT</button>
-    <button onclick="openApiModal()" id="manageApiBtn">🔑 Gerenciar APIs</button>
+    <button class="secondary-action" id="smallBalancesTopBtn" onclick="document.getElementById('smallBalancesCard')?.scrollIntoView({behavior:'smooth',block:'center'})">Pequenos saldos → USDT</button>
+    <button onclick="openApiModal()" id="manageApiBtn">Gerenciar APIs</button>
   </div>
   <div class="selected-account" id="selectedAccountText">Nenhuma API selecionada.</div>
 </section>
-
-<section class="stats">
+<section class="stats" aria-label="Resumo da carteira">
   <div class="stat">
     <div class="stat-label" id="patrimonyLabel">Patrimônio</div>
     <div class="stat-value" id="totalPatrimonio">US$ 0,00</div>
@@ -1096,110 +954,47 @@ html[data-cp-theme="light"] body{background:#f4f6f8 !important;color:#17202a !im
     <div class="stat-sub" id="operationsSub">Limite do Premium</div>
   </div>
 </section>
-
-<section class="quick-robot-panel" id="quickRobotPanel">
-  <div class="quick-robot-head">
+<section class="robot-control-card" id="robotControlCard">
+  <div class="dashboard-card-head">
     <div>
-      <div class="quick-robot-title">⚡ Operações Rápidas — acompanhamento</div>
-      <div style="font-size:9px;color:#778395;margin-top:4px">Status, moedas compradas e resultado acumulado do robô rápido desta API.</div>
+      <h2 class="dashboard-heading">Seus robôs</h2>
+      <p class="dashboard-muted" id="robotAccountContext">Selecione uma conta Binance para gerenciar seus robôs.</p>
     </div>
-    <div class="quick-robot-state" id="quickRobotState">● PARADO</div>
-  </div>
-  <div class="quick-robot-grid">
-    <div class="quick-robot-box"><span>Robô</span><strong id="quickRobotName">Operações Rápidas</strong></div>
-    <div class="quick-robot-box"><span>Operações abertas</span><strong id="quickRobotOpen">0/0</strong></div>
-    <div class="quick-robot-box"><span>Valor em operações</span><strong id="quickRobotInvested">US$ 0,00</strong></div>
-    <div class="quick-robot-box"><span>Lucro / perda em tempo real</span><strong id="quickRobotPnl">US$ 0,00</strong><div id="quickRobotPnlBrl" style="font-size:9px;color:#778395;margin-top:3px">R$ 0,00</div></div>
-    <div class="quick-robot-box"><span>Valor total ganho</span><strong id="quickRobotTotalGained">US$ 0,00</strong><div id="quickRobotTotalGainedBrl" style="font-size:9px;color:#778395;margin-top:3px">R$ 0,00</div></div>
-    <div class="quick-robot-box"><span>Operações feitas</span><strong id="quickRobotTotalOperations">0</strong><div id="quickRobotClosedCount" style="font-size:9px;color:#778395;margin-top:3px">0 encerradas</div></div>
-  </div>
-  <div class="quick-robot-details-title">Detalhes da estratégia</div>
-  <div class="quick-robot-details" id="quickRobotDetails">
-    <div class="quick-robot-detail"><span>Estratégia</span><strong id="quickRobotStrategy">—</strong></div>
-    <div class="quick-robot-detail"><span>Intervalo</span><strong id="quickRobotInterval">—</strong></div>
-    <div class="quick-robot-detail"><span>Entrada</span><strong id="quickRobotEntry">—</strong></div>
-    <div class="quick-robot-detail"><span>Take Profit</span><strong id="quickRobotTp">—</strong></div>
-    <div class="quick-robot-detail"><span>Stop Loss</span><strong id="quickRobotSl">—</strong></div>
-    <div class="quick-robot-detail"><span>Máx. moedas</span><strong id="quickRobotMaxCoins">—</strong></div>
-    <div class="quick-robot-detail"><span>Operações encerradas</span><strong id="quickRobotClosed">0</strong></div>
-    <div class="quick-robot-detail"><span>Resultado encerrado</span><strong id="quickRobotClosedPnl">US$ 0,00</strong></div>
-  </div>
-  <div class="quick-robot-details-title" style="margin-top:13px">Moedas compradas / posições abertas</div>
-  <div class="quick-robot-coins" id="quickRobotCoins"><div class="quick-robot-empty">Nenhuma operação rápida aberta.</div></div>
-</section>
-
-<section class="operation-card" id="smallBalancesCard" style="margin-top:14px">
-  <div class="operation-head">
-    <div class="operation-title">🧹 PEQUENOS SALDOS</div>
-    <div class="operation-badge">SPOT → USDT</div>
-  </div>
-  <div style="padding:14px">
-    <div style="font-size:14px;font-weight:700;margin-bottom:6px">
-      Converter saldos menores que US$ 5 para USDT
-    </div>
-    <div style="font-size:12px;opacity:.72;margin-bottom:12px">
-      Consulta a conta selecionada e mostra primeiro o que será convertido.
-      Não mexe em USDT, LDUSDT nem em moedas com operação aberta pelo robô.
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="load-panel-btn" id="smallBalancesPreviewBtn" onclick="consultarPequenosSaldos()">
-        🔎 Ver saldos &lt; US$ 5
-      </button>
-      <button class="load-panel-btn" id="smallBalancesConvertBtn" onclick="converterPequenosSaldos()" disabled>
-        💱 Converter para USDT
-      </button>
-    </div>
-    <div id="smallBalancesResult" style="margin-top:12px;font-size:12px;line-height:1.6;opacity:.9">
-      Nenhuma consulta realizada.
+    <div class="robot-head-actions">
+      <span class="robot-count-pill"><strong id="robotSlotsCount">0/0</strong> ativos</span>
+      <button type="button" class="robot-strategy-open" onclick="openRobotStrategies()">Ver estratégias</button>
     </div>
   </div>
-</section>
-
-<section style="margin:14px 0 18px;padding:14px 16px;border:1px solid rgba(255,193,7,.45);border-radius:14px;background:linear-gradient(135deg,#171a24,#202535);">
-  <button type="button" onclick="window.location.href='/operacoes-rapidas.html'" style="width:100%;border:0;border-radius:11px;padding:15px 18px;background:#f2b900;color:#171717;font-size:16px;font-weight:900;cursor:pointer;box-shadow:0 4px 12px rgba(242,185,0,.25);">
-    ⚡ OPERAR RÁPIDO — ABRIR OPERAÇÕES RÁPIDAS
-  </button>
-</section>
-
-<section class="robot-workspace">
-  <div class="robot-map-column">
-    <section class="chart-card">
-  <div class="chart-head">
+  <div class="robot-api-alert" id="robotApiAlert">
+    <div class="robot-api-icon">⚠️</div>
     <div>
-      <div class="chart-title">₿ BTC/USDT</div>
-      <div class="chart-sub" id="btcChartSub">Gráfico real da Binance · candles ao vivo · 1m / 15m / 30m / 1h</div>
+      <strong>API Binance necessária</strong>
+      Cadastre e selecione uma API Binance antes de iniciar qualquer robô.
     </div>
-    <div class="btc-price" id="btcPrice">US$ 0,00<small>carregando...</small></div>
   </div>
-  <div class="chart-wrap"><div id="btcChartTV" class="tv-chart"></div></div>
-  <div class="chart-status" id="btcStatus">Conectando à Binance...</div>
-  <div class="chart-tv-note">Dados reais da Binance · candles, volume, escala de preço e atualização ao vivo.</div>
+  <div class="robot-multi-list" id="robotSlotsList"><div class="empty-data">Carregando robôs do seu plano...</div></div>
 </section>
-
-  </div>
-  <div class="robot-live-column">
-    <section class="operation-card" id="robotLiveCard" style="margin-top:14px">
-  <div class="operation-head"><div class="operation-title">🤖 ROBÔ CRIPTOPRO</div><div class="operation-badge" id="robotLiveBadge">PARADO</div></div>
+<section class="robot-workspace" aria-label="Acompanhamento dos robôs">
+  <div class="robot-map-column"><section class="operation-card" id="robotLiveCard" >
+  <div class="operation-head"><div class="operation-title">Robô selecionado</div><div class="operation-badge" id="robotLiveBadge">PARADO</div></div>
   <div id="robotLiveContent" class="operation-empty">Configure o robô para esta API.</div>
-</section>
-    <section class="operation-card" id="robotRealtimeLogCard" style="margin-top:14px">
+</section></div>
+  <div class="robot-live-column"><section class="operation-card" id="robotRealtimeLogCard" >
   <div class="operation-head">
-    <div class="operation-title">📡 LOG DO ROBÔ — TEMPO REAL</div>
+    <div class="operation-title">Log em tempo real</div>
     <div class="operation-badge" id="robotLogBadge">AGUARDANDO</div>
   </div>
   <div id="robotStrategyInfo" class="security" style="margin-bottom:10px">Estratégia: — · Indicadores: —</div>
-  <div id="robotRealtimeLog" style="height:280px;overflow:auto;background:#060a10;border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:10px;font-family:Consolas,monospace;font-size:10px;line-height:1.55"><div style="color:#718096">Aguardando dados do robô...</div></div>
+  <div id="robotRealtimeLog" class="robot-log" role="log" aria-live="off"><div style="color:#718096">Aguardando dados do robô...</div></div>
+</section></div>
 </section>
-  </div>
-</section>
-
-
-
-<section class="operation-card">
+<section class="operation-card" id="operationSection">
   <div class="operation-head">
-    <div class="operation-title" id="operationTitle">🔴 OPERAÇÃO</div>
+    <div class="operation-title" id="operationTitle">Posições abertas</div>
     <div class="operation-badge" id="operationBadge">TEMPO REAL</div>
   </div>
+
+  <div id="operationContent" class="operation-empty">Selecione uma API para acompanhar suas posições.</div>
 
   <div class="operation-chart-panel" id="operationChartPanel">
     <div class="operation-chart-head">
@@ -1230,10 +1025,50 @@ html[data-cp-theme="light"] body{background:#f4f6f8 !important;color:#17202a !im
     <div class="operation-chart-note">Gráfico ao vivo · linhas discretas · foco no lucro em % e R$ até o alvo de venda.</div>
   </div>
 
-  <div id="operationContent" class="operation-empty">Selecione uma API para acompanhar suas posições.</div>
 </section>
-
-<section class="news-section">
+<section class="quick-robot-panel" id="quickRobotPanel">
+  <div class="quick-robot-head">
+    <div>
+      <div class="quick-robot-title">⚡ Operações Rápidas — acompanhamento</div>
+      <div style="font-size:9px;color:#778395;margin-top:4px">Status, moedas compradas e resultado acumulado do robô rápido desta API.</div>
+    </div>
+    <div class="quick-head-actions"><div class="quick-robot-state" id="quickRobotState">● PARADO</div><button class="btn btn-primary" type="button" onclick="window.location.href='/operacoes-rapidas.html'">Abrir operações rápidas</button></div>
+  </div>
+  <div class="quick-robot-grid">
+    <div class="quick-robot-box"><span>Robô</span><strong id="quickRobotName">Operações Rápidas</strong></div>
+    <div class="quick-robot-box"><span>Operações abertas</span><strong id="quickRobotOpen">0/0</strong></div>
+    <div class="quick-robot-box"><span>Valor em operações</span><strong id="quickRobotInvested">US$ 0,00</strong></div>
+    <div class="quick-robot-box"><span>Lucro / perda em tempo real</span><strong id="quickRobotPnl">US$ 0,00</strong><div id="quickRobotPnlBrl" style="font-size:9px;color:#778395;margin-top:3px">R$ 0,00</div></div>
+    <div class="quick-robot-box"><span>Valor total ganho</span><strong id="quickRobotTotalGained">US$ 0,00</strong><div id="quickRobotTotalGainedBrl" style="font-size:9px;color:#778395;margin-top:3px">R$ 0,00</div></div>
+    <div class="quick-robot-box"><span>Operações feitas</span><strong id="quickRobotTotalOperations">0</strong><div id="quickRobotClosedCount" style="font-size:9px;color:#778395;margin-top:3px">0 encerradas</div></div>
+  </div>
+  <div class="quick-robot-details-title">Detalhes da estratégia</div>
+  <div class="quick-robot-details" id="quickRobotDetails">
+    <div class="quick-robot-detail"><span>Estratégia</span><strong id="quickRobotStrategy">—</strong></div>
+    <div class="quick-robot-detail"><span>Intervalo</span><strong id="quickRobotInterval">—</strong></div>
+    <div class="quick-robot-detail"><span>Entrada</span><strong id="quickRobotEntry">—</strong></div>
+    <div class="quick-robot-detail"><span>Take Profit</span><strong id="quickRobotTp">—</strong></div>
+    <div class="quick-robot-detail"><span>Stop Loss</span><strong id="quickRobotSl">—</strong></div>
+    <div class="quick-robot-detail"><span>Máx. moedas</span><strong id="quickRobotMaxCoins">—</strong></div>
+    <div class="quick-robot-detail"><span>Operações encerradas</span><strong id="quickRobotClosed">0</strong></div>
+    <div class="quick-robot-detail"><span>Resultado encerrado</span><strong id="quickRobotClosedPnl">US$ 0,00</strong></div>
+  </div>
+  <div class="quick-robot-details-title" style="margin-top:13px">Moedas compradas / posições abertas</div>
+  <div class="quick-robot-coins" id="quickRobotCoins"><div class="quick-robot-empty">Nenhuma operação rápida aberta.</div></div>
+</section>
+<section class="chart-card" id="marketChartCard">
+  <div class="chart-head">
+    <div>
+      <div class="chart-title">₿ BTC/USDT</div>
+      <div class="chart-sub" id="btcChartSub">Gráfico real da Binance · candles ao vivo · 1m / 15m / 30m / 1h</div>
+    </div>
+    <div class="btc-price" id="btcPrice">US$ 0,00<small>carregando...</small></div>
+  </div>
+  <div class="chart-wrap"><div id="btcChartTV" class="tv-chart"></div></div>
+  <div class="chart-status" id="btcStatus">Conectando à Binance...</div>
+  <div class="chart-tv-note">Dados reais da Binance · candles, volume, escala de preço e atualização ao vivo.</div>
+</section>
+<section class="news-section" id="dashboardNews">
   <div class="news-head">
     <div>
       <div class="news-title">📰 Jornal CriptoPro</div>
@@ -1251,10 +1086,7 @@ html[data-cp-theme="light"] body{background:#f4f6f8 !important;color:#17202a !im
     <div class="journal-loading">Carregando notícias...</div>
   </div>
 </section>
-
-
-
-<section>
+<section id="dashboardResources" class="resources-section">
   <div class="section-title" id="resourcesTitle">Recursos do Premium</div>
   <div class="modules">
     <button class="module" data-module="operation" onclick="openModule('operation')"><div class="module-icon">⚡</div><div class="module-title">Operação</div><div class="module-desc">Acompanhe suas posições, entradas, saídas e P/L.</div><span class="module-status">● ATIVO</span></button>
@@ -1272,7 +1104,32 @@ html[data-cp-theme="light"] body{background:#f4f6f8 !important;color:#17202a !im
     <button class="module" data-module="reports" onclick="openReports()"><div class="module-icon">📄</div><div class="module-title">Relatórios</div><div class="module-desc">Escolha o período e gere/imprima o relatório.</div><span class="module-status">● PERÍODO</span></button>
   </div>
 </section>
-
+<section class="operation-card" id="smallBalancesCard" >
+  <div class="operation-head">
+    <div class="operation-title">Pequenos saldos</div>
+    <div class="operation-badge">SPOT → USDT</div>
+  </div>
+  <div style="padding:14px">
+    <div style="font-size:14px;font-weight:700;margin-bottom:6px">
+      Converter saldos menores que US$ 5 para USDT
+    </div>
+    <div style="font-size:12px;opacity:.72;margin-bottom:12px">
+      Consulta a conta selecionada e mostra primeiro o que será convertido.
+      Não mexe em USDT, LDUSDT nem em moedas com operação aberta pelo robô.
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="load-panel-btn" id="smallBalancesPreviewBtn" onclick="consultarPequenosSaldos()">
+        🔎 Ver saldos &lt; US$ 5
+      </button>
+      <button class="load-panel-btn" id="smallBalancesConvertBtn" onclick="converterPequenosSaldos()" disabled>
+        💱 Converter para USDT
+      </button>
+    </div>
+    <div id="smallBalancesResult" style="margin-top:12px;font-size:12px;line-height:1.6;opacity:.9">
+      Nenhuma consulta realizada.
+    </div>
+  </div>
+</section>
 <section id="notificationsCard">
   <div>
     <h2>🔔 Notificações do Robô</h2>
@@ -1290,10 +1147,32 @@ html[data-cp-theme="light"] body{background:#f4f6f8 !important;color:#17202a !im
   </div>
   <div id="notificationMessage" class="notification-message"></div>
 </section>
+<section id="accountPhoneCard" class="api-selector" >
+  <div class="api-selector-top">
+    <div>
+      <div class="api-selector-title">Minha conta</div>
+      <div class="api-selector-help">Cadastre ou troque o número de telefone da sua conta.</div>
+    </div>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+    <input id="accountPhone" type="tel" placeholder="+55 61 99931-1160"
+      autocomplete="tel" inputmode="tel"
+      class="phone-input">
+    <button id="saveAccountPhone" type="button" class="btn btn-primary">💾 SALVAR TELEFONE</button>
+  </div>
+  <div id="accountPhoneMessage" class="message" style="margin-top:10px;"></div>
+</section>
 </main>
-
 <aside class="sidebar">
-  <div class="side-title" id="controlsTitle">Controles Premium</div>
+  <nav class="side-nav" aria-label="Navegação do painel"><a href="#dashboardOverview" data-nav="dashboardOverview"><span class="nav-dot">⌂</span>Visão geral</a>
+<a href="#robotControlCard" data-nav="robotControlCard"><span class="nav-dot">◉</span>Meus robôs</a>
+<a href="#operationSection" data-nav="operationSection"><span class="nav-dot">↗</span>Posições abertas</a>
+<a href="#quickRobotPanel" data-nav="quickRobotPanel"><span class="nav-dot">ϟ</span>Operações rápidas</a>
+<a href="#marketChartCard" data-nav="marketChartCard"><span class="nav-dot">⌁</span>Mercado</a>
+<a href="#dashboardResources" data-nav="dashboardResources"><span class="nav-dot">▤</span>Recursos e relatórios</a>
+<a href="#smallBalancesCard" data-nav="smallBalancesCard"><span class="nav-dot">◈</span>Pequenos saldos</a>
+<a href="#accountPhoneCard" data-nav="accountPhoneCard"><span class="nav-dot">⚙</span>Minha conta</a></nav>
+  <div class="sidebar-settings"><div class="side-title" id="controlsTitle">Controles Premium</div>
   <div class="side-sub" id="controlsSub">Gerencie suas APIs Binance, aprenda a cadastrá-las e configure o comportamento do seu robô.</div>
 
   <button class="action primary" onclick="openApiModal()">
@@ -1312,19 +1191,7 @@ html[data-cp-theme="light"] body{background:#f4f6f8 !important;color:#17202a !im
     <div class="action-icon">🤖</div>
     <div class="action-title" id="robotActionTitle">Configurar Robô</div>
     <div class="action-desc" id="robotActionDesc">Configure entrada, Take Profit, Stop Loss, operações simultâneas e análise.</div>
-  </button>
-
-  <div class="robot-control-card" id="robotControlCard" style="margin-top:10px;border:1px solid rgba(240,185,11,.22);border-radius:12px;padding:12px;background:rgba(240,185,11,.035)">
-    <div style="display:flex;justify-content:space-between;gap:10px;align-items:center">
-      <div><div style="font-size:10px;font-weight:900">🤖 Seus robôs</div><div style="font-size:8px;color:#778395;margin-top:3px">Cada robô possui configuração e START/STOP independentes.</div></div>
-      <span class="badge-yellow" id="robotSlotsCount">0/0</span>
-    </div>
-    <div class="robot-multi-list" id="robotSlotsList"></div>
-    <button type="button" class="robot-strategy-open" onclick="openRobotStrategies()">
-      📖 Ver estratégias dos robôs
-    </button>
-  </div>
-
+  </button></div>
   <div class="limit-box">
     <div class="limit-title" id="limitTitle">Seu plano Premium</div>
     <div class="limit-row"><span id="limitAccountsLabel">Contas Binance</span><span id="limitAccounts">0/3</span></div>
@@ -1338,7 +1205,6 @@ html[data-cp-theme="light"] body{background:#f4f6f8 !important;color:#17202a !im
   <div class="notice" id="securityNotice">🔒 Suas credenciais da Binance são processadas pelo servidor e não são exibidas no painel.<br><br>⚠️ Não habilite permissão de saque na API usada pelo CriptoPro.</div>
 </aside>
 </div>
-
 
 
 <!-- =========================================================
@@ -1482,11 +1348,11 @@ html[data-cp-theme="light"] body{background:#f4f6f8 !important;color:#17202a !im
     <div class="video-grid">
       <div class="video-card">
         <div class="video-title">🇧🇷 Português</div>
-        <iframe class="video-frame" src="https://www.youtube.com/embed/3dy82XtQyts" title="Como cadastrar API Binance em português" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+        <iframe class="video-frame" loading="lazy" data-src="https://www.youtube.com/embed/3dy82XtQyts" title="Como cadastrar API Binance em português" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
       </div>
       <div class="video-card">
         <div class="video-title">🇺🇸 English</div>
-        <iframe class="video-frame" src="https://www.youtube.com/embed/sGYZ9rkGL1U" title="How to create a Binance API Key" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+        <iframe class="video-frame" loading="lazy" data-src="https://www.youtube.com/embed/sGYZ9rkGL1U" title="How to create a Binance API Key" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
       </div>
     </div>
     <div class="steps">
@@ -1512,6 +1378,7 @@ html[data-cp-theme="light"] body{background:#f4f6f8 !important;color:#17202a !im
     <div class="robotRiskHeader">
       <div class="robotRiskTitle">⚠️ Termo de Responsabilidade e Ciência de Riscos</div>
       <div class="robotRiskSubtitle">Leia antes de iniciar o robô com operações reais.</div>
+      <p id="robotRiskContext"></p>
     </div>
     <div class="robotRiskBody">
       <p>Declaro que li e compreendi as informações apresentadas sobre o funcionamento da automação de operações em criptomoedas.</p>
@@ -1984,6 +1851,8 @@ function updateCurrencyDisplays(usdt,pnl,available){
 async function loadAccounts(){
   try{
     const data=await apiFetch("/api/binance/accounts");
+    const pending=document.getElementById("accountSelector").value;
+    const oldAccount=selectedAccountId;
     accounts=data.accounts||[];
     document.getElementById("limitAccounts").textContent=Math.min(accounts.length,currentPlanRules.accounts)+"/"+currentPlanRules.accounts;
     renderAccountSelector();
@@ -1994,6 +1863,9 @@ async function loadAccounts(){
       selectedAccountId="";
       localStorage.removeItem("selected_binance_account");
       selectedAccountData=null;
+      robotSlotsAccountId="";
+      renderRobotSlots([]);
+      renderRobotLive(null);
       document.getElementById("operationContent").innerHTML="Nenhuma API cadastrada. Clique em “APIs Binance” para adicionar uma conta.";
       updateCurrencyDisplays(0,0,0);
       return;
@@ -2002,7 +1874,16 @@ async function loadAccounts(){
     const exists=accounts.some(a=>String(a.id)===String(selectedAccountId));
     if(!exists) selectedAccountId=String(accounts[0].id);
 
+    if(oldAccount!==selectedAccountId){
+      robotSlotsAccountId="";
+      activeRobotId=1;
+      renderRobotSlots([]);
+    }
     localStorage.setItem("selected_binance_account",selectedAccountId);
+    if(pending && pending!==oldAccount && accounts.some(a=>String(a.id)===pending)){
+      prepareAccount(pending);
+      return;
+    }
     document.getElementById("accountSelector").value=selectedAccountId;
     renderAccountSelector();
     renderReportAccountSelector();
@@ -2013,6 +1894,7 @@ async function loadAccounts(){
   }catch(e){
     console.error(e);
     document.getElementById("accountSelector").innerHTML='<option value="">Erro ao carregar APIs</option>';
+    updateRobotApiAccessState();
   }
 }
 
@@ -2028,15 +1910,20 @@ function renderAccountSelector(){
 }
 
 function updateRobotApiAccessState(){
-  const hasApi=!!selectedAccountId;
+  const hasApi=!!selectedAccountId && accounts.some(a=>String(a.id)===String(selectedAccountId));
+  const ready=robotControlsReady();
+  const context=document.getElementById("robotAccountContext");
+  const account=accounts.find(a=>String(a.id)===String(selectedAccountId));
+  if(context) context.textContent=!hasApi?"Selecione uma conta Binance para gerenciar seus robôs.":ready?"Conta em uso: "+account?.name:"Confirme a conta no seletor e aguarde o carregamento dos robôs.";
   const alertEl=document.getElementById("robotApiAlert");
 
   if(alertEl){
     /* O aviso permanece sempre visível. Apenas muda de estado quando uma API é selecionada. */
     alertEl.hidden=false;
-    alertEl.classList.toggle("api-ok",hasApi);
-    alertEl.innerHTML=hasApi
+    alertEl.classList.toggle("api-ok",ready);
+    alertEl.innerHTML=ready
       ? '<div class="robot-api-icon">🟢</div><div><strong>API Binance configurada</strong>API selecionada e disponível para iniciar os robôs.</div>'
+      : hasApi ? '<div class="robot-api-icon">↻</div><div><strong>Confirme a conta</strong>Os controles serão habilitados após carregar os robôs da conta selecionada.</div>'
       : '<div class="robot-api-icon">⚠️</div><div><strong>API Binance necessária</strong>Cadastre e selecione uma API Binance antes de iniciar qualquer robô.</div>';
   }
 
@@ -2044,7 +1931,7 @@ function updateRobotApiAccessState(){
     const m=btn.getAttribute("onclick")?.match(/startRobot\((\d+)\)/);
     if(!m)return;
     const item=robotInstancesCache.find(x=>Number(x.robotId)===Number(m[1]));
-    const locked=!hasApi || !item?.config || !!item?.running || !!item?.engineRunning;
+    const locked=!ready || !item?.config || !!item?.running || !!item?.engineRunning;
     btn.disabled=locked;
   });
 
@@ -2052,8 +1939,14 @@ function updateRobotApiAccessState(){
   const startModal=document.getElementById("startRobotConfigBtn");
   const running=!!selectedRobotData()?.running || !!selectedRobotData()?.engineRunning;
   const hasConfig=!!selectedRobotData()?.config;
-  if(startMain)startMain.disabled=!hasApi || !hasConfig || running;
-  if(startModal)startModal.disabled=!hasApi || !hasConfig || running;
+  if(startMain)startMain.disabled=!ready || !hasConfig || running;
+  if(startModal)startModal.disabled=!ready || !hasConfig || running;
+  document.querySelectorAll('.robot-slot-actions .robot-stop').forEach(btn=>{
+    const id=Number(btn.closest('[data-robot-slot]')?.dataset.robotSlot);
+    const item=robotInstancesCache.find(x=>Number(x.robotId)===id);
+    btn.disabled=!ready||!(item?.running||item?.engineRunning);
+  });
+  document.querySelectorAll('.robot-slot-actions .robot-config,.robot-slot-actions .robot-monitor').forEach(btn=>btn.disabled=!ready);
 }
 
 function prepareAccount(id){
@@ -2073,6 +1966,12 @@ function prepareAccount(id){
 async function loadPendingAccount(){
   const id=document.getElementById("accountSelector").value;
   if(!id)return;
+  if(String(id)!==String(selectedAccountId)){
+    robotSlotsAccountId="";
+    activeRobotId=1;
+    renderRobotSlots([]);
+    renderRobotLive(null);
+  }
   selectedAccountId=String(id);
   localStorage.setItem("selected_binance_account",selectedAccountId);
   renderAccountSelector();
@@ -2276,9 +2175,6 @@ async function loadSelectedAccount(){
       O relatório completo será consultado somente quando o usuário
       abrir/gerar o módulo Relatórios.
     */
-    loadBtcChart(document.getElementById("btcInterval")?.value||"15m").catch(error=>{
-      console.warn("Gráfico BTC:",error);
-    });
 
   }catch(e){
     console.error("ERRO AO CARREGAR PAINEL:",e);
@@ -2662,10 +2558,10 @@ let operationTakeProfitLines=[];
 
 function tvTheme(){
   return {
-    layout:{background:{type:'solid',color:'#080d14'},textColor:'#8b96a6'},
-    grid:{vertLines:{color:'rgba(255,255,255,.045)'},horzLines:{color:'rgba(255,255,255,.045)'}},
-    rightPriceScale:{borderColor:'rgba(255,255,255,.08)',scaleMargins:{top:.08,bottom:.16}},
-    timeScale:{borderColor:'rgba(255,255,255,.08)',timeVisible:true,secondsVisible:false},
+    layout:{background:{type:'solid',color:document.documentElement.dataset.cpTheme==='dark'?'#151d2b':'#ffffff'},textColor:document.documentElement.dataset.cpTheme==='dark'?'#aab8cb':'#64748b'},
+    grid:{vertLines:{color:document.documentElement.dataset.cpTheme==='dark'?'#243043':'#eef1f5'},horzLines:{color:document.documentElement.dataset.cpTheme==='dark'?'#243043':'#eef1f5'}},
+    rightPriceScale:{borderColor:document.documentElement.dataset.cpTheme==='dark'?'#334155':'#e2e8f0',scaleMargins:{top:.08,bottom:.16}},
+    timeScale:{borderColor:document.documentElement.dataset.cpTheme==='dark'?'#334155':'#e2e8f0',timeVisible:true,secondsVisible:false},
     crosshair:{mode:0}
   };
 }
@@ -2680,6 +2576,7 @@ function makeTVChart(containerId, height){
   if(!el || !window.LightweightCharts) throw new Error("Biblioteca do gráfico não carregada.");
   const chart=LightweightCharts.createChart(el,{
     width:el.clientWidth||800,height:height||360,
+    autoSize:true,
     ...tvTheme(),
     handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},
     handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true}
@@ -2712,7 +2609,7 @@ function tvVolumes(rows){
   }));
 }
 function setTVSize(obj,el){
-  if(obj&&obj.chart&&el)obj.chart.applyOptions({width:el.clientWidth,height:el.clientHeight});
+  if(obj&&obj.chart&&el&&el.clientWidth>0&&el.clientHeight>0)obj.chart.applyOptions({width:el.clientWidth,height:el.clientHeight});
 }
 function closeSocket(sock){try{if(sock)sock.close()}catch(e){}}
 
@@ -3263,7 +3160,7 @@ async function saveApiSlot(index){
   finally{button.disabled=false;button.textContent="Testar e cadastrar API "+(index+1)}
 }
 
-function openLearnApi(){document.getElementById("learnModal").classList.add("open")}
+function openLearnApi(){document.querySelectorAll("#learnModal iframe[data-src]").forEach(frame=>{if(!frame.getAttribute("src"))frame.src=frame.dataset.src;});document.getElementById("learnModal").classList.add("open")}
 function closeLearnApi(){document.getElementById("learnModal").classList.remove("open")}
 
 function getRobotConfig(){
@@ -3304,6 +3201,11 @@ function renderRobotLive(d){
 
 let activeRobotId=1;
 let robotInstancesCache=[];
+let robotSlotsAccountId="";
+let robotPollInProgress=false;
+function robotControlsReady(){
+  return !!selectedAccountId && robotSlotsAccountId===String(selectedAccountId) && document.getElementById("accountSelector")?.value===String(selectedAccountId);
+}
 let robotPollTimer=null;
 
 const ROBOT_NAMES={
@@ -3325,6 +3227,7 @@ function robotStrategyLabel(key){
  * e não por polling contínuo.
  */
 async function selectRobotLive(robotId){
+  if(!robotControlsReady())return;
   activeRobotId=Number(robotId)||1;
 
   renderRobotSlots(robotInstancesCache);
@@ -3339,9 +3242,10 @@ function robotSlotCard(item){
   const c=item.config;
   const strategy=c?robotStrategyLabel(c.strategy_version):"Sem configuração";
   const meta=c
-    ? `${strategy} · ${c.interval} · ${Number(c.max_operations||1)} operação(ões) · ${Number(c.max_coins||0)} moedas`
+    ? `${strategy} · ${escapeHtml(c.interval)} · ${Number(c.max_operations||1)} operação(ões) · ${Number(c.max_coins||0)} moedas`
     : "Configure este robô para começar.";
   const selected=id===activeRobotId;
+  const ready=robotControlsReady();
   return `<div class="robot-slot-card level-${id} ${locked?"locked":""} ${selected?"robot-selected":""}" data-robot-slot="${id}" onclick="if(!event.target.closest('button'))selectRobotLive(${id})">
     <div class="robot-slot-head">
       <div><div class="robot-slot-title">🤖 Robô ${id} · ${ROBOT_NAMES[id]||"Automação"}</div><div class="robot-slot-sub">${locked?"Bloqueado pelo seu plano":meta}</div></div>
@@ -3349,9 +3253,10 @@ function robotSlotCard(item){
     </div>
     ${!locked?`<div class="robot-slot-meta">${c?`Entrada ${Number(c.entry_percent).toFixed(1)}% · TP ${Number(c.take_profit).toFixed(2)}% · SL ${c.stop_loss_active&&Number(c.stop_loss)>0?"ATIVO":"DESATIVADO"} ${Number(c.stop_loss).toFixed(2)}%`:"Nenhuma configuração salva."}</div>
     <div class="robot-slot-actions">
-      <button class="btn" onclick="openRobot(${id})">⚙ Configurar</button>
-      <button class="btn btn-primary" onclick="startRobot(${id})" ${running||!c||!selectedAccountId?"disabled":""}>▶ Iniciar</button>
-      <button class="btn" onclick="stopRobot(${id})" ${!running?"disabled":""}>■ Parar robô</button>
+      <button class="btn robot-start" onclick="startRobot(${id})" ${running||!c||!ready?"disabled":""}>▶ Iniciar</button>
+      <button class="btn robot-stop" onclick="stopRobot(${id})" ${!running||!ready?"disabled":""}>■ Parar</button>
+      <button class="btn robot-config" onclick="openRobot(${id})" ${!ready?"disabled":""}>Configurar</button>
+      <button class="btn robot-monitor" aria-pressed="${selected}" onclick="selectRobotLive(${id})" ${!ready?"disabled":""}>${selected?"Monitorando":"Monitorar"}</button>
     </div>`:""}
   </div>`;
 }
@@ -3365,7 +3270,11 @@ function renderRobotSlots(list){
     normalized.push(list.find(x=>Number(x.robotId)===i)||{robotId:i,config:null,running:false,engineRunning:false,operations:[],robotLogs:[]});
   }
   robotInstancesCache=normalized;
-  el.innerHTML=normalized.map(robotSlotCard).join("");
+  const markup=normalized.map(robotSlotCard).join("");
+  if(el.dataset.renderKey!==markup){
+    el.innerHTML=markup;
+    el.dataset.renderKey=markup;
+  }
   const count=normalized.filter(x=>x.running||x.engineRunning).length;
   const countEl=document.getElementById("robotSlotsCount");
   if(countEl)countEl.textContent=`${count}/${max}`;
@@ -3500,29 +3409,16 @@ function renderQuickRobotPanel(data){
 
 async function loadRobotInstances(){
   if(!selectedAccountId || !currentPlanRules)return null;
+  const accountId=String(selectedAccountId);
   try{
-    const d=await apiFetch(`/api/robot/instances?account=${encodeURIComponent(selectedAccountId)}`);
+    const d=await apiFetch(`/api/robot/instances?account=${encodeURIComponent(accountId)}`);
+    if(accountId!==String(selectedAccountId))return null;
     if(!d.success)throw new Error(d.message||"Não foi possível carregar os robôs.");
     const robots=Array.isArray(d.robots)?d.robots:[];
+    robotSlotsAccountId=accountId;
     renderRobotSlots(robots);
     renderQuickRobotPanel(d);
-
-    let selected=selectedRobotData();
-    const selectedRunning=!!selected?.running||!!selected?.engineRunning;
-
-    if(!selectedRunning){
-      const runningRobot=robotInstancesCache.find(
-        x=>!!x.running||!!x.engineRunning
-      );
-
-      if(runningRobot){
-        activeRobotId=Number(runningRobot.robotId);
-        renderRobotSlots(robotInstancesCache);
-        selected=runningRobot;
-      }
-    }
-
-    if(selected)renderRobotLive(selected);
+    renderRobotLive(selectedRobotData());
     return d;
   }catch(e){
     console.warn("ROBÔS:",e);
@@ -3534,21 +3430,13 @@ async function refreshRobotPlanCount(){
   await loadRobotInstances();
 }
 
-let quickRobotRealtimeTimer=null;
-function startQuickRobotRealtime(){
-  if(quickRobotRealtimeTimer) return;
-  quickRobotRealtimeTimer=setInterval(()=>{
-    if(document.hidden || !selectedAccountId) return;
-    loadRobotInstances().catch(error=>console.warn("Operações rápidas em tempo real:",error));
-  },3000);
-}
-startQuickRobotRealtime();
-
 async function loadRobotStatus(robotId=activeRobotId){
   if(!selectedAccountId)return;
   activeRobotId=Number(robotId)||1;
+  const accountId=String(selectedAccountId), targetRobotId=activeRobotId;
   try{
-    const d=await apiFetch(`/api/robot/status?account=${encodeURIComponent(selectedAccountId)}&robotId=${activeRobotId}`);
+    const d=await apiFetch(`/api/robot/status?account=${encodeURIComponent(accountId)}&robotId=${targetRobotId}`);
+    if(accountId!==String(selectedAccountId)||targetRobotId!==activeRobotId)return;
     renderRobotLive(d);
     const c=d.config;
     if(c){ robotCurrentConfigId=c.id||c.config_id||robotCurrentConfigId||null; }
@@ -3579,7 +3467,9 @@ function renderRobotSlotsFromSingle(d){
 }
 
 async function openRobot(robotId=1){
+  if(!robotControlsReady()){alert("Carregue a conta Binance antes de configurar o robô.");return;}
   activeRobotId=Number(robotId)||1;
+  const accountId=String(selectedAccountId), targetRobotId=activeRobotId;
   let c=getRobotConfig();
   try{
     if(selectedAccountId){
@@ -3598,6 +3488,8 @@ async function openRobot(robotId=1){
       }
     }
   }catch(_e){}
+  if(!robotControlsReady()||accountId!==String(selectedAccountId)||targetRobotId!==activeRobotId)return;
+  window.robotConfigAccountId=accountId;
   document.getElementById("entryPercent").value=c.entryPercent;
   document.getElementById("takeProfit").value=c.takeProfit;
   document.getElementById("stopLoss").value=c.stopLoss;
@@ -3613,7 +3505,7 @@ async function openRobot(robotId=1){
   if(title)title.textContent=`Configurar Robô ${activeRobotId} · ${ROBOT_NAMES[activeRobotId]||""}`;
   const save=document.getElementById("saveRobotBtn"), start=document.getElementById("startRobotConfigBtn");
   if(save)save.disabled=false;
-  if(start)start.disabled=!!selectedRobotData()?.running;
+  if(start)start.disabled=!robotControlsReady()||!selectedRobotData()?.config||!!selectedRobotData()?.running||!!selectedRobotData()?.engineRunning;
   const msg=document.getElementById("robotMessage");
   if(msg){msg.className="message";msg.textContent="";}
   document.getElementById("robotModal").classList.add("open");
@@ -3633,7 +3525,7 @@ async function saveRobot(){
     stopLossActive:document.getElementById("stopLossActive").value==="true"
   };
   const msg=document.getElementById("robotMessage");
-  if(!selectedAccountId){showMessage(msg,"Selecione uma API antes de salvar.","error");return;}
+  if(!robotControlsReady()||window.robotConfigAccountId!==String(selectedAccountId)){showMessage(msg,"Carregue a conta Binance antes de salvar.","error");return;}
   const rules=currentPlanRules||{};
   if(!Number.isFinite(c.entryPercent)||c.entryPercent<=0||c.entryPercent>100){showMessage(msg,"A entrada deve estar entre 0 e 100%.","error");return;}
   if(!Number.isFinite(c.takeProfit)||c.takeProfit<=0){showMessage(msg,"Informe um Take Profit válido.","error");return;}
@@ -3662,14 +3554,17 @@ async function saveRobot(){
 
 async function startRobot(robotId=activeRobotId){
   activeRobotId=Number(robotId)||1;
-  if(!selectedAccountId){
+  if(!robotControlsReady()){
     alert("⚠️ Antes de iniciar o robô, cadastre e selecione uma API Binance e clique em “Carregar painel”.");
     updateRobotApiAccessState();
     return;
   }
+  const accountId=String(selectedAccountId),targetRobotId=activeRobotId;
   let d;
-  try{d=await apiFetch(`/api/robot/status?account=${encodeURIComponent(selectedAccountId)}&robotId=${activeRobotId}`);}
+  try{d=await apiFetch(`/api/robot/status?account=${encodeURIComponent(accountId)}&robotId=${targetRobotId}`);}
   catch(e){alert(e.message);return;}
+  if(!robotControlsReady()||accountId!==String(selectedAccountId)||targetRobotId!==activeRobotId)return;
+  if(d?.running||d?.engineRunning){await loadRobotInstances();return;}
   if(!d?.config){alert(`Salve a configuração do Robô ${activeRobotId} antes de iniciar.`);return;}
   robotCurrentConfigId=d.config.id||null;
   window.robotRiskAccountId=selectedAccountId;
@@ -3686,6 +3581,8 @@ function openRiskTerm(robotOrAccountId){
   const modal=document.getElementById("robotRiskModal"),check=document.getElementById("robotRiskAccepted");
   if(!modal){alert("Termo de Responsabilidade não encontrado.");return;}
   if(check)check.checked=false;
+  const context=document.getElementById("robotRiskContext");
+  if(context)context.textContent=`Robô ${robotId} · Conta: ${accounts.find(a=>String(a.id)===String(selectedAccountId))?.name||"—"}`;
   modal.style.display="flex";
 }
 
@@ -3694,18 +3591,20 @@ function fecharTermoRisco(){const modal=document.getElementById("robotRiskModal"
 async function aceitarTermoRisco(){
   const check=document.getElementById("robotRiskAccepted");
   if(!check?.checked){alert("Marque a opção de aceite do Termo de Responsabilidade para continuar.");return;}
-  if(!selectedAccountId){alert("Selecione uma API Binance antes de iniciar.");return;}
+  const accountId=String(window.robotRiskAccountId||""),robotId=Number(window.robotRiskRobotId);
+  if(!robotControlsReady()||accountId!==String(selectedAccountId)||!robotId){alert("A conta mudou. Feche o termo e selecione novamente o robô.");return;}
   const token=localStorage.getItem("token");if(!token){alert("Sua sessão expirou. Faça login novamente.");window.location.href="/login.html";return;}
   const btn=document.getElementById("robotRiskAcceptBtn");
   try{
     if(btn){btn.disabled=true;btn.textContent="REGISTRANDO...";}
-    const accepted=await apiFetch("/api/robot/risk/accept",{method:"POST",body:JSON.stringify({accountId:selectedAccountId,robotId:activeRobotId,configId:window.robotRiskConfigId||null})});
+    const accepted=await apiFetch("/api/robot/risk/accept",{method:"POST",body:JSON.stringify({accountId,robotId,configId:window.robotRiskConfigId||null})});
     if(!accepted.success)throw new Error(accepted.message||accepted.error||"Não foi possível registrar o termo.");
     robotCurrentConfigId=accepted.configId||robotCurrentConfigId;
-    const started=await apiFetch("/api/robot/start",{method:"POST",body:JSON.stringify({accountId:selectedAccountId,robotId:activeRobotId,configId:robotCurrentConfigId||null})});
+    if(!robotControlsReady()||accountId!==String(selectedAccountId))throw new Error("A conta foi alterada; reabra o termo.");
+    const started=await apiFetch("/api/robot/start",{method:"POST",body:JSON.stringify({accountId,robotId,configId:accepted.configId||window.robotRiskConfigId||null})});
     if(!started.success)throw new Error(started.message||started.error||"Não foi possível iniciar o robô.");
     fecharTermoRisco();
-    alert(`Termo aceito. Robô ${activeRobotId} iniciado com a configuração salva.`);
+    alert(`Termo aceito. Robô ${robotId} iniciado com a configuração salva.`);
     await loadRobotInstances();
     await loadRobotStatus(activeRobotId);
   }catch(error){console.error("ERRO AO INICIAR ROBÔ:",error);alert("Não foi possível iniciar o robô.\n\n"+error.message);}
@@ -3714,7 +3613,7 @@ async function aceitarTermoRisco(){
 
 async function stopRobot(robotId=activeRobotId){
   activeRobotId=Number(robotId)||1;
-  if(!selectedAccountId)return;
+  if(!robotControlsReady())return;
   try{
     const d=await apiFetch("/api/robot/stop",{method:"POST",body:JSON.stringify({accountId:selectedAccountId,robotId:activeRobotId})});
     if(!d.success)throw new Error(d.message||"Não foi possível parar o robô.");
@@ -3730,7 +3629,7 @@ function atualizarCardRoboVisual(running){
 }
 
 function showMessage(element,text,type){element.textContent=text;element.className="message show "+type}
-function scrollToOperation(){document.querySelector(".operation-card").scrollIntoView({behavior:"smooth"})}
+function scrollToOperation(){document.getElementById("operationSection").scrollIntoView({behavior:"smooth"})}
 updateRobotApiAccessState();
 
 function voltarPlanos(){window.location.href="/planos.html"}
@@ -3743,10 +3642,10 @@ function changeLanguage(){
   const language=document.getElementById("language").value;
   localStorage.setItem("criptopro_language",language);
   const en=language==="en";
-  document.getElementById("welcomeText").textContent=en?"This is your individual Binance dashboard. Your accounts are separated from other users.":"Este é o seu painel individual da Binance. Suas contas ficam separadas de outros usuários.";
+  document.getElementById("welcomeText").textContent=en?"Monitor your portfolio and control your robots in one place.":"Acompanhe sua carteira e controle seus robôs em um só lugar.";
   document.getElementById("apiSelectorTitle").textContent=en?"Binance API in use":"API Binance em uso";
   document.getElementById("apiSelectorHelp").textContent=en?"Select which account will be displayed":"Selecione qual conta será exibida no painel";
-  document.getElementById("manageApiBtn").textContent=en?"🔑 Manage APIs":"🔑 Gerenciar APIs";
+  document.getElementById("manageApiBtn").textContent=en?"Manage APIs":"Gerenciar APIs";
   document.getElementById("patrimonyLabel").textContent=en?"Patrimony":"Patrimônio";
   document.getElementById("pnlLabel").textContent=en?"Open P/L":"P/L aberto";
   document.getElementById("availableLabel").textContent=en?"Available balance":"Saldo disponível";
@@ -4383,6 +4282,10 @@ document.addEventListener("keydown",e=>{
 async function init(){
   const lang=localStorage.getItem("criptopro_language");
   if(lang){document.getElementById("language").value=lang;changeLanguage()}
+  const navLinks=document.querySelectorAll('[data-nav]');
+  function setActiveNav(id){navLinks.forEach(link=>{const active=link.dataset.nav===id;link.classList.toggle('active-nav',active);if(active)link.setAttribute('aria-current','location');else link.removeAttribute('aria-current');});}
+  setActiveNav(location.hash.slice(1)||"dashboardOverview");
+  navLinks.forEach(link=>link.addEventListener('click',()=>setActiveNav(link.dataset.nav)));
   await loadUser();
   await verificarAcessoAdmin();
   const active=await loadSubscription();
@@ -4413,7 +4316,11 @@ async function init(){
 
   // Atualiza apenas o painel/log; não inicia nova análise na Binance.
   if(robotLogTimer)clearInterval(robotLogTimer);
-  robotLogTimer=setInterval(async()=>{if(selectedAccountId){try{await loadRobotInstances();}catch(_e){}}},3000);
+  robotLogTimer=setInterval(async()=>{
+    if(document.hidden||!selectedAccountId||robotPollInProgress)return;
+    robotPollInProgress=true;
+    try{await loadRobotInstances();}catch(_e){}finally{robotPollInProgress=false;}
+  },3000);
 }
 
 init();
@@ -4432,14 +4339,15 @@ init();
       document.body.classList.add(theme==='dark'?'cp-dark':'cp-light');
       btn.textContent=theme==='dark'?'☀️ Claro':'🌙 Escuro';
       btn.title=theme==='dark'?'Mudar para tema claro':'Mudar para tema escuro';
+      [btcTVChart,detailTVChart,operationTVChart].forEach(item=>{try{item?.chart?.applyOptions(tvTheme());}catch(_e){}});
     }
     var theme='light';
-    try{theme=localStorage.getItem('criptopro_theme_v2')==='dark'?'dark':'light'}catch(e){}
+    try{theme=localStorage.getItem('criptopro_theme_v3')==='dark'?'dark':'light'}catch(e){}
     apply(theme);
     btn.onclick=function(e){
       e.preventDefault();
       var next=document.documentElement.getAttribute('data-cp-theme')==='dark'?'light':'dark';
-      try{localStorage.setItem('criptopro_theme_v2',next)}catch(e){}
+      try{localStorage.setItem('criptopro_theme_v3',next)}catch(e){}
       apply(next);
     };
   }

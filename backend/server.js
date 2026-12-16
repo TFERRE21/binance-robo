@@ -15,6 +15,7 @@ const notificationService = require("./services/notificationService");
 const robotEngine = require("./services/robotEngine");
 
 const authMiddleware = require("./middleware/auth");
+const { closeInactiveTickets, requireActiveSupport } = require("./services/supportAccess");
 const Binance = require("binance-api-node").default;
 
 const app = express();
@@ -168,7 +169,7 @@ function escaparHTML(valor) {
     .replace(/'/g, "&#039;");
 }
 
-app.post("/api/support/ticket", authMiddleware, async function (req, res) {
+app.post("/api/support/ticket", authMiddleware, requireActiveSupport, async function (req, res) {
   const client = await require("./services/db").connect();
 
   try {
@@ -472,7 +473,7 @@ app.get("/api/support/tickets/:id", authMiddleware, async function (req, res) {
   }
 });
 
-app.post("/api/support/tickets/:id/messages", authMiddleware, async function (req, res) {
+app.post("/api/support/tickets/:id/messages", authMiddleware, requireActiveSupport, async function (req, res) {
   const client = await require("./services/db").connect();
 
   try {
@@ -657,6 +658,19 @@ notificationService.ensureSchema().catch((error) => console.error("[NOTIFICATION
 robotEngine.resumeRunning().catch(err => {
   console.error("ERRO AO RECUPERAR ROBOS:", err);
 });
+
+// Limpeza imediata no deploy e contínua: só chamados de clientes ativos
+// permanecem na fila. O histórico é encerrado, nunca excluído.
+async function reconcileSupportAccess() {
+  try {
+    const closed = await closeInactiveTickets();
+    if (closed) console.log("[SUPORTE] Chamados sem acesso vigente encerrados:", closed);
+  } catch (error) {
+    console.error("[SUPORTE] Falha ao atualizar chamados inativos:", error.message);
+  }
+}
+reconcileSupportAccess();
+setInterval(reconcileSupportAccess, 60000).unref();
 
 const PORT = process.env.PORT || 3000;
 

@@ -3,6 +3,7 @@ const db = require("../services/db");
 const authMiddleware = require("../middleware/auth");
 
 const router = express.Router();
+const { eligibleSupportSql, ticketOwnerEligibleSql } = require("../services/supportAccess");
 const { accessStateSql, trialEndSql, validSubscriptionSql, paidSubscriptionSql } = require("../services/accessPolicy");
 
 function isAdmin(req) {
@@ -244,7 +245,8 @@ router.get("/support/tickets", authMiddleware, async (req, res) => {
           LIMIT 1
         ) AS last_message
       FROM support_tickets t
-      LEFT JOIN users u ON u.id = t.user_id
+      JOIN users u ON u.id = t.user_id
+      WHERE ${eligibleSupportSql()}
       ORDER BY
         CASE t.status
           WHEN 'ABERTO' THEN 1
@@ -298,8 +300,8 @@ router.get("/support/tickets/:id", authMiddleware, async (req, res) => {
         t.updated_at,
         t.closed_at
       FROM support_tickets t
-      LEFT JOIN users u ON u.id = t.user_id
-      WHERE t.id = $1
+      JOIN users u ON u.id = t.user_id
+      WHERE t.id = $1 AND ${eligibleSupportSql()}
       LIMIT 1
     `, [ticketId]);
 
@@ -379,7 +381,7 @@ router.post("/support/tickets/:id/messages", authMiddleware, async (req, res) =>
     await client.query("BEGIN");
 
     const ticketResult = await client.query(
-      "SELECT id, status FROM support_tickets WHERE id = $1 FOR UPDATE",
+      `SELECT t.id, t.status FROM support_tickets t WHERE t.id = $1 AND ${ticketOwnerEligibleSql()} FOR UPDATE`,
       [ticketId]
     );
 
@@ -499,11 +501,11 @@ router.patch("/support/tickets/:id/status", authMiddleware, async (req, res) => 
     // a mudança de status caso closed_at não esteja disponível.
     const result = await db.query(
       `
-      UPDATE support_tickets
+      UPDATE support_tickets AS t
       SET
         status = $1,
         updated_at = CURRENT_TIMESTAMP
-      WHERE id = $2
+      WHERE t.id = $2 AND ${ticketOwnerEligibleSql()}
       RETURNING
         id,
         user_id,

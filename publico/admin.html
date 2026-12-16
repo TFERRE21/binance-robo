@@ -181,7 +181,7 @@ src="https://www.facebook.com/tr?id=1869366867779995&ev=PageView&noscript=1"
   </div>
 
   <div class="section">
-    <div class="section-title">🎫 Central de Chamados <span id="ticketNotify" class="notify"></span></div>
+    <div class="section-title">🎫 Central de Chamados — clientes ativos <span id="ticketNotify" class="notify"></span></div>
     <div class="support-grid">
       <div class="support-card"><div class="label">Abertos</div><div class="n" id="tOpen">—</div></div>
       <div class="support-card"><div class="label">Em atendimento</div><div class="n" id="tWork">—</div></div>
@@ -192,7 +192,7 @@ src="https://www.facebook.com/tr?id=1869366867779995&ev=PageView&noscript=1"
 
   <div class="section">
     <div class="panel">
-      <div class="panel-head"><b>🎫 Chamados recentes</b><button class="btn" onclick="loadTickets()">↻ Atualizar</button></div>
+      <div class="panel-head"><b>🎫 Chamados recentes de clientes ativos</b><button class="btn" onclick="loadTickets()">↻ Atualizar</button></div>
       <div class="table-wrap">
         <table class="ticket-table">
           <thead><tr><th>ID</th><th>Cliente</th><th>Assunto</th><th>Categoria</th><th>Prioridade</th><th>Status</th><th>Atualizado</th><th></th></tr></thead>
@@ -455,7 +455,7 @@ async function loadTickets(){
       <td>${esc(t.subject)}</td><td>${esc(t.category||"—")}</td><td>${esc(t.priority||"—")}</td>
       <td>${ticketBadge(t.status)}</td><td>${date(t.updated_at)}</td>
       <td><button class="btn" onclick="openTicket(${Number(t.id)})">Ver</button></td>
-    </tr>`).join(""):'<tr><td colspan="8" class="empty">Nenhum chamado.</td></tr>';
+    </tr>`).join(""):'<tr><td colspan="8" class="empty">Nenhum chamado de cliente ativo.</td></tr>';
   }catch(e){showError(e.message)}
 }
 

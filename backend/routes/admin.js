@@ -3,6 +3,7 @@ const db = require("../services/db");
 const authMiddleware = require("../middleware/auth");
 
 const router = express.Router();
+const { accessStateSql, trialEndSql, validSubscriptionSql, paidSubscriptionSql } = require("../services/accessPolicy");
 
 function isAdmin(req) {
   const configuredAdminId = String(process.env.ADMIN_USER_ID || "").trim();
@@ -25,7 +26,6 @@ router.get("/dashboard", authMiddleware, async (req, res) => {
 
   try {
     const [
-      usersResult,
       subscriptionsResult,
       robotsResult,
       accountsResult,
@@ -34,30 +34,13 @@ router.get("/dashboard", authMiddleware, async (req, res) => {
     ] = await Promise.all([
       db.query(`
         SELECT
-          COUNT(*)::int AS total,
-          COUNT(*) FILTER (WHERE active = true)::int AS active,
-          COUNT(*) FILTER (WHERE active = false)::int AS inactive
-        FROM users
-      `),
-
-      db.query(`
-        SELECT
-          COUNT(*) FILTER (
-            WHERE status = 'ACTIVE'
-              AND (expires_at IS NULL OR expires_at > NOW())
-          )::int AS active,
-          COUNT(*) FILTER (WHERE status = 'PENDING')::int AS pending,
-          COUNT(*) FILTER (WHERE status = 'CANCELLED')::int AS cancelled,
-          COUNT(*) FILTER (WHERE status = 'EXPIRED')::int AS expired,
-          COALESCE(SUM(
-            CASE
-              WHEN status = 'ACTIVE'
-                AND (expires_at IS NULL OR expires_at > NOW())
-              THEN amount
-              ELSE 0
-            END
-          ), 0)::numeric AS mrr
-        FROM subscriptions
+          COUNT(*) FILTER (WHERE ${validSubscriptionSql()})::int AS active,
+          COUNT(*) FILTER (WHERE s.status = 'PENDING')::int AS pending,
+          COUNT(*) FILTER (WHERE s.status = 'CANCELLED')::int AS cancelled,
+          COUNT(*) FILTER (WHERE s.status = 'EXPIRED' OR
+            (s.status = 'ACTIVE' AND NOT COALESCE(${validSubscriptionSql()}, false)))::int AS expired,
+          COALESCE(SUM(CASE WHEN ${paidSubscriptionSql()} THEN s.amount ELSE 0 END), 0)::numeric AS mrr
+        FROM subscriptions s JOIN users u ON u.id = s.user_id
       `),
 
       db.query(`
@@ -76,23 +59,13 @@ router.get("/dashboard", authMiddleware, async (req, res) => {
 
       db.query(`
         SELECT
-          plan,
-          COUNT(*) FILTER (
-            WHERE status = 'ACTIVE'
-              AND (expires_at IS NULL OR expires_at > NOW())
-          )::int AS active,
-          COALESCE(SUM(
-            CASE
-              WHEN status = 'ACTIVE'
-                AND (expires_at IS NULL OR expires_at > NOW())
-              THEN amount
-              ELSE 0
-            END
-          ), 0)::numeric AS monthly_value
-        FROM subscriptions
-        GROUP BY plan
+          s.plan,
+          COUNT(*) FILTER (WHERE ${validSubscriptionSql()})::int AS active,
+          COALESCE(SUM(CASE WHEN ${paidSubscriptionSql()} THEN s.amount ELSE 0 END), 0)::numeric AS monthly_value
+        FROM subscriptions s JOIN users u ON u.id = s.user_id
+        GROUP BY s.plan
         ORDER BY
-          CASE plan
+          CASE s.plan
             WHEN 'premium' THEN 1
             WHEN 'profissional' THEN 2
             WHEN 'basico' THEN 3
@@ -106,28 +79,38 @@ router.get("/dashboard", authMiddleware, async (req, res) => {
           u.name,
           u.email,
           u.active,
+          u.created_at AS user_created_at,
+          ${trialEndSql()} AS trial_ends_at,
+          ${accessStateSql()} AS access_state,
           s.id AS subscription_id,
           s.plan,
-          s.status,
+          CASE WHEN s.status = 'ACTIVE' AND NOT COALESCE(${validSubscriptionSql()}, false)
+            THEN 'EXPIRED' ELSE s.status END AS status,
           s.amount,
           s.payment_provider,
           s.payment_method,
           s.started_at,
-          s.expires_at,
+          CASE WHEN UPPER(COALESCE(s.payment_provider, '')) = 'TRIAL'
+            THEN LEAST(s.expires_at, ${trialEndSql()}) ELSE s.expires_at END AS expires_at,
           s.created_at AS subscription_created_at
         FROM users u
         LEFT JOIN LATERAL (
           SELECT *
-          FROM subscriptions
-          WHERE user_id = u.id
-          ORDER BY id DESC
+          FROM subscriptions s
+          WHERE s.user_id = u.id
+          ORDER BY CASE WHEN ${paidSubscriptionSql()} THEN 0
+            WHEN ${validSubscriptionSql()} THEN 1 ELSE 2 END, s.id DESC
           LIMIT 1
         ) s ON true
         ORDER BY u.id DESC
       `)
     ]);
 
-    const users = usersResult.rows[0] || {};
+    const userRows = recentPaymentsResult.rows;
+    const paidCount = userRows.filter(row => row.access_state === "PLANO_ATIVO").length;
+    const trialCount = userRows.filter(row => row.access_state === "TESTE_GRATIS").length;
+    const blockedCount = userRows.filter(row => row.access_state === "BLOQUEADA").length;
+    const inactiveCount = userRows.filter(row => row.access_state === "INATIVA").length;
     const subscriptions = subscriptionsResult.rows[0] || {};
     const robots = robotsResult.rows[0] || {};
     const accounts = accountsResult.rows[0] || {};
@@ -145,9 +128,13 @@ router.get("/dashboard", authMiddleware, async (req, res) => {
       generatedAt: new Date().toISOString(),
 
       resumo: {
-        usuariosTotal: Number(users.total || 0),
-        usuariosAtivos: Number(users.active || 0),
-        usuariosInativos: Number(users.inactive || 0),
+        usuariosTotal: userRows.length,
+        usuariosAtivos: paidCount + trialCount,
+        usuariosInativos: blockedCount + inactiveCount,
+        usuariosComPlano: paidCount,
+        usuariosEmTeste: trialCount,
+        usuariosBloqueados: blockedCount,
+        cadastrosInativos: inactiveCount,
 
         assinaturasAtivas: Number(subscriptions.active || 0),
         pagamentosPendentes: Number(subscriptions.pending || 0),
@@ -174,7 +161,11 @@ router.get("/dashboard", authMiddleware, async (req, res) => {
         id: row.id,
         nome: row.name || "—",
         email: row.email || "—",
-        ativo: row.active !== false,
+        ativo: ["PLANO_ATIVO", "TESTE_GRATIS"].includes(row.access_state),
+        cadastroAtivo: row.active === true,
+        acesso: row.access_state,
+        cadastradoEm: row.user_created_at || null,
+        testeExpiraEm: row.trial_ends_at || null,
         assinaturaId: row.subscription_id || null,
         plano: row.plan || null,
         status: row.status || "SEM ASSINATURA",
@@ -644,3 +635,4 @@ router.get("/binance-accounts/:id/balance",authMiddleware,async(req,res)=>{
   }catch(e){res.status(502).json({error:"Não foi possível consultar a Binance. Verifique conexão e permissões."});}
 });
 module.exports = router;
+

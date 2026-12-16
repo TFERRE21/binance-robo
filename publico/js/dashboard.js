@@ -929,9 +929,32 @@ async function loadQuickResults(accountId) {
 // INICIAR
 // =========================================================
 
-loadUser();
-
-loadAccounts();
+async function checkDashboardAccess(){
+  try {
+    const response = await fetch("/api/subscription/status", {
+      headers: {Authorization: `Bearer ${token}`}, cache: "no-store"
+    });
+    const status = await response.json();
+    if(response.status === 401){window.location.replace("/login.html");return false;}
+    if(!response.ok || !status.active){
+      window.location.replace("/planos.html");
+      return false;
+    }
+    return true;
+  } catch(error) {
+    console.error("Erro ao verificar acesso:",error);
+    window.location.replace("/planos.html");
+    return false;
+  }
+}
+if(token){
+  checkDashboardAccess().then(allowed=>{
+    if(!allowed)return;
+    loadUser();
+    loadAccounts();
+    setInterval(checkDashboardAccess,30000);
+  });
+}
 
 
 /* =========================================================

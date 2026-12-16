@@ -1,6 +1,7 @@
 const express = require("express");
 const db = require("../services/db");
 const authMiddleware = require("../middleware/auth");
+const { trialEndSql, validSubscriptionSql, paidSubscriptionSql, expireInvalidSubscriptions } = require("../services/accessPolicy");
 const Stripe = require("stripe");
 
 const router = express.Router();
@@ -951,14 +952,16 @@ router.post(
       // ASSINATURA ATIVA
       // ------------------------------------------------------
 
+      await expireInvalidSubscriptions(userId);
+
       const activeResult =
         await db.query(
           `
-          SELECT *
-          FROM subscriptions
-          WHERE user_id = $1
-            AND status = 'ACTIVE'
-          ORDER BY id DESC
+          SELECT s.*
+          FROM subscriptions s JOIN users u ON u.id = s.user_id
+          WHERE s.user_id = $1
+            AND ${validSubscriptionSql()}
+          ORDER BY s.id DESC
           LIMIT 1
           `,
           [userId]
@@ -1400,18 +1403,16 @@ router.post(
       // Ela somente será encerrada quando o novo PIX for pago.
       // ------------------------------------------------------
 
+      await expireInvalidSubscriptions(userId);
+
       const activeResult =
         await db.query(
           `
-          SELECT *
-          FROM subscriptions
-          WHERE user_id = $1
-            AND status = 'ACTIVE'
-            AND (
-              expires_at IS NULL
-              OR expires_at > NOW()
-            )
-          ORDER BY id DESC
+          SELECT s.*
+          FROM subscriptions s JOIN users u ON u.id = s.user_id
+          WHERE s.user_id = $1
+            AND ${validSubscriptionSql()}
+          ORDER BY s.id DESC
           LIMIT 1
           `,
           [userId]
@@ -2528,22 +2529,18 @@ router.get(
       // PROCURA ACTIVE VÁLIDA
       // ------------------------------------------------------
 
-      let result =
-        await db.query(
-          `
-          SELECT *
-          FROM subscriptions
-          WHERE user_id = $1
-            AND status = 'ACTIVE'
-            AND (
-              expires_at IS NULL
-              OR expires_at > NOW()
-            )
-          ORDER BY id DESC
-          LIMIT 1
-          `,
-          [userId]
-        );
+      // Corrige inclusive testes antigos que tinham validade maior que 72h.
+      await expireInvalidSubscriptions(userId);
+
+      let result = await db.query(`
+        SELECT s.*,
+          CASE WHEN UPPER(COALESCE(s.payment_provider, '')) = 'TRIAL'
+            THEN LEAST(s.expires_at, ${trialEndSql()}) ELSE s.expires_at END AS effective_expires_at
+        FROM subscriptions s JOIN users u ON u.id = s.user_id
+        WHERE s.user_id = $1 AND ${validSubscriptionSql()}
+        ORDER BY CASE WHEN ${paidSubscriptionSql()} THEN 0 ELSE 1 END, s.id DESC
+        LIMIT 1
+      `, [userId]);
 
       // ------------------------------------------------------
       // SE NÃO EXISTIR ACTIVE VÁLIDA,
@@ -2573,7 +2570,8 @@ router.get(
 
         return res.json({
           ok: true,
-
+          accessState: req.userAccess?.access_state,
+          trialEndsAt: req.userAccess?.trial_ends_at,
           active: false,
 
           status: "NONE",
@@ -2612,6 +2610,12 @@ router.get(
 
       const assinatura =
         result.rows[0];
+      if (Object.prototype.hasOwnProperty.call(assinatura, "effective_expires_at")) {
+        assinatura.expires_at = assinatura.effective_expires_at;
+      } else if (String(assinatura.payment_provider || "").toUpperCase() === "TRIAL" && req.userAccess?.trial_ends_at) {
+        const cutoff = new Date(req.userAccess.trial_ends_at);
+        if (!assinatura.expires_at || new Date(assinatura.expires_at) > cutoff) assinatura.expires_at = cutoff;
+      }
 
       // ------------------------------------------------------
       // PROTEÇÃO CONTRA ACTIVE EXPIRADA
@@ -2666,7 +2670,8 @@ router.get(
 
       return res.json({
         ok: true,
-
+        accessState: req.userAccess?.access_state,
+        trialEndsAt: req.userAccess?.trial_ends_at,
         active,
 
         status:
@@ -4005,3 +4010,4 @@ router.get(
 // ============================================================
 
 module.exports = router;
+

@@ -1716,6 +1716,9 @@ async function apiFetch(url,options={}){
   const response=await fetch(url,{...options,headers});
   if(response.status===401){logout();throw new Error("Sessão expirada.");}
   let data={}; try{data=await response.json()}catch(e){}
+  if(response.status===403 && data.code==="PLAN_REQUIRED"){
+    window.location.replace("/planos.html");
+  }
   if(!response.ok) throw new Error(data.message||`HTTP ${response.status} em ${url}`);
   return data;
 }
@@ -1943,7 +1946,12 @@ async function loadSubscription(){
       document.getElementById("planValidity").textContent="Válido até "+new Date(data.expires_at).toLocaleDateString("pt-BR");
     }else document.getElementById("planValidity").textContent="Validade não informada";
     return true;
-  }catch(e){console.error("ERRO ASSINATURA",e);return true}
+  }catch(e){
+    console.error("ERRO ASSINATURA",e);
+    alert("Não foi possível verificar seu acesso. Consulte seus planos.");
+    window.location.replace("/planos.html");
+    return false;
+  }
 }
 
 async function loadExchangeRate(){
@@ -4385,6 +4393,7 @@ async function init(){
   await loadBtcChart(document.getElementById("btcInterval")?.value||"15m");
   await loadCryptoNews();
   refreshTimer=setInterval(async()=>{
+    try{const status=await apiFetch("/api/subscription/status");if(!status.active){window.location.replace("/planos.html");return;}}catch(e){console.error("ERRO ASSINATURA",e);return;}
     await loadExchangeRate();
     await loadAccounts();
     await loadBtcChart(document.getElementById("btcInterval")?.value||"15m");

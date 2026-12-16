@@ -1,5 +1,6 @@
 const Binance = require('binance-api-node').default;
 const db = require('../services/db');
+const { getUserAccess, canOperate, validSubscriptionSql, paidSubscriptionSql } = require('./accessPolicy');
 const cryptoService = require('../services/cryptoService');
 const notificationService = require('./notificationService');
 const { getMarketIntelligence } = require('./marketIntelligence');
@@ -130,9 +131,9 @@ function strategyLevel(version){
 
 async function getUserPlanRules(userId){
   const r=await db.query(
-    `SELECT plan FROM subscriptions
-     WHERE user_id=$1 AND status='ACTIVE'
-     ORDER BY created_at DESC LIMIT 1`,
+    `SELECT s.plan FROM subscriptions s JOIN users u ON u.id=s.user_id
+     WHERE s.user_id=$1 AND u.active=true AND ${validSubscriptionSql()}
+     ORDER BY CASE WHEN ${paidSubscriptionSql()} THEN 0 ELSE 1 END, s.created_at DESC LIMIT 1`,
     [userId]
   );
   const plan=String(r.rows[0]?.plan||'').toLowerCase();
@@ -1082,8 +1083,7 @@ async function quickReservedUsdt(client,userId,accountId,excludeRobotId=null){
 }
 
 async function hasOperationalAccess(userId){
- const r=await db.query(`SELECT u.id FROM users u WHERE u.id=$1 AND u.active=true AND (u.created_at>NOW()-INTERVAL '72 hours' OR EXISTS(SELECT 1 FROM subscriptions s WHERE s.user_id=u.id AND s.status='ACTIVE' AND COALESCE(s.payment_provider,'')<>'TRIAL' AND (s.expires_at IS NULL OR s.expires_at>NOW())))`,[userId]);
- return r.rows.length>0;
+  return canOperate(await getUserAccess(userId));
 }
 async function buy(userId,account,config,symbol,robotId=1){
   if(!await hasOperationalAccess(userId))throw new Error('Teste encerrado ou plano vencido: novas compras bloqueadas.');
@@ -1176,6 +1176,7 @@ async function buy(userId,account,config,symbol,robotId=1){
     `ORDEM DE COMPRA | ${symbol} | estratÃ©gia=${strategyInfo(config.strategy_version).name} | entrada=${num(config.entry_percent)}% | quoteOrderQty=${value.toFixed(8)} USDT | saldo=${usdt.toFixed(8)} USDT`
   );
 
+  if(!await hasOperationalAccess(userId))throw new Error('Teste encerrado ou plano vencido: novas compras bloqueadas.');
   const order=await client.order({
     symbol,
     side:'BUY',

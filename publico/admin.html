@@ -71,7 +71,11 @@ h1{margin:0 0 7px;font-size:30px}.sub{color:var(--muted)}
 .badge{display:inline-block;border-radius:999px;padding:5px 8px;font-size:10px;font-weight:900}
 .aberto{background:#35270d;color:var(--yellow)}.atendimento{background:#102c45;color:var(--blue)}
 .respondido{background:#0b3023;color:var(--green)}.fechado{background:#202a35;color:#aeb8c5}
-.users-table{width:100%;border-collapse:collapse}
+.users-table{width:100%;min-width:1100px;border-collapse:collapse}
+.bloqueada{background:#391921;color:var(--red)}
+.user-filters{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px;color:var(--muted);font-size:12px}
+.user-filters select{background:#111e2b;color:#fff;border:1px solid #304258;border-radius:9px;padding:8px}
+.users-table td:nth-child(4),.users-table td:nth-child(5),.users-table td:last-child{white-space:nowrap}
 .users-table th,.users-table td{padding:11px 8px;border-bottom:1px solid #1f2c3b;text-align:left;font-size:12px}
 .users-table th{font-size:10px;color:var(--muted);text-transform:uppercase}
 .table-wrap{overflow:auto}
@@ -201,10 +205,22 @@ src="https://www.facebook.com/tr?id=1869366867779995&ev=PageView&noscript=1"
   <div class="section">
     <div class="panel">
       <div class="panel-head"><b>👥 Todos os usuários</b><span id="userCount">—</span></div>
+      <div class="user-filters">
+        <label for="userAccessFilter">Acesso à plataforma</label>
+        <select id="userAccessFilter" onchange="renderUsers(lastUserRows)">
+          <option value="">Todos</option>
+          <option value="PLANO_ATIVO">Plano ativo</option>
+          <option value="TESTE_GRATIS">Dentro do teste de 72h</option>
+          <option value="BLOQUEADA">Bloqueados por falta de plano</option>
+          <option value="INATIVA">Cadastro inativo</option>
+        </select>
+        <button class="btn" onclick="loadDashboard()">↻ Atualizar</button>
+        <span id="userAccessSummary"></span>
+      </div>
       <div class="table-wrap">
         <table class="users-table">
-          <thead><tr><th>ID</th><th>Nome</th><th>E-mail</th><th>Conta</th><th>Plano</th><th>Status</th><th>Valor</th><th>Vencimento</th></tr></thead>
-          <tbody id="users"><tr><td colspan="8" class="empty">Carregando...</td></tr></tbody>
+          <thead><tr><th>ID</th><th>Nome</th><th>E-mail</th><th>Data de cadastro</th><th>Fim do teste (72h)</th><th>Acesso</th><th>Plano</th><th>Assinatura</th><th>Valor</th><th>Vencimento</th></tr></thead>
+          <tbody id="users"><tr><td colspan="10" class="empty">Carregando...</td></tr></tbody>
         </table>
       </div>
     </div>
@@ -245,7 +261,7 @@ src="https://www.facebook.com/tr?id=1869366867779995&ev=PageView&noscript=1"
 const token=localStorage.getItem("token");
 const money=v=>Number(v||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
-const date=v=>{if(!v)return"—";const d=new Date(v);return isNaN(d)? "—":d.toLocaleDateString("pt-BR")+" "+d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})};
+const date=v=>{if(!v)return"—";const d=new Date(v);return isNaN(d)? "—":d.toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})};
 
 function logout(){localStorage.removeItem("token");localStorage.removeItem("criptopro_user");location.href="/login.html"}
 function ticketBadge(s){
@@ -351,7 +367,7 @@ async function loadDashboard(){
     const x=d.resumo||{};
 
     total.textContent=x.usuariosTotal??0;
-    usersDetail.textContent=`${x.usuariosAtivos??0} ativos · ${x.usuariosInativos??0} inativos`;
+    usersDetail.textContent=x.usuariosBloqueados==null?"Status de acesso indisponível":`${x.usuariosComPlano??0} com plano · ${x.usuariosEmTeste??0} em teste · ${x.usuariosBloqueados??0} bloqueados · ${x.cadastrosInativos??0} inativos`;
     subs.textContent=x.assinaturasAtivas??0;
     subsDetail.textContent=`${x.pagamentosPendentes??0} pendentes`;
     revenue.textContent=money(x.valorMensalAtivo ?? x.receitaMensalAtiva);
@@ -398,14 +414,31 @@ function renderStatus(x){
   document.getElementById("donut").style.background=`conic-gradient(${parts.join(",")})`;
 }
 
+let lastUserRows=[];
+function accessBadge(u){
+  const labels={
+    PLANO_ATIVO:["respondido","PLANO ATIVO"],
+    TESTE_GRATIS:["aberto",u.provedor==="TRIAL" && u.status==="ACTIVE"?"TESTE ATIVO":"TESTE DISPONÍVEL"],
+    BLOQUEADA:["bloqueada","BLOQUEADA"],
+    INATIVA:["fechado","INATIVA"]
+  };
+  const [cls,label]=labels[u.acesso]||["fechado","NÃO VERIFICADO"];
+  return `<span class="badge ${cls}">${label}</span>`;
+}
 function renderUsers(rows){
-  userCount.textContent=`${rows.length} usuários`;
-  users.innerHTML=rows.length?rows.map(u=>`<tr>
+  lastUserRows=rows;
+  const filter=document.getElementById("userAccessFilter").value;
+  const shown=filter?rows.filter(u=>u.acesso===filter):rows;
+  const count=state=>rows.filter(u=>u.acesso===state).length;
+  userCount.textContent=`${shown.length} de ${rows.length} usuários`;
+  document.getElementById("userAccessSummary").textContent=`${count("PLANO_ATIVO")} com plano · ${count("TESTE_GRATIS")} no período grátis · ${count("BLOQUEADA")} bloqueados · ${count("INATIVA")} inativos`;
+  users.innerHTML=shown.length?shown.map(u=>`<tr>
     <td>${esc(u.id)}</td><td><b>${esc(u.nome)}</b></td><td>${esc(u.email)}</td>
-    <td>${u.ativo?'<span class="badge respondido">ATIVA</span>':'<span class="badge fechado">INATIVA</span>'}</td>
+    <td>${date(u.cadastradoEm)}</td><td>${date(u.testeExpiraEm)}</td>
+    <td>${accessBadge(u)}</td>
     <td>${esc(u.planoNome||u.plano||"—")}</td><td>${ticketBadge(u.status||"SEM ASSINATURA")}</td>
     <td>${money(u.valor)}</td><td>${date(u.expiraEm)}</td>
-  </tr>`).join(""):'<tr><td colspan="8" class="empty">Nenhum usuário.</td></tr>';
+  </tr>`).join(""):'<tr><td colspan="10" class="empty">Nenhum usuário neste filtro.</td></tr>';
 }
 
 async function loadTickets(){
@@ -528,3 +561,4 @@ setInterval(loadDashboard,60000);
 </script>
 </body>
 </html>
+

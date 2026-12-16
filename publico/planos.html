@@ -3566,6 +3566,12 @@ src="https://www.facebook.com/tr?id=1869366867779995&ev=PageView&noscript=1"
         // ASSINATURA ATIVA
         // ----------------------------------------------------
 
+        const trialButton = document.getElementById("trialButton");
+        if(trialButton && data.accessState && (data.accessState !== "TESTE_GRATIS" || data.paymentProvider === "TRIAL")){
+          trialButton.disabled = true;
+          trialButton.textContent = data.accessState === "PLANO_ATIVO" ? "PLANO ATIVO" : data.active && data.paymentProvider === "TRIAL" ? "TESTE ATIVO" : "TESTE ENCERRADO";
+        }
+
         if (data.active) {
 
           panelAccessStatus.className =
@@ -3776,7 +3782,7 @@ src="https://www.facebook.com/tr?id=1869366867779995&ev=PageView&noscript=1"
           throw new Error(data.message || data.error || "Não foi possível ativar o teste gratuito.");
         }
 
-        alert("🎉 Teste Premium ativado com sucesso!\n\nVocê recebeu 3 dias de acesso ao Premium.");
+        alert("🎉 Teste Premium ativado com sucesso!\n\nO acesso grátis termina 72 horas após o cadastro.");
         window.location.reload();
 
       } catch (error) {

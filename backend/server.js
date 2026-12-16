@@ -42,11 +42,13 @@ app.use((req, res, next) => {
     "/",
     "/index.html",
     "/dashboard.html",
+    "/admin.html",
+    "/planos.html",
     "/sw.js",
     "/manifest.webmanifest"
   ].includes(req.path);
 
-  if (noCache) {
+  if (noCache || req.path.startsWith("/api/")) {
     res.setHeader(
       "Cache-Control",
       "no-store, no-cache, must-revalidate, proxy-revalidate"
@@ -613,6 +615,7 @@ app.post("/api/support/tickets/:id/messages", authMiddleware, async function (re
 // =========================================================
 // ROTAS PRINCIPAIS
 // =========================================================
+app.use(["/api/binance", "/api/panel", "/api/robot"], authMiddleware);
 app.use("/api/auth", authRoutes);
 app.use("/api/binance", binanceRoutes);
 app.use("/api/panel", panelRoutes);
@@ -1185,6 +1188,16 @@ async function obterDashboardConta(conta) {
 API DASHBOARD
 =========================================================
 */
+
+function legacyAdminOnly(req, res, next) {
+  const adminId = String(process.env.ADMIN_USER_ID || "").trim();
+  if (!adminId || String(req.user?.id || req.user?.userId || "") !== adminId) {
+    return res.status(403).json({success:false, message:"Rota legada restrita ao administrador."});
+  }
+  next();
+}
+
+app.use(["/api/dashboard", "/api/account", "/api/chart", "/api/market", "/api/xray", "/api/opportunities", "/api/manual"], authMiddleware, legacyAdminOnly);
 
 app.get("/api/dashboard", async function (req, res) {
   try {
@@ -1920,3 +1933,4 @@ app.listen(
     });
   }
 );
+

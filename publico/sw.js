@@ -1,4 +1,4 @@
-const CACHE="criptopro-v4";
+const CACHE="criptopro-v5";
 const SHELL=["/","/index.html","/dashboard.html","/manifest.webmanifest"];
 
 self.addEventListener("install",event=>{
@@ -37,6 +37,9 @@ self.addEventListener("notificationclick",event=>{
 self.addEventListener("fetch",event=>{
   if(event.request.method!=="GET") return;
 
+  // Respostas autenticadas devem sempre passar pela regra atual do servidor.
+  if(new URL(event.request.url).pathname.startsWith("/api/")) return;
+
   // HTML sempre tenta a versão atual do servidor primeiro.
   // Isso evita que o dashboard fique preso em uma versão antiga
   // do cache após novos deploys.
@@ -54,3 +57,4 @@ self.addEventListener("fetch",event=>{
     }).catch(()=>caches.match(event.request))
   );
 });
+

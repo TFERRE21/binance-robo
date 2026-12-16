@@ -1,9 +1,10 @@
 // Regra única de acesso comercial, avaliada pelo relógio do PostgreSQL.
 // Trial nunca pode prolongar as primeiras 72 horas contadas do cadastro.
 const db = require('./db');
+const { ensureTrialRegistry, firstRegistrationSql, originalTrialOwnerSql } = require('./trialRegistry');
 
-const trialEndSql = (u = 'u') => `${u}.created_at + INTERVAL '72 hours'`;
-const trialOpenSql = (u = 'u') => `(${trialEndSql(u)} > NOW())`;
+const trialEndSql = (u = 'u') => `${firstRegistrationSql(u)} + INTERVAL '72 hours'`;
+const trialOpenSql = (u = 'u') => `(${originalTrialOwnerSql(u)} AND ${trialEndSql(u)} > NOW())`;
 const validSubscriptionSql = (s = 's', u = 'u') => `(
   ${s}.status = 'ACTIVE'
   AND (${s}.expires_at IS NULL OR ${s}.expires_at > NOW())
@@ -22,6 +23,7 @@ const accessStateSql = (u = 'u') => `CASE
 END`;
 
 async function getUserAccess(userId) {
+  await ensureTrialRegistry();
   const result = await db.query(`
     SELECT u.id, u.created_at, ${trialEndSql()} AS trial_ends_at,
       ${accessStateSql()} AS access_state
@@ -31,6 +33,7 @@ async function getUserAccess(userId) {
 }
 
 async function expireInvalidSubscriptions(userId) {
+  await ensureTrialRegistry();
   await db.query(`
     UPDATE subscriptions s SET status = 'EXPIRED', updated_at = NOW()
     FROM users u WHERE s.user_id = u.id AND u.id = $1

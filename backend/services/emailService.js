@@ -22,7 +22,7 @@ const MAIL_FROM =
 // FUNÇÃO PRINCIPAL DE ENVIO
 // ============================================================
 
-function enviarEmail({ to, subject, html, text }) {
+function enviarEmail({ to, subject, html, text, from, replyTo, idempotencyKey }) {
 
   return new Promise((resolve, reject) => {
 
@@ -57,11 +57,12 @@ function enviarEmail({ to, subject, html, text }) {
     // --------------------------------------------------------
 
     const payload = {
-      from: MAIL_FROM,
+      from: from || MAIL_FROM,
       to: Array.isArray(to) ? to : [to],
       subject: subject || '',
       html: html || '',
-      text: text || ''
+      text: text || '',
+      ...(replyTo ? { reply_to: replyTo } : {})
     };
 
 
@@ -83,7 +84,8 @@ function enviarEmail({ to, subject, html, text }) {
       headers: {
         'Authorization': `Bearer ${RESEND_API_KEY}`,
         'Content-Type': 'application/json',
-        'Content-Length': Buffer.byteLength(data)
+        'Content-Length': Buffer.byteLength(data),
+        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {})
       }
 
     };
@@ -149,11 +151,9 @@ function enviarEmail({ to, subject, html, text }) {
             'Erro ao enviar e-mail pelo Resend.';
 
 
-          return reject(
-            new Error(
-              `Resend ${response.statusCode}: ${mensagem}`
-            )
-          );
+          const error = new Error(`Resend ${response.statusCode}: ${mensagem}`);
+          error.statusCode = response.statusCode;
+          return reject(error);
 
         });
 
@@ -165,6 +165,7 @@ function enviarEmail({ to, subject, html, text }) {
     // ERRO DE CONEXÃO
     // --------------------------------------------------------
 
+    request.setTimeout(15000, () => request.destroy(Object.assign(new Error('Tempo limite de envio excedido.'), {code:'ETIMEDOUT'})));
     request.on('error', (error) => {
 
       console.error(
@@ -468,3 +469,4 @@ module.exports = {
   enviarEmailRecuperacaoSenha
 
 };
+

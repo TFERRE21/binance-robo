@@ -1,5 +1,6 @@
 // A central de chamados segue a mesma vigência de acesso da plataforma.
 const db = require('./db');
+const { ensureTrialRegistry } = require('./trialRegistry');
 const { accessStateSql, canOperate } = require('./accessPolicy');
 
 const eligibleSupportSql = (u = 'u') =>
@@ -19,6 +20,7 @@ const closeInactiveTicketsSql = () => `
 `;
 
 async function closeInactiveTickets() {
+  await ensureTrialRegistry();
   const result = await db.query(closeInactiveTicketsSql());
   return result.rowCount || 0;
 }

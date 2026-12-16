@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const db = require('../services/db');
+const { ensureTrialRegistry, recordRegistration } = require('../services/trialRegistry');
 
 const {
   enviarEmailRecuperacaoSenha
@@ -28,77 +29,51 @@ router.get('/teste', (req, res) => {
 // ============================================================
 
 router.post('/register', async (req, res) => {
+  let client;
   try {
-
     const { name, email, password, whatsapp } = req.body;
-
-    if (!name || !email || !password) {
-      return res.status(400).json({
-        success: false,
-        message: 'Nome, e-mail e senha são obrigatórios.'
-      });
+    if (typeof name !== 'string' || !name.trim() ||
+        typeof email !== 'string' || !email.trim() ||
+        typeof password !== 'string') {
+      return res.status(400).json({ success:false, message:'Nome, e-mail e senha são obrigatórios.' });
     }
-
-    const emailNormalizado =
-      email.trim().toLowerCase();
-
+    const emailNormalizado = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailNormalizado)) {
+      return res.status(400).json({ success:false, message:'Informe um e-mail válido.' });
+    }
     if (password.length < 6) {
-      return res.status(400).json({
-        success: false,
-        message: 'A senha deve ter pelo menos 6 caracteres.'
-      });
+      return res.status(400).json({ success:false, message:'A senha deve ter pelo menos 6 caracteres.' });
     }
-
-    const existingUser = await db.query(
-      'SELECT id FROM users WHERE email = $1',
-      [emailNormalizado]
+    await ensureTrialRegistry();
+    const passwordHash = await bcrypt.hash(password, 12);
+    const whatsappNormalizado = String(whatsapp || "").replace(/\D/g, "").trim();
+    client = await db.connect();
+    await client.query("BEGIN");
+    // Serializa concorrência para o mesmo e-mail, inclusive variações de caixa.
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [emailNormalizado]);
+    const existingUser=await client.query(
+      "SELECT id FROM users WHERE LOWER(BTRIM(email))=$1 LIMIT 1", [emailNormalizado]
     );
-
-    if (existingUser.rows.length > 0) {
-      return res.status(409).json({
-        success: false,
-        message: 'Este e-mail já está cadastrado.'
-      });
+    if(existingUser.rows.length){
+      await client.query("ROLLBACK");
+      return res.status(409).json({success:false,message:"Este e-mail já está cadastrado. Entre na sua conta ou recupere sua senha. O teste gratuito é único por e-mail."});
     }
-
-    const passwordHash =
-      await bcrypt.hash(password, 12);
-
-    const whatsappNormalizado = String(whatsapp || "").replace(/\\D/g, "").trim();
-
-    const result = await db.query(
-      `INSERT INTO users
-       (name, email, password_hash, whatsapp, active)
-       VALUES
-       ($1, $2, $3, $4, true)
-       RETURNING id, name, email, whatsapp, active, created_at`,
-      [
-        name.trim(),
-        emailNormalizado,
-        passwordHash,
-        whatsappNormalizado || null
-      ]
-    );
-
-    const user = result.rows[0];
-
-    return res.status(201).json({
-      success: true,
-      message: 'Usuário criado com sucesso.',
-      user
-    });
-
-  } catch (error) {
-
-    console.error(
-      'ERRO NO CADASTRO:',
-      error
-    );
-
-    return res.status(500).json({
-      success: false,
-      message: 'Erro interno ao criar usuário.'
-    });
+    const result=await client.query(`
+      INSERT INTO users(name,email,password_hash,whatsapp,active)
+      VALUES($1,$2,$3,$4,true)
+      RETURNING id,name,email,whatsapp,active,created_at
+    `,[name.trim(),emailNormalizado,passwordHash,whatsappNormalizado||null]);
+    const user=result.rows[0];
+    await recordRegistration(client,user);
+    await client.query("COMMIT");
+    return res.status(201).json({success:true,message:"Usuário criado com sucesso.",user});
+  } catch(error){
+    if(client) await client.query("ROLLBACK").catch(()=>{});
+    if(error.code==="23505")return res.status(409).json({success:false,message:"Este e-mail já está cadastrado. O teste gratuito é único por e-mail."});
+    console.error("ERRO NO CADASTRO:",error.message);
+    return res.status(500).json({success:false,message:"Erro interno ao criar usuário."});
+  } finally {
+    if(client)client.release();
   }
 });
 

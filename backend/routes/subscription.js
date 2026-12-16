@@ -1,7 +1,7 @@
 const express = require("express");
 const db = require("../services/db");
 const authMiddleware = require("../middleware/auth");
-const { trialEndSql, validSubscriptionSql, paidSubscriptionSql, expireInvalidSubscriptions } = require("../services/accessPolicy");
+const { trialEndSql, trialOpenSql, validSubscriptionSql, paidSubscriptionSql, expireInvalidSubscriptions } = require("../services/accessPolicy");
 const Stripe = require("stripe");
 
 const router = express.Router();
@@ -2388,8 +2388,8 @@ router.post("/trial", authMiddleware, async (req, res) => {
       });
     }
 
-    const eligibility=await db.query("SELECT id FROM users WHERE id=$1 AND active=true AND created_at>NOW()-INTERVAL '72 hours'",[userId]);
-    if(!eligibility.rows.length)return res.status(403).json({success:false,message:"O período gratuito de 72 horas desde o cadastro terminou."});
+    const eligibility=await db.query(`SELECT u.id FROM users u WHERE u.id=$1 AND u.active=true AND ${trialOpenSql()}`,[userId]);
+    if(!eligibility.rows.length)return res.status(403).json({success:false,message:"O teste gratuito é único por e-mail e dura 72 horas a partir do primeiro cadastro. Contrate um plano para continuar."});
     // Verifica se o usuário já utilizou o teste anteriormente
     const trialAnterior = await db.query(
       `
@@ -2456,7 +2456,7 @@ router.post("/trial", authMiddleware, async (req, res) => {
         NOW(),
         NOW(),
         NOW(),
-        (SELECT created_at + INTERVAL '72 hours' FROM users WHERE id=$1)
+        (SELECT ${trialEndSql()} FROM users u WHERE u.id=$1)
       )
       RETURNING
         id,

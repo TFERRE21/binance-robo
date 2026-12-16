@@ -4,6 +4,7 @@ const authMiddleware = require("../middleware/auth");
 
 const router = express.Router();
 const { eligibleSupportSql, ticketOwnerEligibleSql } = require("../services/supportAccess");
+const { eligibleNoticeSql } = require("../services/trialExpiryEmail");
 const { accessStateSql, trialEndSql, validSubscriptionSql, paidSubscriptionSql } = require("../services/accessPolicy");
 
 function isAdmin(req) {
@@ -83,6 +84,9 @@ router.get("/dashboard", authMiddleware, async (req, res) => {
           u.created_at AS user_created_at,
           ${trialEndSql()} AS trial_ends_at,
           ${accessStateSql()} AS access_state,
+          CASE WHEN r.notice_state = 'PENDING' AND NOT COALESCE((${eligibleNoticeSql()}),false)
+            THEN NULL ELSE r.notice_state END AS notice_state,
+          r.notice_sent_at AS notice_sent_at,
           s.id AS subscription_id,
           s.plan,
           CASE WHEN s.status = 'ACTIVE' AND NOT COALESCE(${validSubscriptionSql()}, false)
@@ -95,6 +99,7 @@ router.get("/dashboard", authMiddleware, async (req, res) => {
             THEN LEAST(s.expires_at, ${trialEndSql()}) ELSE s.expires_at END AS expires_at,
           s.created_at AS subscription_created_at
         FROM users u
+        LEFT JOIN trial_email_registry r ON r.email_key=LOWER(BTRIM(u.email)) AND r.first_user_id=u.id
         LEFT JOIN LATERAL (
           SELECT *
           FROM subscriptions s
@@ -167,6 +172,8 @@ router.get("/dashboard", authMiddleware, async (req, res) => {
         acesso: row.access_state,
         cadastradoEm: row.user_created_at || null,
         testeExpiraEm: row.trial_ends_at || null,
+        avisoTeste: String(row.id) === String(process.env.ADMIN_USER_ID || "") ? null : (row.notice_state || null),
+        avisoEnviadoEm: row.notice_sent_at || null,
         assinaturaId: row.subscription_id || null,
         plano: row.plan || null,
         status: row.status || "SEM ASSINATURA",

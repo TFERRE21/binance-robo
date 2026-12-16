@@ -16,6 +16,8 @@ const robotEngine = require("./services/robotEngine");
 
 const authMiddleware = require("./middleware/auth");
 const { closeInactiveTickets, requireActiveSupport } = require("./services/supportAccess");
+const { ensureTrialRegistry } = require("./services/trialRegistry");
+const { runTrialExpiryEmails } = require("./services/trialExpiryEmail");
 const Binance = require("binance-api-node").default;
 
 const app = express();
@@ -671,6 +673,8 @@ async function reconcileSupportAccess() {
 }
 reconcileSupportAccess();
 setInterval(reconcileSupportAccess, 60000).unref();
+ensureTrialRegistry().then(runTrialExpiryEmails).catch(error => console.error("[TESTE] Registro de e-mails:", error.message));
+setInterval(runTrialExpiryEmails, 60000).unref();
 
 const PORT = process.env.PORT || 3000;
 

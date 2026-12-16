@@ -219,8 +219,8 @@ src="https://www.facebook.com/tr?id=1869366867779995&ev=PageView&noscript=1"
       </div>
       <div class="table-wrap">
         <table class="users-table">
-          <thead><tr><th>ID</th><th>Nome</th><th>E-mail</th><th>Data de cadastro</th><th>Fim do teste (72h)</th><th>Acesso</th><th>Plano</th><th>Assinatura</th><th>Valor</th><th>Vencimento</th></tr></thead>
-          <tbody id="users"><tr><td colspan="10" class="empty">Carregando...</td></tr></tbody>
+          <thead><tr><th>ID</th><th>Nome</th><th>E-mail</th><th>Data de cadastro</th><th>Fim do teste (72h)</th><th>Acesso</th><th>Plano</th><th>Assinatura</th><th>Valor</th><th>Vencimento</th><th>Aviso do teste</th></tr></thead>
+          <tbody id="users"><tr><td colspan="11" class="empty">Carregando...</td></tr></tbody>
         </table>
       </div>
     </div>
@@ -425,6 +425,13 @@ function accessBadge(u){
   const [cls,label]=labels[u.acesso]||["fechado","NÃO VERIFICADO"];
   return `<span class="badge ${cls}">${label}</span>`;
 }
+function trialNoticeBadge(u){
+  if(u.avisoTeste==="SENT")return `<span class="badge respondido">ENVIADO</span><div class="small">${date(u.avisoEnviadoEm)}</div>`;
+  if(u.acesso!=="BLOQUEADA")return "—";
+  const labels={PENDING:["aberto","AGUARDANDO"],RETRY:["aberto","NOVA TENTATIVA"],PROCESSING:["atendimento","ENVIANDO"],FAILED:["bloqueada","FALHA"],SKIPPED:["fechado","NÃO ENVIADO"]};
+  const item=labels[u.avisoTeste];
+  return item?`<span class="badge ${item[0]}">${item[1]}</span>`:"—";
+}
 function renderUsers(rows){
   lastUserRows=rows;
   const filter=document.getElementById("userAccessFilter").value;
@@ -437,8 +444,8 @@ function renderUsers(rows){
     <td>${date(u.cadastradoEm)}</td><td>${date(u.testeExpiraEm)}</td>
     <td>${accessBadge(u)}</td>
     <td>${esc(u.planoNome||u.plano||"—")}</td><td>${ticketBadge(u.status||"SEM ASSINATURA")}</td>
-    <td>${money(u.valor)}</td><td>${date(u.expiraEm)}</td>
-  </tr>`).join(""):'<tr><td colspan="10" class="empty">Nenhum usuário neste filtro.</td></tr>';
+    <td>${money(u.valor)}</td><td>${date(u.expiraEm)}</td><td>${trialNoticeBadge(u)}</td>
+  </tr>`).join(""):'<tr><td colspan="11" class="empty">Nenhum usuário neste filtro.</td></tr>';
 }
 
 async function loadTickets(){

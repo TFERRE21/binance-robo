@@ -1,0 +1,8 @@
+[data-install-app]{font:inherit;font-size:12px;font-weight:750;border:1px solid #d1b44c;background:#f6d96d;color:#30240a;border-radius:8px;padding:9px 12px;cursor:pointer;white-space:nowrap}
+[data-install-app][hidden]{display:none!important}
+.cp-install-dialog{max-width:min(430px,calc(100vw - 32px));padding:24px;border:1px solid #dbe2ea;border-radius:15px;color:#172334;background:#fff;box-shadow:0 16px 60px #0004;font:15px/1.55 system-ui,sans-serif}
+.cp-install-dialog::backdrop{background:#15223899}
+.cp-install-dialog h2{font-size:22px;margin:0 0 12px}
+.cp-install-dialog p{margin:0 0 20px}
+.cp-install-dialog button{background:#172334;color:#fff;padding:12px 18px;border:0;border-radius:8px;font:inherit;font-weight:700;cursor:pointer}
+@media(max-width:650px){[data-install-app]{padding:10px;font-size:11px}}

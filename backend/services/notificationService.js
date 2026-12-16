@@ -1,5 +1,6 @@
 const db = require("./db");
 const pushReceipts = require("./pushReceipt");
+const inbox = require("./notificationInbox");
 
 let webpush = null;
 try {
@@ -50,6 +51,7 @@ async function createSchema() {
     PRIMARY KEY(user_id,slot)
   )`);
   await pushReceipts.ensureSchema();
+  await inbox.ensureSchema();
   configurePush();
 }
 
@@ -319,6 +321,8 @@ async function notifyUser(userId, type, title, body, extra = {}) {
     urgency: extra.urgency || "high"
   };
 
+  await ensureSchema();
+  const itemId=await inbox.add(userId,type,payload).catch(error=>{console.warn("[INBOX] alerta",error.message);return null;});
   const results = await Promise.allSettled([
     sendPush(userId, payload),
     sendWhatsApp(userId, payload)
@@ -327,6 +331,7 @@ async function notifyUser(userId, type, title, body, extra = {}) {
   const push = results[0]?.status === "fulfilled" ? (results[0].value || {}) : { sent:false, reason:"push_error" };
   const whatsapp = results[1]?.status === "fulfilled" ? (results[1].value || {}) : { sent:false, reason:"whatsapp_error" };
 
+  await inbox.outcome(userId,itemId,push).catch(error=>console.warn("[INBOX] estado",error.message));
   return { push, whatsapp };
 }
 

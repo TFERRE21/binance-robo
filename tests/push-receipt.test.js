@@ -47,3 +47,16 @@ test('service worker retries minimal notification and records actual display err
  assert.deepEqual(result.acks.map(a=>a.stage),['received','failed']);
  assert.equal(result.acks[1].error,'NotAllowedError');
 });
+
+test('offline fallback only handles same origin page navigation and never caches user data',async()=>{
+ const events={},cached=[];
+ const self={location:{origin:'https://criptoprobot.com.br'},addEventListener:(name,fn)=>events[name]=fn};
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../publico/sw.js'),'utf8'),{self,URL,Response,fetch:async()=>{throw Error('offline');},caches:{match:async key=>{cached.push(key);return new Response('offline');}}});
+ let result;
+ const emit=(url,mode)=>events.fetch({request:{url,method:'GET',mode},respondWith:p=>result=p});
+ emit('https://criptoprobot.com.br/api/notifications/inbox','cors');
+ assert.equal(result,undefined);
+ emit('https://criptoprobot.com.br/index.html','navigate');
+ assert.equal(await (await result).text(),'offline');
+ assert.deepEqual(cached,['/offline.html']);
+});

@@ -3,10 +3,14 @@
 <head>
 <!-- CRIPTOPRO BUILD 2026-10-06-BRL01 -->
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" href="/icons/criptopro-192.png">
-<meta name="theme-color" content="#101827">
+<link rel="apple-touch-icon" href="/icons/criptopro-192.png">
+<meta name="theme-color" content="#f4f6fa">
+<link rel="stylesheet" href="/css/app-install.css?v=20261216-2">
+<script defer src="/js/app-install.js?v=20261216-2"></script>
+<script defer src="/js/mobile-dashboard.js?v=20261216-2"></script>
 <title>CriptoPro — Automação Binance e Criptomoedas</title>
 <meta name="description" content="CriptoPro é uma plataforma de automação e gerenciamento de operações em criptomoedas, com integração à Binance e painel de controle online.">
 <meta name="google-adsense-account" content="ca-pub-6472882150880001">
@@ -871,17 +875,26 @@ select.plan-locked{
 .robot-strategy-tab[data-strategy="avancado"]{border-color:rgba(177,105,255,.48)}
 .robot-strategy-tab[data-strategy="elite"]{border-color:rgba(255,112,112,.48)}
 </style>
-<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261216-1">
+<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261216-2">
 </head>
 
 <body>
 <header class="header">
   <div class="logo">Cripto<span>Pro</span></div>
-  <div class="header-right">
+  <button type="button" data-install-app>Instalar app</button>
+  <div class="header-right" id="cpMobileMenu">
+    <div class="cp-more-links">
+      <a href="#dashboardAccount" data-nav="dashboardAccount">Minhas APIs</a>
+      <a href="#quickRobotPanel" data-nav="quickRobotPanel">Operações rápidas</a>
+      <a href="#marketChartCard" data-nav="marketChartCard">Mercado</a>
+      <a href="#dashboardResources" data-nav="dashboardResources">Recursos e relatórios</a>
+      <a href="#smallBalancesCard" data-nav="smallBalancesCard">Pequenos saldos</a>
+      <a href="#accountPhoneCard" data-nav="accountPhoneCard">Minha conta</a>
+    </div>
     <div class="status"><span class="status-dot"></span>ONLINE</div>
     <button class="top-btn" onclick="voltarPlanos()">Planos</button>
     <button class="top-btn" type="button" onclick="window.location.href='/suporte.html?origem=%2Findex.html'">Meus chamados</button>
-    <button class="top-btn" id="notificationsTopButton" type="button">Notificações</button>
+    <button class="top-btn" id="notificationsTopButton" type="button">Notificações <span class="cp-unread" hidden></span></button>
     <button class="top-btn admin-btn" id="adminPanelBtn" type="button" onclick="window.location.href='/admin.html'">Administração</button>
     <button class="top-btn cp-theme-toggle" id="cpThemeToggleV2" type="button">🌙 Escuro</button>
     <select class="language" aria-label="Idioma" id="language" onchange="changeLanguage()">
@@ -891,6 +904,13 @@ select.plan-locked{
     <button class="top-btn logout" onclick="logout()">Sair</button>
   </div>
 </header>
+<nav id="cpMobileNav" aria-label="Atalhos do aplicativo">
+  <a href="#dashboardOverview" data-nav="dashboardOverview"><span aria-hidden="true">⌂</span>Início</a>
+  <a href="#robotControlCard" data-nav="robotControlCard"><span aria-hidden="true">◉</span>Robôs</a>
+  <a href="#operationSection" data-nav="operationSection"><span aria-hidden="true">↗</span>Operações</a>
+  <a href="#notificationsCard" data-nav="notificationsCard"><span aria-hidden="true">🔔</span>Alertas <b class="cp-unread" hidden></b></a>
+  <button type="button" id="cpMobileMore" aria-expanded="false" aria-controls="cpMobileMenu"><span aria-hidden="true">☰</span>Mais</button>
+</nav>
 
 <div class="layout">
 <main class="main">
@@ -1156,6 +1176,12 @@ select.plan-locked{
   <div id="notificationMessage" class="notification-message" role="status"></div>
   <div id="pushReceiptStatus" class="notification-message" role="status"></div>
   <pre id="notificationPreview" hidden style="white-space:pre-wrap;overflow-wrap:anywhere;background:var(--soft,#f4f6f9);border:1px solid var(--line,#dbe3ef);color:var(--ink,#243045);padding:12px;border-radius:8px;font:12px/1.6 Arial,sans-serif;margin-top:10px"></pre>
+  <details class="cp-notification-help"><summary>Não apareceu no celular?</summary><p>Verifique se o Chrome permite notificações para criptoprobot.com.br e se o Android permite notificações do Chrome. Confira também canais silenciosos e Não Perturbe. Use primeiro “Testar no Android”, depois “Testar recebimento”.</p></details>
+  <div class="cp-inbox">
+    <div class="cp-inbox-head"><div><h3>Central de notificações</h3><p>Histórico dos últimos 30 dias, mesmo sem entrega no celular.</p></div><button type="button" id="cpInboxRead">Marcar como lidas</button><button type="button" id="cpInboxRefresh">Atualizar</button><button type="button" id="cpInboxTest">Testar central</button></div>
+    <div id="cpInboxStatus" role="status">Carregando histórico...</div>
+    <div id="cpInboxList"></div>
+  </div>
 </section>
 <section id="accountPhoneCard" class="api-selector" >
   <div class="api-selector-top">
@@ -4525,7 +4551,7 @@ init();
     if(permission!=="granted")throw new Error("O Chrome ou o Android está bloqueando a permissão de notificação.");
     const registration=await ensurePushWorker();
     await registration.showNotification("CriptoPro · Teste local",{body:"Teste direto do navegador, sem depender do servidor. Se aparecer, o Android permite notificações.",tag:"criptopro-local-"+Date.now(),icon:"/icons/criptopro-192.png",data:{url:"/index.html"}});
-    notificationMessage("O navegador criou o teste local. Se não estiver na barra de notificações, verifique os canais, as permissões e o modo Não Perturbe do Android.","success");
+    notificationMessage("O navegador criou o teste local. Se não estiver na barra de notificações, verifique os canais, as permissões e o modo Não Perturbe do Android.","");
   }
   async function waitForReceipt(id){
     if(!id)return;
@@ -4551,13 +4577,49 @@ init();
     notificationMessage(mode==="summary"?"Consultando saldos e operações reais...":"Enviando teste ao aparelho vinculado...","");
     const r=await notificationApi("/api/notifications/test",{method:"POST",body:JSON.stringify({endpoint:subscription.endpoint,mode})});
     const d=await r.json().catch(()=>({}));
+    if(d.inboxSaved)refreshInbox();
     if(preview&&d.preview&&mode==="summary"){preview.textContent=d.preview;preview.hidden=false;}
     if(!r.ok||!d.success){if(d.receiptId)await waitForReceipt(d.receiptId);throw new Error(d.message||"Não foi possível enviar o teste.");}
-    notificationMessage(d.message,"");
+    notificationMessage(d.message+" O teste também está salvo na central.","");
     await waitForReceipt(d.receiptId);
     await refreshDeviceStatus();
   }
 
+  let inboxLoading=false;
+  async function refreshInbox(){
+    const status=document.getElementById("cpInboxStatus"),list=document.getElementById("cpInboxList");
+    if(!status||!list||inboxLoading||!notificationToken)return;
+    inboxLoading=true;
+    try{
+      const r=await notificationApi("/api/notifications/inbox");
+      const d=await r.json();
+      if(!r.ok||!d.success)throw Error(d.message||"Histórico indisponível.");
+      const unread=Number(d.unread||0);
+      document.querySelectorAll(".cp-unread").forEach(el=>{el.textContent=unread>99?"99+":String(unread);el.hidden=!unread;});
+      status.textContent=unread?unread+" não lida(s)":d.items.length?"Tudo lido":"Nenhuma notificação registrada ainda.";
+      const states={accepted:"Aceito pelo provedor (não confirma exibição)",disabled:"Somente na central",no_device:"Sem aparelho vinculado",unavailable:"Push indisponível",failed:"Falha no push",pending:"Aguardando envio"};
+      const fragment=document.createDocumentFragment();
+      for(const item of d.items){
+        const row=document.createElement("article");row.className="cp-inbox-item"+(item.read_at?"":" unread");
+        const title=document.createElement("strong");title.textContent=item.title;
+        const stamp=document.createElement("small");stamp.textContent=new Date(item.created_at).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})+" · "+(states[item.push_state]||"Na central");
+        const body=document.createElement("p");body.textContent=item.body;
+        row.append(title,stamp,body);fragment.append(row);
+      }
+      list.replaceChildren(fragment);
+    }catch(e){status.textContent=e.message;}
+    finally{inboxLoading=false;}
+  }
+  async function markInboxRead(){
+    const r=await notificationApi("/api/notifications/inbox/read",{method:"POST"});
+    if(!r.ok)throw Error("Não foi possível marcar como lidas.");
+    await refreshInbox();
+  }
+  async function testInbox(){
+    const r=await notificationApi("/api/notifications/test",{method:"POST",body:JSON.stringify({inboxOnly:true,mode:"push"})});
+    const d=await r.json();if(!r.ok||!d.success)throw Error(d.message||"Falha no teste.");
+    notificationMessage(d.message,"success");await refreshInbox();
+  }
   function setupCriptoProNotifications(){
     const top=document.getElementById("notificationsTopButton");
     const card=document.getElementById("notificationsCard");
@@ -4580,9 +4642,13 @@ init();
     bind(document.getElementById("testLocalPushButton"),testLocalNotification);
     bind(document.getElementById("testPushDeliveryButton"),()=>testCriptoProNotification("push"));
     bind(document.getElementById("testNotificationButton"),()=>testCriptoProNotification("summary"));
+    bind(document.getElementById("cpInboxRead"),markInboxRead);
+    bind(document.getElementById("cpInboxRefresh"),refreshInbox);
+    bind(document.getElementById("cpInboxTest"),testInbox);
     loadCriptoProNotifications();
-    refreshDeviceStatus();
-    document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshDeviceStatus();});
+    refreshDeviceStatus();refreshInbox();
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden){refreshDeviceStatus();refreshInbox();}});
+    setInterval(()=>{if(!document.hidden)refreshInbox();},30000);
   }
 
   window.setupCriptoProNotifications=setupCriptoProNotifications;

@@ -11,11 +11,10 @@ const https = require('https');
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
 
-// Por enquanto utilizamos o remetente de teste do Resend.
-// Quando tivermos um domínio próprio, vamos trocar para algo
-// como: CriptoPro <suporte@seudominio.com>
-const MAIL_FROM =
-  process.env.MAIL_FROM || 'CriptoPro <onboarding@resend.dev>';
+// Remetente transacional verificado; um domínio próprio pode ser configurado via MAIL_FROM.
+const configuredFrom = String(process.env.MAIL_FROM || '').trim();
+const MAIL_FROM = configuredFrom && !/@resend\.dev/i.test(configuredFrom)
+  ? configuredFrom : 'CriptoPro <notificacoes@oolivo.com.br>';
 
 
 // ============================================================

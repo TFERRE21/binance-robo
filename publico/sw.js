@@ -1,6 +1,21 @@
-// CriptoPro · Web Push v7. Funciona sem depender do cache ou da sessão aberta.
-const CACHE="criptopro-v7";
-self.addEventListener("install",event=>event.waitUntil(self.skipWaiting()));
+// CriptoPro · Web Push v8 + tela offline pública.
+const CACHE="criptopro-v8";
+self.addEventListener("install",event=>event.waitUntil(
+  caches.open(CACHE).then(cache=>Promise.allSettled([
+    cache.add(new Request("/offline.html",{cache:"reload"})),
+    cache.add("/icons/criptopro-192.png")
+  ])).catch(()=>{}).then(()=>self.skipWaiting())
+));
+// Rede primeiro para navegação: nunca persistir páginas autenticadas, saldos ou APIs.
+self.addEventListener("fetch",event=>{
+  const req=event.request;
+  if(req.method!=="GET"||new URL(req.url).origin!==self.location.origin)return;
+  if(req.mode==="navigate"&&!new URL(req.url).pathname.startsWith("/api/")){
+    event.respondWith(fetch(req).catch(async()=>await caches.match("/offline.html")||new Response("CriptoPro: sem conexão. Tente novamente.",{status:503,headers:{"Content-Type":"text/plain; charset=utf-8"}})));
+  }else if(new URL(req.url).pathname==="/icons/criptopro-192.png"){
+    event.respondWith(fetch(req).catch(()=>caches.match("/icons/criptopro-192.png")));
+  }
+});
 self.addEventListener("activate",event=>event.waitUntil(
   caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith("criptopro-")&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())
 ));
@@ -40,7 +55,8 @@ async function showPush(event){
 self.addEventListener("push",event=>event.waitUntil(showPush(event)));
 self.addEventListener("notificationclick",event=>{
   event.notification.close();
-  const url=event.notification.data?.url||"/index.html";
+  let url="/index.html";
+  try{const target=new URL(event.notification.data?.url||url,self.location.origin);if(target.origin===self.location.origin)url=target.href;}catch(_){}
   event.waitUntil(clients.matchAll({type:"window",includeUncontrolled:true}).then(async list=>{
     for(const client of list){if("focus" in client){await client.navigate(url);return client.focus();}}
     return clients.openWindow(url);

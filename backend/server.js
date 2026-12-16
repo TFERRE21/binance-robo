@@ -44,6 +44,8 @@ app.use((req, res, next) => {
   const noCache = [
     "/",
     "/index.html",
+    "/login.html",
+    "/offline.html",
     "/dashboard.html",
     "/admin.html",
     "/planos.html",
@@ -1872,15 +1874,14 @@ function slotResumoBrasilia(now=new Date()){
 
 async function agendarResumoAutomatico(){
   const slot=slotResumoBrasilia();
-  if(!slot||resumoEmExecucao||!notificationService.pushConfigured())return;
+  if(!slot||resumoEmExecucao)return;
   resumoEmExecucao=true;
   const db=require('./services/db');
   try{
     await Promise.all([notificationService.ensureSchema(),ensureTrialRegistry()]);
     const users=await db.query(`SELECT DISTINCT u.id FROM users u
-      JOIN push_subscriptions ps ON ps.user_id=u.id
       LEFT JOIN notification_preferences np ON np.user_id=u.id
-      WHERE COALESCE(np.push_enabled,true) AND (${summaryAccessStateSql()}) IN ('PLANO_ATIVO','TESTE_GRATIS')`);
+      WHERE COALESCE(np.push_enabled,true) AND (np.user_id IS NOT NULL OR EXISTS (SELECT 1 FROM push_subscriptions ps WHERE ps.user_id=u.id)) AND (${summaryAccessStateSql()}) IN ('PLANO_ATIVO','TESTE_GRATIS')`);
     for(const user of users.rows){
       try{
         const claim=await db.query(`INSERT INTO notification_summary_runs(user_id,slot,state) VALUES($1,$2,'PROCESSING')
@@ -1893,11 +1894,15 @@ async function agendarResumoAutomatico(){
         let state='RETRY';
         try{
           const summary=await robotEngine.getNotificationSummary(user.id);
-          const push=await notificationService.sendPush(user.id,{
+          const payload={
             title:'🔔 Resumo CriptoPro · '+slot.slice(-5),body:robotEngine.formatNotificationSummary(summary),
             url:'/index.html',tag:'criptopro-resumo-'+slot.replace(/[^0-9]/g,''),urgency:'normal',ttl:7200
-          });
-          state=push.sent?'SENT':(['no_active_push_subscription','push_disabled'].includes(push.reason)?'SKIPPED':'RETRY');
+          };
+          const inbox=require('./services/notificationInbox');
+          const itemId=await inbox.add(user.id,'summary',payload,'summary:'+slot);
+          const push=await notificationService.sendPush(user.id,payload).catch(()=>({sent:false,reason:'push_error'}));
+          await inbox.outcome(user.id,itemId,push);
+          state=push.sent?'SENT':(['no_active_push_subscription','push_disabled','push_not_configured'].includes(push.reason)?'SKIPPED':'RETRY');
           console.log('[NOTIFICAÇÕES] resumo',slot,'usuário',user.id,'status',state,'aparelhos aceitos',push.count||0);
         }catch(error){console.warn('[NOTIFICAÇÕES] resumo usuário',user.id,error.message);}
         await db.query(`UPDATE notification_summary_runs SET state=$3,updated_at=NOW() WHERE user_id=$1 AND slot=$2 AND attempts=$4`,[user.id,slot,state,attempt]);

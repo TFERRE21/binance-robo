@@ -33,50 +33,29 @@ function makeTrialExpiryEmail(name, endAt, formerPaid=false) {
   const date = new Intl.DateTimeFormat('pt-BR', {
     dateStyle:'long', timeStyle:'short', timeZone:'America/Sao_Paulo'
   }).format(new Date(endAt));
-  const text = `${greeting}
-
-Seu período gratuito de 3 dias na CriptoPro terminou em ${date} (horário de Brasília).
-
-Seu acesso operacional está temporariamente bloqueado. Para voltar a utilizar a plataforma, escolha um plano e conclua a contratação com o mesmo e-mail cadastrado.
-
-Conheça os planos: ${PLANS_URL}
-
-O teste gratuito é único por e-mail. Não é possível iniciar um novo teste criando outra conta com o mesmo endereço. Seu cadastro e histórico serão preservados. Se já efetuou o pagamento, aguarde a confirmação.
-
-Agradecemos por conhecer a CriptoPro. Caso não reconheça este cadastro, desconsidere a mensagem.
-
-Atenciosamente,
-Equipe CriptoPro
-https://criptoprobot.com.br`;
+  const subject = formerPaid ? 'CriptoPro | Reative seu acesso' : SUBJECT;
+  const headline = formerPaid ? 'Seu plano não está vigente' : 'Seu período gratuito terminou';
+  const status = formerPaid ? 'Sua conta CriptoPro está sem um plano vigente.' :
+    `Seu período gratuito de 3 dias na CriptoPro terminou em ${date} (horário de Brasília).`;
+  const paragraphs = [
+    greeting, status,
+    'Para voltar a utilizar os recursos operacionais, consulte os planos disponíveis e utilize o mesmo e-mail cadastrado.',
+    'O teste gratuito é único por e-mail. Seu cadastro e histórico serão preservados. Se já efetuou o pagamento, aguarde a confirmação.',
+    'Caso não reconheça este cadastro, desconsidere esta mensagem.'
+  ];
+  const text = paragraphs.slice(0,3).join('\n\n')+`\n\nConsultar planos: ${PLANS_URL}\n\n`+paragraphs.slice(3).join('\n\n')+'\n\nAtenciosamente,\nEquipe CriptoPro';
   const html = `<!doctype html>
-<html lang="pt-BR" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${SUBJECT}</title></head>
-<body style="margin:0;background:#071019;font-family:Arial,Helvetica,sans-serif;color:#f5f7fa">
-<div lang="pt-BR" dir="ltr" style="display:none;max-height:0;overflow:hidden">Seu acesso gratuito de 72 horas chegou ao fim. Consulte os planos.</div>
-<div lang="pt-BR" dir="ltr" style="max-width:600px;margin:24px auto;background:#101d2a;border:1px solid #304258;border-radius:14px;overflow:hidden">
-  <div style="padding:26px 24px;background:#0b141e;border-bottom:2px solid #d4af37;font-size:26px;font-weight:bold">Cripto<span style="color:#f0c52e">Pro</span></div>
-  <div style="padding:28px 24px;font-size:16px;line-height:1.65">
-    <h1 style="font-size:24px;line-height:1.3;margin:0 0 18px">Seu período gratuito terminou</h1>
-    <p>${escapeHtml(greeting)}</p>
-    <p>Seu período gratuito de <strong>3 dias</strong> na CriptoPro encerrou em <strong>${escapeHtml(date)}</strong> (horário de Brasília).</p>
-    <div style="padding:16px;border:1px solid #475569;border-radius:9px;background:#1a2938">
-      <strong style="color:#f5c542">Acesso operacional temporariamente bloqueado</strong>
-      <p style="margin:8px 0 0">Para voltar a utilizar a plataforma, escolha um plano e conclua a contratação com o mesmo e-mail cadastrado.</p>
-    </div>
-    <p style="text-align:center;margin:26px 0"><a href="${PLANS_URL}" style="display:inline-block;background:#f0c52e;color:#101820;font-size:16px;font-weight:bold;padding:15px 24px;border-radius:9px;text-decoration:none">Conhecer os planos CriptoPro</a></p>
-    <p>O teste gratuito é único por e-mail. Não é possível iniciar um novo teste criando outra conta com o mesmo endereço.</p>
-    <p>Seu cadastro e histórico serão preservados. Se já efetuou o pagamento, aguarde a confirmação.</p>
-    <p>Agradecemos por conhecer a CriptoPro. Caso não reconheça este cadastro, desconsidere esta mensagem.</p>
-    <p>Atenciosamente,<br><strong>Equipe CriptoPro</strong></p>
-  </div>
-  <div style="padding:20px 24px;background:#0b141e;color:#b5c0cf;font-size:14px;line-height:1.5">Aviso automático sobre seu acesso à plataforma. <a href="https://criptoprobot.com.br" style="color:#f0c52e">Acessar o site oficial CriptoPro</a>.</div>
+<html lang="pt-BR" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(subject)}</title></head>
+<body style="margin:0;background:#f5f6f8;font-family:Arial,Helvetica,sans-serif;color:#172334">
+<div style="max-width:600px;margin:24px auto;background:#fff;padding:26px;font-size:16px;line-height:1.6">
+  <div style="font-size:21px;font-weight:bold;color:#172334">Cripto<span style="color:#966d13">Pro</span></div>
+  <h1 style="font-size:22px;line-height:1.3;margin:20px 0 16px">${escapeHtml(headline)}</h1>
+  ${paragraphs.slice(0,3).map(p=>`<p>${escapeHtml(p)}</p>`).join('')}
+  <p><a href="${PLANS_URL}" style="color:#245a9c">Consultar planos</a></p>
+  ${paragraphs.slice(3).map(p=>`<p>${escapeHtml(p)}</p>`).join('')}
+  <p>Atenciosamente,<br>Equipe CriptoPro</p>
 </div></body></html>`;
-  if(formerPaid){
-    const subject='CriptoPro | Reative seu acesso à plataforma';
-    const updatedText=text.replace(`Seu período gratuito de 3 dias na CriptoPro terminou em ${date} (horário de Brasília).`, 'Sua conta CriptoPro está sem um plano vigente.');
-    const updatedHtml=html.replaceAll(SUBJECT,subject).replace('Seu acesso gratuito de 72 horas chegou ao fim. Consulte os planos.','Seu acesso está sem plano vigente. Consulte os planos.').replace('Seu período gratuito terminou</h1>','Reative seu acesso</h1>').replace(`Seu período gratuito de <strong>3 dias</strong> na CriptoPro encerrou em <strong>${escapeHtml(date)}</strong> (horário de Brasília).`,'Sua conta CriptoPro está sem um plano vigente.');
-    return {subject, html:updatedHtml,text:updatedText};
-  }
-  return { subject:SUBJECT, html, text };
+  return {subject,html,text};
 }
 
 // Inclui bloqueados, mesmo se já tiveram um plano que venceu. Nunca envia a quem possui plano vigente.
@@ -183,14 +162,14 @@ async function runTrialExpiryEmails() {
     await db.query(`UPDATE trial_email_registry SET notice_state='FAILED', notice_error='Limite de tentativas ou janela de envio atingida.'
       WHERE notice_state IN ('RETRY','PROCESSING') AND next_attempt_at<=NOW()
         AND (notice_attempts >= $1 OR first_attempt_at <= NOW()-INTERVAL '20 hours')`,[MAX_ATTEMPTS]);
-    const limit=Math.min(30,Math.max(1,Number(process.env.TRIAL_EMAIL_BATCH_SIZE)||20));
+    const limit=Math.min(30,Math.max(1,Number(process.env.TRIAL_EMAIL_BATCH_SIZE)||5));
     let processed=0;
     for(let index=0;index<limit;index++){
       const row=await claimNextNotice();
       if(!row)break;
       await processNotice(row);
       processed++;
-      await new Promise(resolve=>setTimeout(resolve,700));
+      await new Promise(resolve=>setTimeout(resolve,1500));
     }
     if(processed)console.log('[AVISO TESTE] Fila processada:',processed);
     return {started:true,processed};

@@ -328,3 +328,47 @@ html[data-cp-theme="light"] .robot-strategy-chart-wrap :is(svg,path,line,text){c
   .operation-head,.news-head{flex-wrap:wrap}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
+
+/* Aplicativo: central persistente e atalhos de navegação. */
+#cpMobileNav,.cp-more-links{display:none}
+.cp-unread{display:inline-block;background:#c43b45;color:#fff;border-radius:12px;font-size:10px;padding:2px 6px;line-height:1.2}
+.cp-unread[hidden]{display:none!important}
+.cp-notification-help{margin-top:12px;font-size:13px;color:var(--muted);line-height:1.5}
+.cp-notification-help summary{cursor:pointer;color:var(--ink);font-weight:700}
+.cp-inbox{border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
+.cp-inbox-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cp-inbox-head>div{flex:1 1 240px}
+.cp-inbox-head h3{font-size:16px;color:var(--ink);margin:0 0 4px}
+.cp-inbox-head button{background:var(--surface);color:var(--ink);border:1px solid var(--line);padding:9px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer}
+#cpInboxStatus{font-size:12px;color:var(--muted);margin:12px 0}
+#cpInboxList{display:grid;gap:8px;max-height:420px;overflow:auto;overscroll-behavior:contain}
+.cp-inbox-item{padding:12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);overflow-wrap:anywhere}
+.cp-inbox-item.unread{border-left:3px solid #cfab35;background:var(--soft)}
+.cp-inbox-item strong,.cp-inbox-item small{display:block}
+.cp-inbox-item strong{font-size:13px;margin-bottom:4px}
+.cp-inbox-item small{font-size:11px;color:var(--muted);margin-bottom:8px}
+#notificationsCard .cp-inbox-item p{white-space:pre-wrap;font-size:13px;color:var(--ink);line-height:1.45}
+@media(min-width:721px){.header>[data-install-app]{margin-left:auto}.header-right{margin-left:0}}
+@media(max-width:720px){
+  .cp-mobile-ready{scroll-padding-top:80px;scroll-padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+  .cp-mobile-ready .header{padding-top:env(safe-area-inset-top);height:calc(var(--header-height) + env(safe-area-inset-top));justify-content:space-between}
+  .cp-mobile-ready .header>[data-install-app]{margin-left:auto}
+  .cp-mobile-ready .header-right{display:none;position:fixed;left:12px;right:12px;bottom:calc(78px + env(safe-area-inset-bottom));top:auto;max-height:calc(100dvh - 145px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;flex-wrap:wrap;align-content:start;gap:8px;padding:14px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 36px #0003;z-index:110}
+  .cp-mobile-ready .header-right.mobile-open{display:flex}
+  .cp-mobile-ready .cp-more-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:8px}
+  .cp-more-links a{padding:12px 9px;background:var(--soft);border:1px solid var(--line);border-radius:8px;color:var(--ink);text-decoration:none;font-size:12px;font-weight:700}
+  .cp-mobile-ready .header-right>.top-btn,.cp-mobile-ready .header-right>.language{min-height:44px;font-size:12px}
+  .cp-mobile-ready .mobile-section-nav{display:none}
+  .cp-mobile-ready #cpMobileNav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;bottom:0;left:0;right:0;z-index:105;background:var(--surface);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -5px 20px #0001}
+  #cpMobileNav>a,#cpMobileNav>button{min-height:52px;border:0;background:none;text-decoration:none;color:var(--muted);font:700 10px/1.35 system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;position:relative;cursor:pointer;padding:3px}
+  #cpMobileNav>a>span,#cpMobileNav>button>span{font-size:23px;line-height:1}
+  #cpMobileNav .active-nav,#cpMobileNav [aria-expanded=true]{color:var(--brand-text);background:var(--brand-soft);border-radius:9px}
+  #cpMobileNav .cp-unread{position:absolute;top:2px;right:4px}
+  .cp-mobile-ready .layout{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+  .cp-mobile-ready #supportChatButton{bottom:calc(80px + env(safe-area-inset-bottom))!important}
+  .notification-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .notification-actions button,.cp-inbox-head button{min-height:44px;white-space:normal}
+  .cp-inbox-head button{flex:1 1 120px}
+  .api-selector-row select,.api-selector-row input,.field input,.field select{font-size:16px}
+  .main [id]{scroll-margin-top:12px}
+}

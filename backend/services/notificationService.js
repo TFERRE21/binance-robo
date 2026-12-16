@@ -15,26 +15,26 @@ function cleanPhone(value) {
   return n;
 }
 
+let vapidValid=null;
 function pushConfigured() {
-  return !!(
-    webpush &&
-    process.env.VAPID_SUBJECT &&
-    process.env.VAPID_PUBLIC_KEY &&
-    process.env.VAPID_PRIVATE_KEY
-  );
+  return vapidValid!==false && !!(webpush&&process.env.VAPID_SUBJECT&&process.env.VAPID_PUBLIC_KEY&&process.env.VAPID_PRIVATE_KEY);
 }
-
-function configurePush() {
-  if (pushConfigured()) {
-    webpush.setVapidDetails(
-      process.env.VAPID_SUBJECT,
-      process.env.VAPID_PUBLIC_KEY,
-      process.env.VAPID_PRIVATE_KEY
-    );
+function configurePush(){
+  if(!pushConfigured())return;
+  try{
+    webpush.setVapidDetails(process.env.VAPID_SUBJECT,process.env.VAPID_PUBLIC_KEY,process.env.VAPID_PRIVATE_KEY);
+    vapidValid=true;
+  }catch(error){
+    vapidValid=false;
+    console.error("[NOTIFICAÇÕES] Configuração VAPID inválida:",error.message);
   }
 }
-
+let schemaPromise=null;
 async function ensureSchema() {
+  if(!schemaPromise)schemaPromise=createSchema().catch(error=>{schemaPromise=null;throw error;});
+  return schemaPromise;
+}
+async function createSchema() {
   await db.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS whatsapp VARCHAR(30)");
   await db.query(
     "CREATE TABLE IF NOT EXISTS notification_preferences (user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, whatsapp_enabled BOOLEAN NOT NULL DEFAULT TRUE, push_enabled BOOLEAN NOT NULL DEFAULT TRUE, buy_alert BOOLEAN NOT NULL DEFAULT TRUE, sell_alert BOOLEAN NOT NULL DEFAULT TRUE, market_alert BOOLEAN NOT NULL DEFAULT TRUE, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())"
@@ -42,6 +42,12 @@ async function ensureSchema() {
   await db.query(
     "CREATE TABLE IF NOT EXISTS push_subscriptions (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, endpoint TEXT NOT NULL UNIQUE, subscription_json JSONB NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())"
   );
+  await db.query(`CREATE TABLE IF NOT EXISTS notification_summary_runs(
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    slot TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'PROCESSING',
+    attempts INTEGER NOT NULL DEFAULT 1, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY(user_id,slot)
+  )`);
   configurePush();
 }
 
@@ -78,9 +84,23 @@ async function updatePreferences(userId, data) {
   return { ...r.rows[0], whatsapp: hasWhatsapp ? whatsapp : null };
 }
 
+function validPushSubscription(subscription) {
+  try{
+    const url=new URL(subscription.endpoint);
+    const h=url.hostname.toLowerCase();
+    const allowed=h==='fcm.googleapis.com'||h==='android.googleapis.com'||h==='web.push.apple.com'||h.endsWith('.push.apple.com')||h==='push.services.mozilla.com'||h.endsWith('.push.services.mozilla.com')||h.endsWith('.notify.windows.com')||h.endsWith('.push.samsung.com')||h.endsWith('.push.opera.com');
+    return url.protocol==='https:'&&!url.username&&!url.password&&(!url.port||url.port==='443')&&allowed&&typeof subscription.keys?.p256dh==='string'&&typeof subscription.keys?.auth==='string'&&/^[A-Za-z0-9_-]+={0,2}$/.test(subscription.keys.p256dh)&&/^[A-Za-z0-9_-]+={0,2}$/.test(subscription.keys.auth);
+  }catch(_){return false;}
+}
+
+async function pushStatus(userId,endpoint=null){
+  const r=await db.query('SELECT COUNT(*)::int AS devices, COUNT(*) FILTER (WHERE endpoint=$2)::int AS current FROM push_subscriptions WHERE user_id=$1',[userId,endpoint]);
+  return {configured:pushConfigured(),devices:Number(r.rows[0]?.devices||0),currentDevice:Number(r.rows[0]?.current||0)>0};
+}
+
 async function savePushSubscription(userId, subscription) {
-  if (!subscription || !subscription.endpoint) {
-    throw new Error("Assinatura push inválida.");
+  if (!validPushSubscription(subscription)) {
+    throw new Error("Assinatura push inválida ou navegador não suportado.");
   }
 
   await db.query(
@@ -88,6 +108,8 @@ async function savePushSubscription(userId, subscription) {
     [userId, subscription.endpoint, JSON.stringify(subscription)]
   );
 
+  await db.query(`INSERT INTO notification_preferences(user_id,push_enabled) VALUES($1,true)
+    ON CONFLICT(user_id) DO UPDATE SET push_enabled=true,updated_at=NOW()`,[userId]);
   return { success: true };
 }
 
@@ -98,7 +120,7 @@ async function removePushSubscription(userId, endpoint) {
   );
 }
 
-async function sendPush(userId, payload) {
+async function sendPush(userId, payload, {endpoint=null}={}) {
   if (!pushConfigured()) {
     return { sent: false, reason: "push_not_configured" };
   }
@@ -109,8 +131,8 @@ async function sendPush(userId, payload) {
   }
 
   const r = await db.query(
-    "SELECT id,endpoint,subscription_json FROM push_subscriptions WHERE user_id=$1",
-    [userId]
+    "SELECT id,endpoint,subscription_json FROM push_subscriptions WHERE user_id=$1 AND ($2::text IS NULL OR endpoint=$2)",
+    [userId,endpoint]
   );
 
   let sent = 0;
@@ -118,6 +140,10 @@ async function sendPush(userId, payload) {
 
   for (const row of r.rows) {
     try {
+      if(!validPushSubscription(row.subscription_json)){
+        await db.query("DELETE FROM push_subscriptions WHERE id=$1",[row.id]);
+        errors.push({reason:"subscription_invalid"});continue;
+      }
       await webpush.sendNotification(
         row.subscription_json,
         JSON.stringify({
@@ -125,11 +151,12 @@ async function sendPush(userId, payload) {
           body: payload.body,
           icon: "/favicon.ico",
           badge: "/favicon.ico",
-          url: payload.url || "/dashboard.html",
-          tag: payload.tag || "criptopro-alert"
+          url: payload.url || "/index.html",
+          tag: payload.tag || "criptopro-alert-"+Date.now()
         }),
         {
-          TTL: 300,
+          TTL: Math.min(14400,Math.max(60,Number(payload.ttl)||3600)),
+          timeout: 15000,
           urgency: payload.urgency || "high"
         }
       );
@@ -268,8 +295,8 @@ async function notifyUser(userId, type, title, body, extra = {}) {
   const payload = {
     title,
     body,
-    url: extra.url || "/dashboard.html",
-    tag: extra.tag || "criptopro-" + type,
+    url: extra.url === "/dashboard.html" ? "/index.html" : (extra.url || "/index.html"),
+    tag: (extra.tag || "criptopro-" + type)+"-"+Date.now(),
     urgency: extra.urgency || "high"
   };
 
@@ -293,5 +320,8 @@ module.exports = {
   sendPush,
   sendWhatsApp,
   notifyUser,
-  cleanPhone
+  cleanPhone,
+  pushStatus,
+  pushConfigured,
+  validPushSubscription
 };

@@ -1855,83 +1855,58 @@ INTERFACE PREMIUM
 // Envia um resumo curto por Push às 08:00 e 20:00
 // no horário de Brasília, todos os dias.
 // =========================================================
-let ultimoResumoAutomatico = "";
+let resumoEmExecucao=false;
+const {accessStateSql:summaryAccessStateSql}=require('./services/accessPolicy');
 
-function horarioBrasilia(){
-  return new Intl.DateTimeFormat("en-CA",{
-    timeZone:"America/Sao_Paulo",
-    year:"numeric",month:"2-digit",day:"2-digit",
-    hour:"2-digit",minute:"2-digit",hour12:false
-  }).formatToParts(new Date()).reduce((o,p)=>{o[p.type]=p.value;return o;},{});
+function slotResumoBrasilia(now=new Date()){
+  const parts=new Intl.DateTimeFormat('en-CA',{
+    timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+  }).formatToParts(now).reduce((o,p)=>{o[p.type]=p.value;return o;},{});
+  const minute=Number(parts.hour)*60+Number(parts.minute);
+  const slot=minute>=1200?1200:minute>=480?480:null;
+  // Recupera uma execução perdida até 2 horas após o horário, sem
+  // enviar alertas antigos quando o servidor é reiniciado mais tarde.
+  if(slot===null||minute-slot>=120)return null;
+  return `${parts.year}-${parts.month}-${parts.day} ${slot===480?'08:00':'20:00'}`;
 }
 
-async function enviarResumoAutomatico(){
+async function agendarResumoAutomatico(){
+  const slot=slotResumoBrasilia();
+  if(!slot||resumoEmExecucao||!notificationService.pushConfigured())return;
+  resumoEmExecucao=true;
+  const db=require('./services/db');
   try{
-    await notificationService.ensureSchema();
-
-    const usuarios = await require("./services/db").query(
-      "SELECT DISTINCT user_id FROM push_subscriptions"
-    );
-
-    for(const row of usuarios.rows){
+    await Promise.all([notificationService.ensureSchema(),ensureTrialRegistry()]);
+    const users=await db.query(`SELECT DISTINCT u.id FROM users u
+      JOIN push_subscriptions ps ON ps.user_id=u.id
+      LEFT JOIN notification_preferences np ON np.user_id=u.id
+      WHERE COALESCE(np.push_enabled,true) AND (${summaryAccessStateSql()}) IN ('PLANO_ATIVO','TESTE_GRATIS')`);
+    for(const user of users.rows){
       try{
-        const resumo = await robotEngine.getNotificationSummary(row.user_id);
-
-        let btc = null;
+        const claim=await db.query(`INSERT INTO notification_summary_runs(user_id,slot,state) VALUES($1,$2,'PROCESSING')
+          ON CONFLICT(user_id,slot) DO UPDATE SET state='PROCESSING',attempts=notification_summary_runs.attempts+1,updated_at=NOW()
+          WHERE notification_summary_runs.state IN ('RETRY','PROCESSING') AND notification_summary_runs.attempts<3
+            AND notification_summary_runs.updated_at<NOW()-INTERVAL '5 minutes'
+          RETURNING attempts`,[user.id,slot]);
+        if(!claim.rows.length)continue;
+        const attempt=claim.rows[0].attempts;
+        let state='RETRY';
         try{
-          const contaBase = clientes.find(c=>c.client);
-          if(contaBase && contaBase.client){
-            const stats = await contaBase.client.dailyStats({symbol:"BTCUSDT"});
-            const pct = Number(stats?.priceChangePercent);
-            if(Number.isFinite(pct)) btc = pct;
-          }
-        }catch(e){}
-
-        const mercado = btc === null
-          ? "📊 Mercado: acompanhamento ativo"
-          : btc >= 2
-            ? "📈 Mercado: favorável"
-            : btc <= -2
-              ? "📉 Mercado: atenção"
-              : "📊 Mercado: estável";
-
-        const body = robotEngine.formatNotificationSummary(resumo);
-
-        await notificationService.notifyUser(
-          row.user_id,
-          "market",
-          "🔔 Resumo CriptoPro",
-          body,
-          {url:"/index.html",tag:"criptopro-resumo-diario",urgency:"normal"}
-        );
-      }catch(error){
-        console.error("[NOTIFICAÇÕES] resumo usuário "+row.user_id+":",error.message||error);
-      }
+          const summary=await robotEngine.getNotificationSummary(user.id);
+          const push=await notificationService.sendPush(user.id,{
+            title:'🔔 Resumo CriptoPro · '+slot.slice(-5),body:robotEngine.formatNotificationSummary(summary),
+            url:'/index.html',tag:'criptopro-resumo-'+slot.replace(/[^0-9]/g,''),urgency:'normal',ttl:7200
+          });
+          state=push.sent?'SENT':(['no_active_push_subscription','push_disabled'].includes(push.reason)?'SKIPPED':'RETRY');
+          console.log('[NOTIFICAÇÕES] resumo',slot,'usuário',user.id,'status',state,'aparelhos aceitos',push.count||0);
+        }catch(error){console.warn('[NOTIFICAÇÕES] resumo usuário',user.id,error.message);}
+        await db.query(`UPDATE notification_summary_runs SET state=$3,updated_at=NOW() WHERE user_id=$1 AND slot=$2 AND attempts=$4`,[user.id,slot,state,attempt]);
+      }catch(error){console.error('[NOTIFICAÇÕES] falha no resumo:',error.message);}
     }
-
-    console.log("[NOTIFICAÇÕES] Resumo automático enviado | usuários="+usuarios.rows.length);
-  }catch(error){
-    console.error("[NOTIFICAÇÕES] Falha no resumo automático:",error);
-  }
+  }catch(error){console.error('[NOTIFICAÇÕES] falha no agendamento:',error.message);}
+  finally{resumoEmExecucao=false;}
 }
-
-function agendarResumoAutomatico(){
-  const agora = horarioBrasilia();
-  const data = new Date();
-  const hoje = agora.year+"-"+agora.month+"-"+agora.day;
-  const alvoHoje = ["08:00","20:00"].find(h=>{
-    const chave=hoje+" "+h;
-    return !ultimoResumoAutomatico || chave>ultimoResumoAutomatico;
-  });
-
-  if(alvoHoje && agora.hour+":"+agora.minute >= alvoHoje){
-    const chave=hoje+" "+alvoHoje;
-    ultimoResumoAutomatico=chave;
-    enviarResumoAutomatico();
-  }
-}
-
-setInterval(agendarResumoAutomatico,60000);
+setInterval(agendarResumoAutomatico,60000).unref();
 agendarResumoAutomatico();
 
 app.listen(

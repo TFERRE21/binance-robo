@@ -4,7 +4,7 @@ const authMiddleware = require("../middleware/auth");
 
 const router = express.Router();
 const { eligibleSupportSql, ticketOwnerEligibleSql } = require("../services/supportAccess");
-const { eligibleNoticeSql } = require("../services/trialExpiryEmail");
+const { eligibleNoticeSql, runTrialExpiryEmails } = require("../services/trialExpiryEmail");
 const { accessStateSql, trialEndSql, validSubscriptionSql, paidSubscriptionSql } = require("../services/accessPolicy");
 
 function isAdmin(req) {
@@ -87,6 +87,7 @@ router.get("/dashboard", authMiddleware, async (req, res) => {
           CASE WHEN r.notice_state = 'PENDING' AND NOT COALESCE((${eligibleNoticeSql()}),false)
             THEN NULL ELSE r.notice_state END AS notice_state,
           r.notice_sent_at AS notice_sent_at,
+          r.notice_error AS notice_error,
           s.id AS subscription_id,
           s.plan,
           CASE WHEN s.status = 'ACTIVE' AND NOT COALESCE(${validSubscriptionSql()}, false)
@@ -174,6 +175,7 @@ router.get("/dashboard", authMiddleware, async (req, res) => {
         testeExpiraEm: row.trial_ends_at || null,
         avisoTeste: String(row.id) === String(process.env.ADMIN_USER_ID || "") ? null : (row.notice_state || null),
         avisoEnviadoEm: row.notice_sent_at || null,
+        avisoErro: row.notice_error || null,
         assinaturaId: row.subscription_id || null,
         plano: row.plan || null,
         status: row.status || "SEM ASSINATURA",
@@ -208,6 +210,14 @@ router.get("/dashboard", authMiddleware, async (req, res) => {
       error: "Erro interno ao carregar o painel administrativo."
     });
   }
+});
+
+router.post("/trial-notices/process", authMiddleware, async(req,res)=>{
+  if(!isAdmin(req))return deny(res);
+  if(!process.env.RESEND_API_KEY||process.env.TRIAL_EMAIL_ENABLED==='false')return res.status(503).json({success:false,message:"Serviço de e-mail desativado ou sem chave Resend."});
+  // A rotina existente protege contra concorrência e não reenvia avisos já aceitos.
+  runTrialExpiryEmails().catch(error=>console.error("[AVISO TESTE] disparo manual:",error.message));
+  return res.status(202).json({success:true,message:"Processamento solicitado. A fila continua automaticamente a cada minuto."});
 });
 
 router.get("/teste", authMiddleware, async (req, res) => {

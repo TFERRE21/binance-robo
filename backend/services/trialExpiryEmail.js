@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const db = require('./db');
 const { ensureTrialRegistry } = require('./trialRegistry');
 const { enviarEmail } = require('./emailService');
+const { paidSubscriptionSql } = require('./accessPolicy');
 
 const SUBJECT = 'CriptoPro | Seu período gratuito terminou';
 const PLANS_URL = 'https://criptoprobot.com.br/planos.html';
@@ -20,13 +21,13 @@ function isDeliverableCustomer(email, name) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return false;
   const [local, domain] = e.split('@');
   if (['example.com','example.net','example.org','mailinator.com','guerrillamailblock.com','guerrillamail.com','emalupe.com'].includes(domain)) return false;
-  if (/^(?:qa|teste|test|probe|idprobe|audit\.test)(?:[._+\d-]|$)/i.test(local)) return false;
+  if (/^(?:qa|teste|test|probe|idprobe|audit\.test|cp\.test)(?:[._+\d-]|$)/i.test(local)) return false;
   if (domain==='maxxspace.com' && /^(?:qam\d+|sq\d+|b0)$/i.test(local)) return false;
   if (/^(?:teste\b|qa(?:\s|\d|$)|audit test|ssrf proof|probe\b|id probe|idt$|mbxtest|seagull\b)/i.test(String(name || '').trim())) return false;
   return true;
 }
 
-function makeTrialExpiryEmail(name, endAt) {
+function makeTrialExpiryEmail(name, endAt, formerPaid=false) {
   const first = String(name || '').trim().split(/\s+/)[0].slice(0,60);
   const greeting = first ? `Olá, ${first}!` : 'Olá!';
   const date = new Intl.DateTimeFormat('pt-BR', {
@@ -69,10 +70,16 @@ https://criptoprobot.com.br`;
   </div>
   <div style="padding:20px 24px;background:#0b141e;color:#b5c0cf;font-size:14px;line-height:1.5">Aviso automático sobre seu acesso à plataforma. <a href="https://criptoprobot.com.br" style="color:#f0c52e">Acessar o site oficial CriptoPro</a>.</div>
 </div></body></html>`;
+  if(formerPaid){
+    const subject='CriptoPro | Reative seu acesso à plataforma';
+    const updatedText=text.replace(`Seu período gratuito de 3 dias na CriptoPro terminou em ${date} (horário de Brasília).`, 'Sua conta CriptoPro está sem um plano vigente.');
+    const updatedHtml=html.replaceAll(SUBJECT,subject).replace('Seu acesso gratuito de 72 horas chegou ao fim. Consulte os planos.','Seu acesso está sem plano vigente. Consulte os planos.').replace('Seu período gratuito terminou</h1>','Reative seu acesso</h1>').replace(`Seu período gratuito de <strong>3 dias</strong> na CriptoPro encerrou em <strong>${escapeHtml(date)}</strong> (horário de Brasília).`,'Sua conta CriptoPro está sem um plano vigente.');
+    return {subject, html:updatedHtml,text:updatedText};
+  }
   return { subject:SUBJECT, html, text };
 }
 
-// Não envia aviso de "teste terminou" para quem já contratou um plano.
+// Inclui bloqueados, mesmo se já tiveram um plano que venceu. Nunca envia a quem possui plano vigente.
 const eligibleNoticeSql = (r = 'r', u = 'u') => `
   ${u}.active IS TRUE
   AND LOWER(BTRIM(${u}.email)) = ${r}.email_key
@@ -80,8 +87,7 @@ const eligibleNoticeSql = (r = 'r', u = 'u') => `
   AND NOT EXISTS (
     SELECT 1 FROM users same_email JOIN subscriptions s ON s.user_id=same_email.id
     WHERE LOWER(BTRIM(same_email.email)) = ${r}.email_key
-      AND UPPER(COALESCE(s.payment_provider,'')) <> 'TRIAL'
-      AND (s.status='ACTIVE' OR (s.status IN ('EXPIRED','CANCELLED') AND s.started_at IS NOT NULL))
+      AND ${paidSubscriptionSql('s')}
   )
 `;
 
@@ -128,7 +134,11 @@ async function updateNotice(row, state, error=null, messageId=null) {
 
 async function processNotice(row) {
   const result = await db.query(`
-    SELECT u.name,u.email, r.first_registered_at + INTERVAL '72 hours' AS ends_at
+    SELECT u.name,u.email, r.first_registered_at + INTERVAL '72 hours' AS ends_at,
+      EXISTS(SELECT 1 FROM subscriptions past JOIN users same_user ON same_user.id=past.user_id
+        WHERE LOWER(BTRIM(same_user.email))=r.email_key
+          AND UPPER(COALESCE(past.payment_provider,''))<>'TRIAL'
+          AND (past.started_at IS NOT NULL OR past.status='ACTIVE')) AS former_paid
     FROM trial_email_registry r JOIN users u ON u.id=r.first_user_id
     WHERE r.email_key=$1 AND r.notice_attempts=$2 AND r.notice_state='PROCESSING'
       AND ${eligibleNoticeSql()}
@@ -142,7 +152,7 @@ async function processNotice(row) {
   try {
     sent = await enviarEmail({
       to: user.email, from: getSender(), replyTo:process.env.MAIL_REPLY_TO || undefined,
-      ...makeTrialExpiryEmail(user.name,user.ends_at), idempotencyKey
+      ...makeTrialExpiryEmail(user.name,user.ends_at,user.former_paid), idempotencyKey
     });
   } catch (error) {
     const status=Number(error.statusCode || 0);
@@ -160,11 +170,11 @@ async function processNotice(row) {
 }
 
 async function runTrialExpiryEmails() {
-  if (busy || Date.now()<blockedUntil || process.env.TRIAL_EMAIL_ENABLED === 'false') return;
+  if (busy || Date.now()<blockedUntil || process.env.TRIAL_EMAIL_ENABLED === 'false') return {started:false,busy};
   if (!process.env.RESEND_API_KEY) {
     if (!missingKeyLogged) console.warn('[AVISO TESTE] RESEND_API_KEY não configurada; fila preservada.');
     missingKeyLogged=true;
-    return;
+    return {started:false,reason:'missing_key'};
   }
   busy=true;
   try {
@@ -173,15 +183,20 @@ async function runTrialExpiryEmails() {
     await db.query(`UPDATE trial_email_registry SET notice_state='FAILED', notice_error='Limite de tentativas ou janela de envio atingida.'
       WHERE notice_state IN ('RETRY','PROCESSING') AND next_attempt_at<=NOW()
         AND (notice_attempts >= $1 OR first_attempt_at <= NOW()-INTERVAL '20 hours')`,[MAX_ATTEMPTS]);
-    const limit=Math.min(10,Math.max(1,Number(process.env.TRIAL_EMAIL_BATCH_SIZE)||5));
+    const limit=Math.min(30,Math.max(1,Number(process.env.TRIAL_EMAIL_BATCH_SIZE)||20));
+    let processed=0;
     for(let index=0;index<limit;index++){
       const row=await claimNextNotice();
       if(!row)break;
       await processNotice(row);
+      processed++;
       await new Promise(resolve=>setTimeout(resolve,700));
     }
+    if(processed)console.log('[AVISO TESTE] Fila processada:',processed);
+    return {started:true,processed};
   } catch(error){
     console.error('[AVISO TESTE] Falha no processamento:',error.message);
+    return {started:false,reason:'processing_error'};
   } finally { busy=false; }
 }
 

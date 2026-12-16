@@ -215,7 +215,9 @@ src="https://www.facebook.com/tr?id=1869366867779995&ev=PageView&noscript=1"
           <option value="INATIVA">Cadastro inativo</option>
         </select>
         <button class="btn" onclick="loadDashboard()">↻ Atualizar</button>
+        <button class="btn" id="trialNoticeProcessBtn" onclick="processTrialNotices()">✉ Enviar avisos pendentes</button>
         <span id="userAccessSummary"></span>
+        <span id="trialNoticeSummary"></span>
       </div>
       <div class="table-wrap">
         <table class="users-table">
@@ -426,11 +428,21 @@ function accessBadge(u){
   return `<span class="badge ${cls}">${label}</span>`;
 }
 function trialNoticeBadge(u){
-  if(u.avisoTeste==="SENT")return `<span class="badge respondido">ENVIADO</span><div class="small">${date(u.avisoEnviadoEm)}</div>`;
+  if(u.avisoTeste==="SENT")return `<span class="badge respondido">ACEITO PELO RESEND</span><div class="small">${date(u.avisoEnviadoEm)}</div>`;
   if(u.acesso!=="BLOQUEADA")return "—";
   const labels={PENDING:["aberto","AGUARDANDO"],RETRY:["aberto","NOVA TENTATIVA"],PROCESSING:["atendimento","ENVIANDO"],FAILED:["bloqueada","FALHA"],SKIPPED:["fechado","NÃO ENVIADO"]};
   const item=labels[u.avisoTeste];
-  return item?`<span class="badge ${item[0]}">${item[1]}</span>`:"—";
+  return item?`<span class="badge ${item[0]}" title="${esc(u.avisoErro||"")}">${item[1]}</span>`:"—";
+}
+async function processTrialNotices(){
+  const btn=document.getElementById("trialNoticeProcessBtn");
+  if(!confirm("Processar avisos pendentes de usuários bloqueados? Avisos já aceitos pelo Resend não serão duplicados."))return;
+  btn.disabled=true;
+  try{
+    const d=await api("/api/admin/trial-notices/process",{method:"POST",body:"{}"});
+    if(!d.success)throw new Error(d.message||"Não foi possível solicitar o envio.");
+    alert(d.message);await loadDashboard();
+  }catch(e){alert(e.message);}finally{btn.disabled=false;}
 }
 function renderUsers(rows){
   lastUserRows=rows;
@@ -439,6 +451,9 @@ function renderUsers(rows){
   const count=state=>rows.filter(u=>u.acesso===state).length;
   userCount.textContent=`${shown.length} de ${rows.length} usuários`;
   document.getElementById("userAccessSummary").textContent=`${count("PLANO_ATIVO")} com plano · ${count("TESTE_GRATIS")} no período grátis · ${count("BLOQUEADA")} bloqueados · ${count("INATIVA")} inativos`;
+  const notices=rows.filter(u=>u.acesso==="BLOQUEADA");
+  const noticeCount=states=>notices.filter(u=>states.includes(u.avisoTeste)).length;
+  document.getElementById("trialNoticeSummary").textContent=`Avisos: ${noticeCount(["SENT"])} aceitos · ${noticeCount(["PENDING","RETRY","PROCESSING"])} pendentes · ${noticeCount(["FAILED"])} falhas · ${noticeCount(["SKIPPED"])} ignorados`;
   users.innerHTML=shown.length?shown.map(u=>`<tr>
     <td>${esc(u.id)}</td><td><b>${esc(u.nome)}</b></td><td>${esc(u.email)}</td>
     <td>${date(u.cadastradoEm)}</td><td>${date(u.testeExpiraEm)}</td>

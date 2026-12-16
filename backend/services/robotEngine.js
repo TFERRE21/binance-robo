@@ -1235,7 +1235,7 @@ async function buy(userId,account,config,symbol,robotId=1){
     `PROTEÃÃO DA POSIÃÃO | ${symbol} | TAKE PROFIT=${tp} (+${num(config.take_profit)}%) | ordem SELL=${tpOrder?tpOrder.orderId:'PENDENTE'} | STOP LOSS=${config.stop_loss_active?'ATIVO '+stop:'DESATIVADO'}`
   );
 
-  notificationService.notifyUser(userId,'buy','ð¢ COMPRA EXECUTADA',`${symbol} comprado a ${buyPrice} | quantidade=${qty} | valorâ${(buyPrice*qty).toFixed(4)} USDT | alvo=+${takeProfit}%`,{url:'/dashboard.html',tag:'trade-buy-'+symbol}).catch(e=>console.error('[NOTIFICATION BUY]:',e.message||e));
+  notificationService.notifyUser(userId,'buy','🟢 COMPRA EXECUTADA',`${symbol} comprado a ${buyPrice} | quantidade=${qty} | valor≈${(buyPrice*qty).toFixed(4)} USDT | alvo=+${takeProfit}%`,{url:'/dashboard.html',tag:'trade-buy-'+symbol}).catch(e=>console.error('[NOTIFICATION BUY]:',e.message||e));
 
   return {symbol,buyOrderId:order.orderId,tpOrderId:tpOrder?tpOrder.orderId:null,buyPrice,quantity:qty,tpPrice:tp,stopPrice:stop};
 }
@@ -1347,7 +1347,7 @@ async function closeOperationResult(op,exitPrice,reason){
     [reason,exit||null,pct,usdt,op.id]
   );
 
-  notificationService.notifyUser(op.user_id,'sell',reason === 'STOP' ? 'ð´ VENDA / STOP LOSS' : 'ð¢ VENDA / TAKE PROFIT',`${op.symbol} vendido a ${exit} | resultado=${pct===null?'â':pct.toFixed(2)+'%'} | ${usdt===null?'':(usdt>=0?'+':'')+usdt.toFixed(4)+' USDT'}`,{url:'/dashboard.html',tag:'trade-sell-'+op.symbol}).catch(e=>console.error('[NOTIFICATION SELL]:',e.message||e));
+  notificationService.notifyUser(op.user_id,'sell',reason === 'STOP' ? '🔴 VENDA / STOP LOSS' : '🟢 VENDA / TAKE PROFIT',`${op.symbol} vendido a ${exit} | resultado=${pct===null?'—':pct.toFixed(2)+'%'} | ${usdt===null?'':(usdt>=0?'+':'')+usdt.toFixed(4)+' USDT'}`,{url:'/dashboard.html',tag:'trade-sell-'+op.symbol}).catch(e=>console.error('[NOTIFICATION SELL]:',e.message||e));
 
   return {exitPrice:exit,pct,usdt};
 }
@@ -1622,8 +1622,8 @@ async function scanByProfile(userId,account,config,robotId=1){
       Math.abs(Number(market.score) - Number(previous.score || 0)) >= 2;
     const cooldownOk = !previous || now - previous.at > 30 * 60 * 1000;
     if (shouldNotify && cooldownOk && direction !== 'neutral') {
-      const title = direction === 'up' ? 'ð BTC em alta' : 'ð BTC em queda';
-      const body = `BTC 24h: ${change >= 0 ? '+' : ''}${change.toFixed(2)}% | filtro de mercado: score ${market.score} | favorÃ¡vel: ${market.favoravel ? 'SIM' : 'NÃO'}`;
+      const title = direction === 'up' ? '📈 BTC em alta' : '📉 BTC em queda';
+      const body = `BTC 24h: ${change >= 0 ? '+' : ''}${change.toFixed(2)}% | filtro de mercado: score ${market.score} | favorável: ${market.favoravel ? 'SIM' : 'NÃO'}`;
       notificationService.notifyUser(userId,'market',title,body,{url:'/dashboard.html',tag:'market-btc'}).catch(e=>console.error('[NOTIFICATION MARKET]:',e.message||e));
       marketAlertState.set(stateKey,{direction,score:market.score,at:now});
     } else if (!previous) {
@@ -2048,325 +2048,36 @@ async function stop(userId,accountId,robotId=1){
 
   return getStatus(userId,accountId,robotId);
 }
+const notificationSummary = require('./notificationSummary');
+
 async function getNotificationSummary(userId){
   await ensureSchema();
-
-  const [userResult, planResult, robotResult, accountsResult] = await Promise.all([
-    db.query(`SELECT name FROM users WHERE id=$1 LIMIT 1`,[userId]),
-    db.query(`SELECT plan FROM subscriptions WHERE user_id=$1 AND status='ACTIVE' ORDER BY created_at DESC LIMIT 1`,[userId]),
-    db.query(`SELECT robot_id,account_id,strategy_version,interval,max_operations,take_profit,stop_loss,stop_loss_active,running
-              FROM robot_configs WHERE user_id=$1 ORDER BY account_id,robot_id`,[userId]),
-    db.query(`SELECT id,name,active FROM binance_accounts WHERE user_id=$1 AND active=true ORDER BY id`,[userId])
+  const [userResult,planResult,robotResult,accountsResult,access]=await Promise.all([
+    db.query('SELECT name FROM users WHERE id=$1',[userId]),
+    db.query(`SELECT s.plan FROM subscriptions s JOIN users u ON u.id=s.user_id
+      WHERE s.user_id=$1 AND ${validSubscriptionSql()} ORDER BY CASE WHEN ${paidSubscriptionSql()} THEN 0 ELSE 1 END,s.created_at DESC LIMIT 1`,[userId]),
+    db.query('SELECT robot_id,account_id,running FROM robot_configs WHERE user_id=$1 ORDER BY account_id,robot_id',[userId]),
+    db.query('SELECT id,name FROM binance_accounts WHERE user_id=$1 AND active=true ORDER BY id',[userId]),
+    getUserAccess(userId)
   ]);
-
-  const userName=String(userResult.rows[0]?.name||"Cliente").trim();
-  const plan=String(planResult.rows[0]?.plan||"Sem plano").trim();
-
-  const robots=robotResult.rows.map(r=>({
-    robotId:Number(r.robot_id||1),
-    accountId:Number(r.account_id),
-    strategy:strategyInfo(r.strategy_version).name,
-    interval:String(r.interval||"1h"),
-    maxOperations:Number(r.max_operations||0),
-    takeProfit:num(r.take_profit),
-    stopLoss:num(r.stop_loss),
-    stopLossActive:Boolean(r.stop_loss_active),
-    running:Boolean(r.running)
-  }));
-
-  const accounts=[];
-  const allOpen=[];
-  let totalUsdt=0;
-  let totalFreeUsdt=0;
-  let totalRealized24h=0;
-  let totalRealized7d=0;
-  let totalUnrealized=0;
-  let closed24h=0;
-  let wins24h=0;
-  let losses24h=0;
-  let winSum24h=0;
-  let lossSum24h=0;
-  let buys24h=0;
-  let sells24h=0;
-  let bestTrade=null;
-  let worstTrade=null;
-  let market={btc24h:null,eth24h:null};
-
-  for(const account of accountsResult.rows){
-    try{
-      const dbAccount=await getAccount(userId,account.id);
-      if(!dbAccount) continue;
-
-      const client=clientFor(dbAccount);
-      const [info,prices,usdtBrl]=await Promise.all([
-        client.accountInfo(),
-        client.prices(),
-        usdtBrlRate(client)
-      ]);
-
-      const assets=[];
-      let accountUsdt=0;
-      let accountFreeUsdt=0;
-      let accountUnrealized=0;
-      let accountInvested=0;
-
-      for(const b of (info.balances||[])){
-        const free=num(b.free);
-        const locked=num(b.locked);
-        const total=free+locked;
-        if(total<=0) continue;
-
-        const asset=String(b.asset||"").toUpperCase();
-        if(asset==="USDT") accountFreeUsdt+=free;
-
-        let valueUsdt=0;
-        if(asset==="USDT") valueUsdt=total;
-        else if(asset==="USDC") valueUsdt=total*num(prices.USDCUSDT||1);
-        else {
-          const direct=num(prices[asset+"USDT"]);
-          if(direct>0) valueUsdt=total*direct;
-        }
-
-        if(valueUsdt>=0.01){
-          accountUsdt+=valueUsdt;
-          assets.push({asset,total,valueUsdt,free,locked});
-        }
-      }
-
-      assets.sort((a,b)=>b.valueUsdt-a.valueUsdt);
-
-      const ops=await db.query(
-        `SELECT symbol,buy_price,quantity,tp_price,stop_price,status,result_usdt,result_percent,
-                opened_at,closed_at,robot_id
-         FROM robot_operations
-         WHERE user_id=$1 AND account_id=$2
-         ORDER BY id DESC LIMIT 500`,
-        [userId,account.id]
-      );
-
-      const nowMs=Date.now();
-      const since24=nowMs-24*60*60*1000;
-      const since7=nowMs-7*24*60*60*1000;
-      let realized24h=0;
-      let realized7d=0;
-
-      for(const op of ops.rows){
-        const openedMs=op.opened_at?new Date(op.opened_at).getTime():0;
-        const closedMs=op.closed_at?new Date(op.closed_at).getTime():0;
-        const result=num(op.result_usdt);
-
-        if(openedMs>=since24) buys24h++;
-        if(closedMs>=since24){
-          sells24h++;
-          if(op.result_usdt!=null){
-            realized24h+=result;
-            closed24h++;
-            if(result>0){wins24h++;winSum24h+=result;}
-            else if(result<0){losses24h++;lossSum24h+=Math.abs(result);}
-            const trade={
-              symbol:String(op.symbol||"").toUpperCase(),
-              resultUsdt:result,
-              resultPercent:num(op.result_percent)
-            };
-            if(!bestTrade||result>bestTrade.resultUsdt) bestTrade=trade;
-            if(!worstTrade||result<worstTrade.resultUsdt) worstTrade=trade;
-          }
-        }
-        if(closedMs>=since7 && op.result_usdt!=null) realized7d+=result;
-
-        if(String(op.status||"").toUpperCase()==="OPEN"){
-          const symbol=String(op.symbol||"").toUpperCase();
-          const price=num(prices[symbol]);
-          const buy=num(op.buy_price);
-          const qty=num(op.quantity);
-          if(price>0&&buy>0&&qty>0){
-            const invested=buy*qty;
-            const currentValue=price*qty;
-            const pnl=currentValue-invested;
-            const openedAt=openedMs||nowMs;
-            const durationMinutes=Math.max(0,Math.floor((nowMs-openedAt)/60000));
-
-            totalUnrealized+=pnl;
-            accountUnrealized+=pnl;
-            accountInvested+=invested;
-
-            allOpen.push({
-              account:account.name,
-              accountId:Number(account.id),
-              robotId:Number(op.robot_id||1),
-              symbol,quantity:qty,buyPrice:buy,currentPrice:price,
-              invested,currentValue,pnlUsdt:pnl,
-              pnlPercent:(price/buy-1)*100,
-              tpPrice:num(op.tp_price),
-              stopPrice:num(op.stop_price),
-              durationMinutes,
-              openedAt:op.opened_at
-            });
-          }
-        }
-      }
-
-      totalRealized24h+=realized24h;
-      totalRealized7d+=realized7d;
-      totalUsdt+=accountUsdt;
-      totalFreeUsdt+=accountFreeUsdt;
-
-      accounts.push({
-        id:Number(account.id),
-        name:account.name,
-        totalUsdt:accountUsdt,
-        totalBrl:accountUsdt*usdtBrl,
-        freeUsdt:accountFreeUsdt,
-        invested:accountInvested,
-        unrealized:accountUnrealized,
-        realized24h,
-        assets:assets.slice(0,8)
-      });
-
-      if(market.btc24h===null||market.eth24h===null){
-        try{
-          const [btcStats,ethStats]=await Promise.all([
-            client.dailyStats({symbol:"BTCUSDT"}),
-            client.dailyStats({symbol:"ETHUSDT"})
-          ]);
-          const btc=Number(btcStats?.priceChangePercent);
-          const eth=Number(ethStats?.priceChangePercent);
-          if(Number.isFinite(btc)) market.btc24h=btc;
-          if(Number.isFinite(eth)) market.eth24h=eth;
-        }catch(_){}
-      }
-    }catch(error){
-      console.error("[NOTIFICAÃÃES] resumo conta:",account.id,error.message||error);
-    }
-  }
-
-  allOpen.sort((a,b)=>b.pnlUsdt-a.pnlUsdt);
-
-  const combined24h=totalRealized24h+totalUnrealized;
-  const winRate=closed24h>0?(wins24h/closed24h)*100:0;
-  const avgWin=wins24h>0?winSum24h/wins24h:0;
-  const avgLoss=losses24h>0?lossSum24h/losses24h:0;
-
-  return {
-    userName,plan,robots,
-    totalUsdt,
-    totalBrl:accounts.reduce((s,a)=>s+a.totalBrl,0),
-    totalFreeUsdt,
-    totalInvested:accounts.reduce((s,a)=>s+a.invested,0),
-    totalCurrentOpenValue:accounts.reduce((s,a)=>s+a.invested,0)+totalUnrealized,
-    realized24h:totalRealized24h,
-    realized7d:totalRealized7d,
-    unrealized:totalUnrealized,
-    combined24h,
-    openCount:allOpen.length,
-    open:allOpen,
-    closed24h,wins24h,losses24h,winRate,avgWin,avgLoss,
-    buys24h,sells24h,bestTrade,worstTrade,market,accounts
-  };
+  let operations=null;
+  try {
+    const result=await db.query(`SELECT account_id,robot_id,symbol,buy_price,quantity,status,result_usdt,opened_at,closed_at
+      FROM robot_operations WHERE user_id=$1 AND (UPPER(status)='OPEN' OR opened_at>=NOW()-INTERVAL '7 days' OR closed_at>=NOW()-INTERVAL '7 days')`,[userId]);
+    operations=result.rows;
+  }catch(error){console.warn('[NOTIFICAÇÕES] histórico indisponível:',error.message);}
+  const rawPlan=planResult.rows[0]?.plan;
+  const planNames={basico:'Básico',profissional:'Profissional',premium:'Premium'};
+  return notificationSummary.buildSummary({
+    userName:userResult.rows[0]?.name||'Cliente',
+    plan:planNames[rawPlan]||rawPlan||(access?.access_state==='TESTE_GRATIS'?'Teste grátis':'Sem plano ativo'),
+    robots:robotResult.rows.filter(r=>accountsResult.rows.some(a=>String(a.id)===String(r.account_id))),
+    accounts:accountsResult.rows,operations,
+    makeClient:async account=>{const current=await getAccount(userId,account.id);if(!current?.active)throw new Error('API inativa');return clientFor(current);}
+  });
 }
 
-function formatNotificationSummary(resumo,{teste=false}={}) {
-  const sinal=v=>Number(v)>=0?"+":"-";
-  const money=v=>"US$ "+Math.abs(Number(v)||0).toFixed(2);
-  const pct=v=>sinal(v)+Math.abs(Number(v)||0).toFixed(2)+"%";
-  const status=resumo.robots.some(r=>r.running)?"OPERANDO":"PARADO";
-  const ativos=resumo.robots.filter(r=>r.running).length;
-
-  // As primeiras linhas sÃ£o propositalmente curtas para aparecerem
-  // na notificaÃ§Ã£o recolhida do Android/Samsung.
-  const linhas=[
-    "ð¤ "+resumo.userName,
-    "ð¤ "+status+" | RobÃ´s: "+ativos+"/"+resumo.robots.length+" | Abertas: "+resumo.openCount,
-    "ð° R$ "+resumo.totalBrl.toFixed(2)+" | "+money(resumo.totalUsdt),
-    "ð 24h: "+sinal(resumo.combined24h)+money(resumo.combined24h)+" | 7d: "+sinal(resumo.realized7d)+money(resumo.realized7d),
-  ];
-
-  if(resumo.open.length){
-    const compact=resumo.open.slice(0,4).map(o=>
-      o.symbol+" "+sinal(o.pnlUsdt)+money(o.pnlUsdt)
-    ).join(" | ");
-    linhas.push("ðª "+compact);
-    if(resumo.open.length>4) linhas.push("ðª +"+(resumo.open.length-4)+" operaÃ§Ãµes abertas");
-  }else{
-    linhas.push("ðª Nenhuma operaÃ§Ã£o aberta");
-  }
-
-  linhas.push(
-    "ð³ Plano: "+resumo.plan,
-    "ðµ Livre: "+money(resumo.totalFreeUsdt)+" | Investido: "+money(resumo.totalInvested),
-    "ð Realizado 24h: "+sinal(resumo.realized24h)+money(resumo.realized24h)+" | P/L aberto: "+sinal(resumo.unrealized)+money(resumo.unrealized)
-  );
-
-  if(resumo.robots.length){
-    linhas.push("ð¤ CONFIGURAÃÃO DOS ROBÃS:");
-    for(const r of resumo.robots.slice(0,6)){
-      linhas.push(
-        (r.running?"ð¢ ":"âª ")+"RobÃ´ "+r.robotId+" â¢ "+r.strategy+
-        " â¢ "+r.interval+" â¢ mÃ¡x "+r.maxOperations+
-        " â¢ TP "+r.takeProfit.toFixed(2)+"%"+
-        (r.stopLossActive?" â¢ SL "+r.stopLoss.toFixed(2)+"%":" â¢ sem SL")
-      );
-    }
-  }
-
-  if(resumo.open.length){
-    linhas.push("ðª OPERAÃÃES ABERTAS:");
-    for(const o of resumo.open.slice(0,8)){
-      const dur=o.durationMinutes<60
-        ? o.durationMinutes+"min"
-        : Math.floor(o.durationMinutes/60)+"h "+(o.durationMinutes%60)+"min";
-      const tp=o.tpPrice>0?" | TP "+o.tpPrice.toFixed(6):"";
-      const sl=o.stopPrice>0?" | SL "+o.stopPrice.toFixed(6):"";
-      linhas.push(
-        "â¢ "+o.symbol+" ["+o.account+"] "+
-        sinal(o.pnlUsdt)+money(o.pnlUsdt)+" ("+pct(o.pnlPercent)+")"+
-        " | entrada "+o.buyPrice.toFixed(6)+" | atual "+o.currentPrice.toFixed(6)+
-        " | "+dur+tp+sl
-      );
-    }
-    if(resumo.open.length>8) linhas.push("â¢ +"+(resumo.open.length-8)+" operaÃ§Ãµes abertas...");
-  }
-
-  linhas.push(
-    "ð Fechadas 24h: "+resumo.closed24h+
-    " | ð acerto "+resumo.winRate.toFixed(1)+"%"+
-    " | ganhos "+resumo.wins24h+
-    " | perdas "+resumo.losses24h,
-    "ð Compras 24h: "+resumo.buys24h+" | Vendas 24h: "+resumo.sells24h
-  );
-
-  if(resumo.bestTrade){
-    linhas.push("ð Melhor: "+resumo.bestTrade.symbol+" "+sinal(resumo.bestTrade.resultUsdt)+money(resumo.bestTrade.resultUsdt));
-  }
-  if(resumo.worstTrade){
-    linhas.push("â ï¸ Pior: "+resumo.worstTrade.symbol+" "+sinal(resumo.worstTrade.resultUsdt)+money(resumo.worstTrade.resultUsdt));
-  }
-  if(resumo.closed24h){
-    linhas.push("ð MÃ©dia: ganho "+money(resumo.avgWin)+" | perda -"+money(resumo.avgLoss));
-  }
-
-  const btc=resumo.market?.btc24h;
-  const eth=resumo.market?.eth24h;
-  linhas.push(
-    "ð Mercado: BTC "+(Number.isFinite(btc)?pct(btc):"n/d")+
-    " | ETH "+(Number.isFinite(eth)?pct(eth):"n/d")
-  );
-
-  if(resumo.accounts.length){
-    linhas.push("ð¦ CONTAS:");
-    for(const a of resumo.accounts.slice(0,6)){
-      linhas.push(
-        "â¢ "+a.name+
-        " | "+money(a.totalUsdt)+
-        " | livre "+money(a.freeUsdt)+
-        " | aberto "+sinal(a.unrealized)+money(a.unrealized)
-      );
-    }
-  }
-
-  linhas.push("â° Resumo "+(teste?"de teste ":"")+"CriptoPro");
-  return linhas.join("\n");
-}
+const formatNotificationSummary=notificationSummary.formatNotificationSummary;
 
 
 async function resumeRunning(){ await ensureSchema(); const r=await db.query(`SELECT user_id,account_id,robot_id FROM robot_configs WHERE running=true`); for(const x of r.rows){ console.log(`[ROBO] RETOMADO | usuÃ¡rio=${x.user_id} | conta=${x.account_id}`); loop(x.user_id,String(x.account_id),Number(x.robot_id||1)); } }

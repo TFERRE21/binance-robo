@@ -12,7 +12,7 @@
 <script defer src="/js/app-install.js?v=20261216-2"></script>
 <script defer src="/js/mobile-dashboard.js?v=20261216-2"></script>
 <script defer src="/js/insights.js?v=20261220-4"></script>
-<script defer src="/js/exchange-manager.js?v=20261220-4"></script>
+<script defer src="/js/exchange-manager.js?v=20261220-5"></script>
 <title>CriptoPro — Automação Binance e Criptomoedas</title>
 <meta name="description" content="CriptoPro é uma plataforma de automação e gerenciamento de operações em criptomoedas, com integração à Binance e painel de controle online.">
 <meta name="google-adsense-account" content="ca-pub-6472882150880001">
@@ -1002,7 +1002,7 @@ select.plan-locked{
   <div class="robot-multi-list" id="robotSlotsList"><div class="empty-data">Carregando robôs do seu plano...</div></div>
 </section>
 <section class="cp-insight-card" id="cpInsights">
-  <h2>Carteira e desempenho</h2><p class="cp-insight-muted">Todas as APIs da sua conta, resultado dos robôs e histórico de operações.</p>
+  <h2>Carteira e desempenho</h2><p class="cp-insight-muted">Todas as APIs da sua conta, desempenho dos robôs Binance e histórico. Consulte os robôs das outras corretoras em Gerenciar APIs.</p>
   <div class="cp-insight-tabs" role="tablist" aria-label="Análises">
     <button type="button" role="tab" aria-selected="true" aria-controls="cp-insight-portfolio" data-insight-tab="portfolio">Carteira</button>
     <button type="button" role="tab" aria-selected="false" aria-controls="cp-insight-performance" data-insight-tab="performance">Desempenho</button>
@@ -1403,7 +1403,7 @@ select.plan-locked{
   </div>
   <div class="modal-body">
     <div class="message" id="apiMessage"></div>
-    <div class="cp-exchange-banner"><div><strong>Bybit, OKX, KuCoin e Bitget</strong><p>Vincule APIs de outras corretoras para acompanhar seus saldos e ativos.</p></div><button type="button" class="cp-insight-btn" data-open-exchanges>Gerenciar outras corretoras</button></div>
+    <div class="cp-exchange-banner"><div><strong>Bybit, OKX, KuCoin e Bitget</strong><p>Vincule APIs de outras corretoras, consulte ativos e configure seus robôs Spot.</p></div><button type="button" class="cp-insight-btn" data-open-exchanges>Gerenciar outras corretoras</button></div>
     <div id="apiSlots"></div>
     <div class="security">🔐 As API Keys são enviadas somente ao servidor autenticado. O sistema testa a conexão com a Binance antes de cadastrar.<br><br>⚠️ Por segurança, crie a API sem permissão de saque e, quando possível, utilize restrição de IP.</div>
   </div>
@@ -1412,7 +1412,7 @@ select.plan-locked{
 </div>
 
 <dialog class="cp-exchange-dialog" id="cpExchangeDialog" aria-labelledby="cpExchangeTitle">
-  <div class="cp-exchange-dialog-head"><div><h2 id="cpExchangeTitle">Vincular outras corretoras</h2><p>Consulta de saldos e ativos. Os robôs continuam disponíveis para Binance.</p></div><button type="button" class="cp-insight-btn" id="cpExchangeClose" aria-label="Fechar">Fechar</button></div>
+  <div class="cp-exchange-dialog-head"><div><h2 id="cpExchangeTitle">Vincular outras corretoras</h2><p>Consulte saldos e configure robôs Spot por corretora, em simulação ou real quando liberado.</p></div><button type="button" class="cp-insight-btn" id="cpExchangeClose" aria-label="Fechar">Fechar</button></div>
   <form id="cpExchangeForm" autocomplete="off">
     <div class="cp-exchange-form-grid">
       <label>Corretora<select id="cpExchangeType" required></select></label>

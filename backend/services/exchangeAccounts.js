@@ -16,7 +16,7 @@ function ensureSchema(){
   return schema;
 }
 const publicFields='id,exchange,name,active,created_at,updated_at';
-function publicAccount(a){return {id:String(a.id),exchange:a.exchange,exchangeName:CATALOG[a.exchange]?.name,scope:CATALOG[a.exchange]?.scope,tradeEnabled:false,name:a.name,active:a.active,createdAt:a.created_at,updatedAt:a.updated_at};}
+function publicAccount(a){return {id:String(a.id),exchange:a.exchange,exchangeName:CATALOG[a.exchange]?.name,scope:CATALOG[a.exchange]?.scope,tradeEnabled:false,tradeSupported:true,name:a.name,active:a.active,createdAt:a.created_at,updatedAt:a.updated_at};}
 async function list(userId){await ensureSchema();return (await db.query('SELECT '+publicFields+' FROM external_exchange_accounts WHERE user_id=$1 ORDER BY id',[userId])).rows.map(publicAccount);}
 async function portfolioAccounts(userId){await ensureSchema();return (await db.query('SELECT id,exchange,name,active,credentials_encrypted FROM external_exchange_accounts WHERE user_id=$1 ORDER BY id',[userId])).rows.map(a=>({...a,id:'external:'+a.id,externalId:String(a.id),scope:CATALOG[a.exchange]?.scope}));}
 function fingerprint(key){return crypto.createHash('sha256').update(key).digest('hex');}
@@ -38,7 +38,7 @@ async function update(userId,id,name,active,creds){
   const current=await get(userId,id);if(!current)return null;
   if(creds)await readExchange(current.exchange,creds);
   try{
-    const r=await db.query('UPDATE external_exchange_accounts SET name=COALESCE($3,name),active=COALESCE($4::boolean,active),credentials_encrypted=COALESCE($5,credentials_encrypted),key_fingerprint=COALESCE($6,key_fingerprint),updated_at=NOW() WHERE user_id=$1 AND id=$2 RETURNING '+publicFields,[userId,id,name,active,creds?encrypt(JSON.stringify(creds)):null,creds?fingerprint(creds.key):null]);
+    const r=await db.query('UPDATE external_exchange_accounts SET name=COALESCE($3,name),active=COALESCE($4::boolean,active),credentials_encrypted=COALESCE($5,credentials_encrypted),key_fingerprint=COALESCE($6,key_fingerprint),trade_uid=CASE WHEN $5::text IS NOT NULL THEN NULL ELSE trade_uid END,updated_at=NOW() WHERE user_id=$1 AND id=$2 RETURNING '+publicFields,[userId,id,name,active,creds?encrypt(JSON.stringify(creds)):null,creds?fingerprint(creds.key):null]);
     if(r.rows.length)events.emit('change',userId);return r.rows.length?publicAccount(r.rows[0]):null;
   }catch(e){if(e.code==='23505')throw Object.assign(new Error('Esta API já está vinculada à sua conta.'),{safe:true});throw e;}
 }

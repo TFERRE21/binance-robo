@@ -8,6 +8,7 @@ const marketAlertState = new Map();
 
 const runners = new Map();
 let schemaReady = false;
+let schemaPromise;
 
 const STABLECOINS = new Set(['USDT','USDC','FDUSD','TUSD','DAI','BUSD','USD','USD1','RLUSD','EUR','TRY','BRL','GBP','AUD']);
 const QUICK_MIN_USDT = 6; // OperaÃ§Ãµes RÃ¡pidas: saldo/orçamento mínimo operacional de US$ 6
@@ -140,11 +141,10 @@ async function getUserPlanRules(userId){
   return PLAN_ROBOT_RULES[plan]||null;
 }
 
-async function getRunningRobotCount(userId){
-  const r=await db.query(
-    `SELECT COUNT(DISTINCT robot_id)::int AS total
-     FROM robot_configs
-     WHERE user_id=$1 AND running=true`,
+async function getRunningRobotCount(userId,queryClient=db){
+  const r=await queryClient.query(
+    `SELECT (SELECT COUNT(DISTINCT robot_id) FROM robot_configs WHERE user_id=$1 AND running=true)
+       +(SELECT COUNT(*) FROM external_robot_configs WHERE user_id=$1 AND running=true) AS total`,
     [userId]
   );
   return Number(r.rows[0]?.total||0);
@@ -197,6 +197,10 @@ function fmtNum(v){
 
 async function ensureSchema(){
   if(schemaReady)return;
+  if(!schemaPromise)schemaPromise=ensureSchemaInternal().catch(e=>{schemaPromise=null;throw e;});
+  return schemaPromise;
+}
+async function ensureSchemaInternal(){
 
   // IMPORTANTE:
   // Estas tabelas podem ter sido criadas por versÃµes anteriores do robÃ´.
@@ -1995,16 +1999,23 @@ async function start(userId,accountId,robotId=1){
       throw new Error('O robÃ´ anterior ainda estÃ¡ encerrando. Aguarde alguns segundos e tente novamente.');
   }
 
-  const runningRobots=await getRunningRobotCount(userId);
-  if(!oldRunner && runningRobots>=planRules.maxRobots){
-    throw new Error(`Limite de robÃ´s atingido: seu plano ${planRules.name} permite atÃ© ${planRules.maxRobots} robÃ´(s) ativo(s).`);
-  }
-
-  await db.query(
-    `UPDATE robot_configs SET running=true,updated_at=NOW()
-     WHERE user_id=$1 AND account_id=$2 AND robot_id=$3`,
-    [userId,accountId,robotId]
-  );
+  // One quota for native and external robots. Serialize starts across providers.
+  await require('./externalRobotEngine').ensure();
+  const quotaClient=await db.connect();
+  try{
+    await quotaClient.query('BEGIN');
+    await quotaClient.query('SELECT pg_advisory_xact_lock(hashtext($1))',['robot-start:'+userId]);
+    const runningRobots=await getRunningRobotCount(userId,quotaClient);
+    if(!oldRunner && runningRobots>=planRules.maxRobots){
+      throw new Error(`Limite de robôs atingido: seu plano ${planRules.name} permite até ${planRules.maxRobots} robô(s) ativo(s), incluindo outras corretoras.`);
+    }
+    await quotaClient.query(
+      `UPDATE robot_configs SET running=true,updated_at=NOW()
+       WHERE user_id=$1 AND account_id=$2 AND robot_id=$3`,[userId,accountId,robotId]
+    );
+    await quotaClient.query('COMMIT');
+  }catch(e){await quotaClient.query('ROLLBACK').catch(()=>{});throw e;}
+  finally{quotaClient.release();}
 
   await db.query(
     `INSERT INTO robot_logs(user_id,account_id,robot_id,level,message) VALUES($1,$2,$3,'INFO',$4)`,
@@ -2206,4 +2217,4 @@ async function listRobots(userId,accountId){
 }
 
 
-module.exports={ensureSchema,getConfig,saveConfig,start,stop,getStatus,resumeRunning,listRobots,getNotificationSummary,formatNotificationSummary};
+module.exports={ensureSchema,getConfig,saveConfig,start,stop,getStatus,resumeRunning,listRobots,getNotificationSummary,formatNotificationSummary,strategies:{analyze,marketFilter,top20,strategyInfo,strategyForRobot,strategyLevel,getUserPlanRules,quickTakeProfit,quickOperationLimit,intervalToMs,isStable,isLeveraged,BLOCKED}};

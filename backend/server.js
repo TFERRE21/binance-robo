@@ -652,6 +652,7 @@ app.use(
 app.use("/api/robot", robotRoutes);
 
 notificationService.ensureSchema().catch((error) => console.error("[NOTIFICATIONS] schema:", error));
+require("./services/externalRobotEngine").run();
 
 /*
  * CRIPTOPRO V7 - RECUPERAR ROBOS ATIVOS

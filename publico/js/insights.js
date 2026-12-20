@@ -36,7 +36,7 @@
         const button=node('button','Verificar','cp-insight-btn');button.type='button';button.disabled=!a.active;
         button.addEventListener('click',()=>diagnose(a,button));
         const broker=({binance:'Binance',bybit:'Bybit',okx:'OKX',kucoin:'KuCoin',bitget:'Bitget'})[a.exchange]||a.exchange||'Binance';
-        return [broker+' · '+a.name+' ('+a.scope+')',a.read?'Conectada'+(a.issue?' · '+a.issue:''):a.issue,money(a.totalUsdt),money(a.freeUsdt),a.tradeEnabled?(a.canTrade===false?'Conta bloqueada':'Binance; verificar chave'):'Somente consulta',button];
+        return [broker+' · '+a.name+' ('+a.scope+')',a.read?'Conectada'+(a.issue?' · '+a.issue:''):a.issue,money(a.totalUsdt),money(a.freeUsdt),a.tradeEnabled?(a.canTrade===false?'Conta bloqueada':'Binance; verificar chave'):'Carteira + robôs Spot (Gerenciar APIs)',button];
       }));
       renderAssets();
     }catch(e){portfolio=null;status('cpWalletStatus',e.message);$('cpWalletMetrics').replaceChildren();$('cpAccountTable').replaceChildren();$('cpAssetTable').replaceChildren();}

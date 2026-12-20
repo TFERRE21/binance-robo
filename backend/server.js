@@ -623,6 +623,8 @@ app.post("/api/support/tickets/:id/messages", authMiddleware, requireActiveSuppo
 app.use(["/api/binance", "/api/panel", "/api/robot"], authMiddleware);
 app.use("/api/auth", authRoutes);
 app.use("/api/binance", binanceRoutes);
+app.use("/api/panel/exchanges", require("./routes/exchanges"));
+app.use("/api/panel/insights", require("./routes/insights"));
 app.use("/api/panel", panelRoutes);
 app.use("/api/subscription", subscriptionRoutes);
 app.use("/api/admin", adminRoutes);
@@ -1881,7 +1883,7 @@ async function agendarResumoAutomatico(){
     await Promise.all([notificationService.ensureSchema(),ensureTrialRegistry()]);
     const users=await db.query(`SELECT DISTINCT u.id FROM users u
       LEFT JOIN notification_preferences np ON np.user_id=u.id
-      WHERE COALESCE(np.push_enabled,true) AND (np.user_id IS NOT NULL OR EXISTS (SELECT 1 FROM push_subscriptions ps WHERE ps.user_id=u.id)) AND (${summaryAccessStateSql()}) IN ('PLANO_ATIVO','TESTE_GRATIS')`);
+      WHERE (COALESCE(np.push_enabled,true) OR COALESCE(np.email_enabled,false) OR COALESCE(np.whatsapp_enabled AND np.whatsapp_opted_in_at IS NOT NULL,false)) AND (np.user_id IS NOT NULL OR EXISTS (SELECT 1 FROM push_subscriptions ps WHERE ps.user_id=u.id)) AND (${summaryAccessStateSql()}) IN ('PLANO_ATIVO','TESTE_GRATIS')`);
     for(const user of users.rows){
       try{
         const claim=await db.query(`INSERT INTO notification_summary_runs(user_id,slot,state) VALUES($1,$2,'PROCESSING')
@@ -1902,6 +1904,8 @@ async function agendarResumoAutomatico(){
           const itemId=await inbox.add(user.id,'summary',payload,'summary:'+slot);
           const push=await notificationService.sendPush(user.id,payload).catch(()=>({sent:false,reason:'push_error'}));
           await inbox.outcome(user.id,itemId,push);
+          const channels=await require('./services/alternateAlerts').send(user.id,'summary','summary:'+slot).catch(()=>({}));
+          await inbox.channelOutcome(user.id,itemId,channels);
           state=push.sent?'SENT':(['no_active_push_subscription','push_disabled','push_not_configured'].includes(push.reason)?'SKIPPED':'RETRY');
           console.log('[NOTIFICAÇÕES] resumo',slot,'usuário',user.id,'status',state,'aparelhos aceitos',push.count||0);
         }catch(error){console.warn('[NOTIFICAÇÕES] resumo usuário',user.id,error.message);}

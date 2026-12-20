@@ -4,6 +4,9 @@ const notifications = require("../services/notificationService");
 const robotEngine = require("../services/robotEngine");
 const receipts = require("../services/pushReceipt");
 const inbox = require("../services/notificationInbox");
+const alternate = require("../services/alternateAlerts");
+const native = require("../services/nativePush");
+const {canOperate}=require("../services/accessPolicy");
 
 const router = express.Router();
 
@@ -24,7 +27,7 @@ router.get("/preferences", authMiddleware, async (req,res) => {
   try {
     await notifications.ensureSchema();
     const preferences = await notifications.getPreferences(req.user.id);
-    return res.json({success:true,preferences});
+    return res.json({success:true,preferences,channels:alternate.configuration()});
   } catch (error) {
     console.error("NOTIFICATIONS PREF GET:",error);
     return res.status(500).json({success:false,message:"Não foi possível carregar as notificações."});
@@ -75,6 +78,36 @@ router.post("/push/receipt",async(req,res)=>{
 router.get("/push/receipt/:id",authMiddleware,async(req,res)=>{
   try{await notifications.ensureSchema();const result=await receipts.get(req.user.id,req.params.id);if(!result)return res.status(404).json({success:false});return res.json({success:true,receipt:result});}
   catch(_){return res.status(503).json({success:false,message:"Comprovante indisponível."});}
+});
+
+router.get("/channels/status",authMiddleware,async(req,res)=>{
+  try{await notifications.ensureSchema();return res.json({success:true,channels:alternate.configuration(),native:await native.status(req.user.id)});}
+  catch(_){return res.sendStatus(503);}
+});
+router.post("/native/register",authMiddleware,async(req,res)=>{
+  try{await notifications.ensureSchema();await native.register(req.user.id,req.body?.token);return res.json({success:true});}
+  catch(error){return res.status(400).json({success:false,message:"Não foi possível vincular. Confira o plano e a configuração Firebase."});}
+});
+router.post("/native/unregister",authMiddleware,async(req,res)=>{
+  try{await notifications.ensureSchema();await native.remove(req.user.id,req.body?.token);return res.json({success:true});}
+  catch(_){return res.sendStatus(503);}
+});
+router.post("/channels/test",authMiddleware,async(req,res)=>{
+  if(!canOperate(req.userAccess))return res.status(403).json({success:false,message:"Acesso operacional encerrado."});
+  const channel=req.body?.channel;
+  if(!["email","whatsapp","native"].includes(channel))return res.sendStatus(400);
+  const deviceToken=channel==="native"?req.body?.token:null;
+  if(channel==="native"&&!native.validToken(deviceToken))return res.status(400).json({success:false,message:"Vincule o aplicativo Android."});
+  try{
+    await notifications.ensureSchema();
+    const key="test:"+channel+":"+require("node:crypto").randomUUID();
+    const result=await alternate.send(req.user.id,"test",key,{only:channel,deviceToken});
+    const value=result[channel];
+    if(value?.reason==="rate_limited_or_duplicate")return res.status(429).json({success:false,message:"Aguarde um minuto antes de testar novamente (limite diário de segurança)."});
+    const id=await inbox.add(req.user.id,"test",{title:"Teste de "+channel,body:"Teste do canal complementar. A aceitação do provedor não confirma a entrega."});
+    await inbox.outcome(req.user.id,id,{sent:false,reason:"push_disabled"});await inbox.channelOutcome(req.user.id,id,result);
+    return res.json({success:!!value?.sent,reason:value?.reason||null,message:value?.sent?"Provedor aceitou o teste. Confira o aparelho ou caixa de entrada.":"Canal não enviou. Confira configuração e preferências.",inboxSaved:true});
+  }catch(_){return res.status(503).json({success:false,message:"Teste indisponível."});}
 });
 
 router.get("/inbox",authMiddleware,async(req,res)=>{

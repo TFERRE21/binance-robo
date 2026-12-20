@@ -786,13 +786,7 @@ router.get(
 
       } catch (permissionError) {
 
-        console.error(
-
-          'ERRO AO CONSULTAR PERMISSÕES DA CONTA SALVA:',
-
-          permissionError
-
-        );
+        console.error('ERRO AO CONSULTAR PERMISSÕES DA CONTA SALVA:', permissionError?.binanceCode || permissionError?.statusCode || 'indisponível');
 
       }
 
@@ -804,25 +798,25 @@ router.get(
       const canRead =
         restrictions
           ? restrictions.enableReading === true
-          : false;
+          : true;
 
 
       const canTrade =
         restrictions
           ? restrictions.enableSpotAndMarginTrading === true
-          : false;
+          : null;
 
 
       const canWithdraw =
         restrictions
           ? restrictions.enableWithdrawals === true
-          : false;
+          : null;
 
 
       const canDeposit =
         restrictions
           ? restrictions.enableInternalTransfer === true
-          : false;
+          : null;
 
 
       return res.json({
@@ -864,7 +858,7 @@ router.get(
           withdrawalsDisabled:
             restrictions
               ? restrictions.enableWithdrawals === false
-              : true
+              : null
 
         },
 
@@ -916,10 +910,7 @@ router.get(
 
     } catch (error) {
 
-      console.error(
-        'ERRO AO TESTAR CONEXÃO BINANCE:',
-        error
-      );
+      console.error('ERRO AO TESTAR CONEXÃO BINANCE:', error?.code || error?.binanceCode || 'indisponível');
 
 
       let message =

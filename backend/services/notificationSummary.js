@@ -109,7 +109,7 @@ function formatNotificationSummary(r,{teste=false}={}){
   const l=[];
   if(r.accountCount===0)l.push('Nenhuma API Binance cadastrada.');
   else if(!r.accountsRead)l.push('⚠️ Saldo indisponível: não foi possível consultar as APIs.');
-  else l.push('💰 Patrimônio: '+money(r.totalUsdt)+(r.totalUsdt!==null?partial:'')+(r.totalBrl!==null?' · '+roundCurrency(r.totalBrl,'BRL'):''));
+  else l.push('💰 Patrimônio Binance: '+money(r.totalUsdt)+(r.totalUsdt!==null?partial:'')+(r.totalBrl!==null?' · '+roundCurrency(r.totalBrl,'BRL'):''));
   l.push('🤖 Robôs: '+active+'/'+r.robots.length+' ativos · Abertas: '+(r.openCount??'n/d'));
   l.push('📈 Realizado 24h: '+signed(r.realized24h)+(r.realizedUnknown24h?' (parcial)':'')+' · P/L aberto: '+signed(r.unrealized)+(r.unrealized!==null&&!r.unrealizedComplete?' (parcial)':''));
   if(r.accountsRead)l.push('💵 Livre (equiv.): '+money(r.freeEquivalent)+partial+' · USDT livre: '+money(r.freeUsdt));
@@ -118,6 +118,12 @@ function formatNotificationSummary(r,{teste=false}={}){
   else l.push('7 dias realizados: '+signed(r.realized7d)+(r.realizedUnknown7d?' (parcial)':'')+' · Compras/vendas 24h: '+r.buys24h+'/'+r.sells24h);
   for(const a of r.accounts.slice(0,4))l.push('🏦 '+String(a.name).slice(0,35)+': '+money(a.totalUsdt)+(a.issue?' · '+a.issue:''));
   for(const o of r.open.slice(0,4))l.push('🪙 '+o.symbol+' · '+signed(o.pnlUsdt));
+  if(r.external){
+    const extra=r.external;
+    l.push('Outras corretoras: '+(extra.totalUsdt==null?'saldo indisponível':money(extra.totalUsdt)+(extra.complete?'':' (parcial)'))+' · '+extra.readCount+'/'+extra.activeCount+' APIs lidas · saldo em moedas, não equity de derivativos');
+    for(const a of extra.accounts.filter(a=>a.active).slice(0,4))l.push(String(a.exchange).toUpperCase()+' · '+String(a.name).slice(0,30)+': '+money(a.totalUsdt)+(a.issue?' · '+a.issue:''));
+  }
+  if(r.externalUnavailable)l.push('Outras corretoras: consulta indisponível.');
   l.push('BTC '+pct(r.market.btc24h)+' · ETH '+pct(r.market.eth24h));
   l.push('Plano: '+r.plan+' · '+new Date(r.generatedAt).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+(teste?' · Teste':''));
   return l.join('\n');

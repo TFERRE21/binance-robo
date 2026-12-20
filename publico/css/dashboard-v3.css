@@ -372,3 +372,53 @@ html[data-cp-theme="light"] .robot-strategy-chart-wrap :is(svg,path,line,text){c
   .api-selector-row select,.api-selector-row input,.field input,.field select{font-size:16px}
   .main [id]{scroll-margin-top:12px}
 }
+
+/* Carteira, desempenho e relatórios consolidados */
+.cp-insight-card{border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:20px;margin:0 0 16px;color:var(--ink);min-width:0}
+.cp-insight-card h2{font-size:19px;margin:0 0 4px}
+.cp-insight-card h3{font-size:14px;margin:18px 0 9px}
+.cp-insight-muted,.cp-insight-status{font-size:12px;color:var(--muted);line-height:1.5}
+.cp-insight-tabs,.cp-insight-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.cp-insight-btn,.cp-insight-tabs button{border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-weight:700;padding:9px 12px;min-height:38px;font-size:12px;cursor:pointer}
+.cp-insight-tabs button[aria-selected=true]{background:var(--brand-soft);border-color:var(--brand-border);color:var(--brand-text)}
+.cp-insight-tools select,.cp-insight-tools input{background:var(--surface);border:1px solid var(--line);color:var(--ink);padding:9px 12px;border-radius:8px;min-height:38px;font-size:13px}
+.cp-insight-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:9px;margin:12px 0}
+.cp-insight-metric{display:grid;gap:6px;padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--soft);min-width:0}
+.cp-insight-metric span,.cp-insight-metric small{font-size:11px;color:var(--muted)}.cp-insight-metric strong{font-size:18px;color:var(--ink);overflow-wrap:anywhere}
+.cp-table-wrap{overflow:auto;max-height:440px;border:1px solid var(--line);border-radius:8px}
+.cp-insight-table{min-width:550px;margin:0;width:100%}
+.cp-insight-table th{position:sticky;top:0;background:var(--surface);white-space:nowrap}
+.cp-insight-table td{overflow-wrap:anywhere}
+.cp-diag-row{display:grid;gap:5px;background:var(--soft);border:1px solid var(--line);padding:10px;border-radius:8px;margin-top:8px;font-size:12px}
+.cp-diag-row small{color:var(--muted)}
+.cp-performance-row{display:grid;grid-template-columns:48px minmax(0,1fr) minmax(115px,auto);align-items:center;gap:10px;margin:8px 0;font-size:11px}
+.cp-performance-row strong{text-align:right}.cp-insight-track{height:9px;background:var(--soft);border-radius:6px;overflow:hidden}.cp-insight-track>div{height:100%;border-radius:6px}.cp-insight-track .positive{background:#169468}.cp-insight-track .negative{background:#c94d55}
+@media(max-width:720px){.cp-insight-card{padding:13px}.cp-insight-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cp-insight-metric strong{font-size:15px}.cp-insight-tools input,.cp-insight-tools select{font-size:16px;max-width:100%}.cp-insight-btn,.cp-insight-tabs button{min-height:44px}.cp-insight-tabs button{flex:1 1 0;padding:8px 5px}.cp-insight-metric{padding:10px}}
+@media print{
+  body.cp-print-report *{visibility:hidden!important}
+  body.cp-print-report #cpInsights,body.cp-print-report #cpInsights *,body.cp-print-report #cp-insight-report,body.cp-print-report #cp-insight-report *{visibility:visible!important}
+  body.cp-print-report #cpInsights{position:absolute;top:0;left:0;width:100%;border:0;background:#fff;color:#000}
+  body.cp-print-report .cp-insight-tabs,body.cp-print-report .cp-insight-tools,body.cp-print-report #cp-insight-portfolio,body.cp-print-report #cp-insight-performance{display:none!important}
+  body.cp-print-report .cp-table-wrap{max-height:none;overflow:visible;border:0}
+  body.cp-print-report .cp-insight-table{min-width:0;font-size:9px}
+  body.cp-print-report .cp-insight-table td,body.cp-print-report .cp-insight-table th{font-size:9px;color:#111;background:white;white-space:normal}
+}
+
+/* Gerenciamento de corretoras de leitura, com credenciais somente no formulário. */
+.cp-exchange-banner{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid var(--brand-border);background:var(--brand-soft);padding:12px;border-radius:10px;margin-bottom:12px;color:var(--ink)}
+.cp-exchange-banner p{font-size:12px;color:var(--muted);margin:5px 0 0}
+.cp-exchange-dialog{border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);width:min(680px,calc(100vw - 24px));max-height:90dvh;overflow:auto;padding:20px;box-shadow:0 20px 60px #0005}
+.cp-exchange-dialog::backdrop{background:#17233799}
+.cp-exchange-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:16px}
+.cp-exchange-dialog h2{font-size:20px;margin:0 0 5px}
+.cp-exchange-dialog h3{font-size:15px;margin:17px 0 10px}
+.cp-exchange-dialog-head p{font-size:12px;color:var(--muted)}
+.cp-exchange-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:9px 0}
+.cp-exchange-form-grid label{font-size:12px;font-weight:700;display:grid;gap:6px}
+.cp-exchange-form-grid :is(input,select){width:100%;padding:11px;min-height:42px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:8px;font-size:14px}
+.cp-exchange-primary{background:var(--brand-soft);border-color:var(--brand-border);color:var(--brand-text)}
+.cp-exchange-item{padding:12px;border:1px solid var(--line);border-radius:10px;margin-top:9px}
+.cp-exchange-item-head{display:flex;align-items:start;justify-content:space-between;gap:8px}
+.cp-exchange-item-head small{display:block;font-size:11px;color:var(--muted);margin-top:5px}
+.cp-exchange-badge{flex-shrink:0;font-size:11px;padding:4px 8px;background:var(--soft);border-radius:8px}
+@media(max-width:520px){.cp-exchange-dialog{padding:14px}.cp-exchange-banner{align-items:start;flex-direction:column}.cp-exchange-form-grid{grid-template-columns:minmax(0,1fr)}.cp-exchange-form-grid :is(input,select){font-size:16px}.cp-exchange-item .cp-insight-tools button{flex:1 1 40%}}

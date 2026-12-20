@@ -2068,13 +2068,22 @@ async function getNotificationSummary(userId){
   }catch(error){console.warn('[NOTIFICAÇÕES] histórico indisponível:',error.message);}
   const rawPlan=planResult.rows[0]?.plan;
   const planNames={basico:'Básico',profissional:'Profissional',premium:'Premium'};
-  return notificationSummary.buildSummary({
+  const summary=await notificationSummary.buildSummary({
     userName:userResult.rows[0]?.name||'Cliente',
     plan:planNames[rawPlan]||rawPlan||(access?.access_state==='TESTE_GRATIS'?'Teste grátis':'Sem plano ativo'),
     robots:robotResult.rows.filter(r=>accountsResult.rows.some(a=>String(a.id)===String(r.account_id))),
     accounts:accountsResult.rows,operations,
     makeClient:async account=>{const current=await getAccount(userId,account.id);if(!current?.active)throw new Error('API inativa');return clientFor(current);}
   });
+  // Complemento somente de leitura; não altera a seleção de contas do motor Binance.
+  try{
+    const external=require('./exchangeAccounts'),adapters=require('./exchangeAdapters');
+    const extra=await external.portfolioAccounts(userId);
+    if(extra.some(a=>a.active))summary.external=await require('./portfolioInsights').buildPortfolio({
+      accounts:extra,readInfo:a=>external.read(a),readPrices:()=>Binance().prices(),readExchangePrices:adapters.readPrices
+    });
+  }catch(_){summary.externalUnavailable=true;}
+  return summary;
 }
 
 const formatNotificationSummary=notificationSummary.formatNotificationSummary;

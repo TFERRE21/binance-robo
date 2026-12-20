@@ -1,6 +1,7 @@
 const db = require("./db");
 const pushReceipts = require("./pushReceipt");
 const inbox = require("./notificationInbox");
+const alternate = require("./alternateAlerts");
 
 let webpush = null;
 try {
@@ -52,12 +53,13 @@ async function createSchema() {
   )`);
   await pushReceipts.ensureSchema();
   await inbox.ensureSchema();
+  await alternate.ensureSchema();
   configurePush();
 }
 
 async function getPreferences(userId) {
   const r = await db.query(
-    "SELECT u.whatsapp, COALESCE(p.whatsapp_enabled, TRUE) AS whatsapp_enabled, COALESCE(p.push_enabled, TRUE) AS push_enabled, COALESCE(p.buy_alert, TRUE) AS buy_alert, COALESCE(p.sell_alert, TRUE) AS sell_alert, COALESCE(p.market_alert, TRUE) AS market_alert FROM users u LEFT JOIN notification_preferences p ON p.user_id=u.id WHERE u.id=$1",
+    "SELECT u.whatsapp, COALESCE(p.whatsapp_enabled AND p.whatsapp_opted_in_at IS NOT NULL, FALSE) AS whatsapp_enabled, COALESCE(p.email_enabled,FALSE) AS email_enabled, COALESCE(p.push_enabled, TRUE) AS push_enabled, COALESCE(p.buy_alert, TRUE) AS buy_alert, COALESCE(p.sell_alert, TRUE) AS sell_alert, COALESCE(p.market_alert, TRUE) AS market_alert FROM users u LEFT JOIN notification_preferences p ON p.user_id=u.id WHERE u.id=$1",
     [userId]
   );
   return r.rows[0] || null;
@@ -73,19 +75,16 @@ async function updatePreferences(userId, data) {
     );
   }
 
-  const r = await db.query(
-    "INSERT INTO notification_preferences (user_id,whatsapp_enabled,push_enabled,buy_alert,sell_alert,market_alert,updated_at) VALUES($1,$2,$3,$4,$5,$6,NOW()) ON CONFLICT(user_id) DO UPDATE SET whatsapp_enabled=EXCLUDED.whatsapp_enabled,push_enabled=EXCLUDED.push_enabled,buy_alert=EXCLUDED.buy_alert,sell_alert=EXCLUDED.sell_alert,market_alert=EXCLUDED.market_alert,updated_at=NOW() RETURNING *",
-    [
-      userId,
-      data.whatsappEnabled !== false,
-      data.pushEnabled !== false,
-      data.buyAlert !== false,
-      data.sellAlert !== false,
-      data.marketAlert !== false
-    ]
-  );
-
-  return { ...r.rows[0], whatsapp: hasWhatsapp ? whatsapp : null };
+  const r = await db.query(`INSERT INTO notification_preferences
+    (user_id,whatsapp_enabled,push_enabled,buy_alert,sell_alert,market_alert,email_enabled,whatsapp_opted_in_at,updated_at)
+    VALUES($1,COALESCE($2::boolean,false),COALESCE($3::boolean,true),COALESCE($4::boolean,true),COALESCE($5::boolean,true),COALESCE($6::boolean,true),COALESCE($7::boolean,false),
+      CASE WHEN $2::boolean THEN NOW() ELSE NULL END,NOW())
+    ON CONFLICT(user_id) DO UPDATE SET whatsapp_enabled=COALESCE($2,notification_preferences.whatsapp_enabled),push_enabled=COALESCE($3,notification_preferences.push_enabled),
+      buy_alert=COALESCE($4,notification_preferences.buy_alert),sell_alert=COALESCE($5,notification_preferences.sell_alert),market_alert=COALESCE($6,notification_preferences.market_alert),
+      email_enabled=COALESCE($7,notification_preferences.email_enabled),
+      whatsapp_opted_in_at=CASE WHEN $2::boolean IS TRUE THEN COALESCE(notification_preferences.whatsapp_opted_in_at,NOW()) WHEN $2::boolean IS FALSE THEN NULL ELSE notification_preferences.whatsapp_opted_in_at END,updated_at=NOW()
+    RETURNING *`,[userId,...['whatsappEnabled','pushEnabled','buyAlert','sellAlert','marketAlert','emailEnabled'].map(key=>typeof data[key]==='boolean'?data[key]:null)]);
+  return {...r.rows[0],whatsapp:hasWhatsapp?whatsapp:null};
 }
 
 function validPushSubscription(subscription) {
@@ -325,11 +324,13 @@ async function notifyUser(userId, type, title, body, extra = {}) {
   const itemId=await inbox.add(userId,type,payload).catch(error=>{console.warn("[INBOX] alerta",error.message);return null;});
   const results = await Promise.allSettled([
     sendPush(userId, payload),
-    sendWhatsApp(userId, payload)
+    alternate.send(userId,type,"event:"+String(itemId||require("node:crypto").randomUUID()))
   ]);
 
   const push = results[0]?.status === "fulfilled" ? (results[0].value || {}) : { sent:false, reason:"push_error" };
-  const whatsapp = results[1]?.status === "fulfilled" ? (results[1].value || {}) : { sent:false, reason:"whatsapp_error" };
+  const channels=results[1]?.status==="fulfilled"?(results[1].value||{}):{};
+  const whatsapp=channels.whatsapp||{sent:false,reason:"disabled"};
+  await inbox.channelOutcome(userId,itemId,channels).catch(()=>{});
 
   await inbox.outcome(userId,itemId,push).catch(error=>console.warn("[INBOX] estado",error.message));
   return { push, whatsapp };

@@ -11,6 +11,8 @@
 <link rel="stylesheet" href="/css/app-install.css?v=20261216-2">
 <script defer src="/js/app-install.js?v=20261216-2"></script>
 <script defer src="/js/mobile-dashboard.js?v=20261216-2"></script>
+<script defer src="/js/insights.js?v=20261220-4"></script>
+<script defer src="/js/exchange-manager.js?v=20261220-4"></script>
 <title>CriptoPro — Automação Binance e Criptomoedas</title>
 <meta name="description" content="CriptoPro é uma plataforma de automação e gerenciamento de operações em criptomoedas, com integração à Binance e painel de controle online.">
 <meta name="google-adsense-account" content="ca-pub-6472882150880001">
@@ -875,7 +877,7 @@ select.plan-locked{
 .robot-strategy-tab[data-strategy="avancado"]{border-color:rgba(177,105,255,.48)}
 .robot-strategy-tab[data-strategy="elite"]{border-color:rgba(255,112,112,.48)}
 </style>
-<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261216-2">
+<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261220-4">
 </head>
 
 <body>
@@ -885,6 +887,7 @@ select.plan-locked{
   <div class="header-right" id="cpMobileMenu">
     <div class="cp-more-links">
       <a href="#dashboardAccount" data-nav="dashboardAccount">Minhas APIs</a>
+      <a href="#cpInsights" data-nav="cpInsights">Carteira e desempenho</a>
       <a href="#quickRobotPanel" data-nav="quickRobotPanel">Operações rápidas</a>
       <a href="#marketChartCard" data-nav="marketChartCard">Mercado</a>
       <a href="#dashboardResources" data-nav="dashboardResources">Recursos e relatórios</a>
@@ -928,6 +931,7 @@ select.plan-locked{
 </section>
 <nav class="mobile-section-nav" aria-label="Navegação do painel"><a href="#dashboardOverview" data-nav="dashboardOverview"><span class="nav-dot">⌂</span>Visão geral</a>
 <a href="#robotControlCard" data-nav="robotControlCard"><span class="nav-dot">◉</span>Meus robôs</a>
+<a href="#cpInsights" data-nav="cpInsights"><span class="nav-dot">▤</span>Carteira e desempenho</a>
 <a href="#operationSection" data-nav="operationSection"><span class="nav-dot">↗</span>Posições abertas</a>
 <a href="#quickRobotPanel" data-nav="quickRobotPanel"><span class="nav-dot">ϟ</span>Operações rápidas</a>
 <a href="#marketChartCard" data-nav="marketChartCard"><span class="nav-dot">⌁</span>Mercado</a>
@@ -996,6 +1000,34 @@ select.plan-locked{
     </div>
   </div>
   <div class="robot-multi-list" id="robotSlotsList"><div class="empty-data">Carregando robôs do seu plano...</div></div>
+</section>
+<section class="cp-insight-card" id="cpInsights">
+  <h2>Carteira e desempenho</h2><p class="cp-insight-muted">Todas as APIs da sua conta, resultado dos robôs e histórico de operações.</p>
+  <div class="cp-insight-tabs" role="tablist" aria-label="Análises">
+    <button type="button" role="tab" aria-selected="true" aria-controls="cp-insight-portfolio" data-insight-tab="portfolio">Carteira</button>
+    <button type="button" role="tab" aria-selected="false" aria-controls="cp-insight-performance" data-insight-tab="performance">Desempenho</button>
+    <button type="button" role="tab" aria-selected="false" aria-controls="cp-insight-report" data-insight-tab="report">Relatórios</button>
+  </div>
+  <div id="cp-insight-portfolio" role="tabpanel">
+    <div class="cp-insight-tools"><button type="button" class="cp-insight-btn" id="cpWalletRefresh">Atualizar saldos</button><button type="button" class="cp-insight-btn" data-open-exchanges>+ Outras corretoras</button><span class="cp-insight-status" id="cpWalletStatus" role="status">Consulte os saldos das corretoras cadastradas.</span></div>
+    <div class="cp-insight-grid" id="cpWalletMetrics"></div>
+    <h3>APIs e permissões</h3><div class="cp-table-wrap" id="cpAccountTable"></div><div id="cpApiDiagnostics" aria-live="polite"></div>
+    <h3>Todos os ativos das contas consultadas</h3><p class="cp-insight-muted">Saldos agrupados por ticker. As contas unificadas podem incluir saldos de margem; o equivalente em USDT é estimado pelas cotações Spot e não inclui P/L de derivativos. Saldos livre/bloqueado podem não ser disponibilizados pela corretora.</p><div class="cp-insight-tools"><input id="cpAssetFilter" type="search" placeholder="Buscar moeda" aria-label="Buscar moeda"><select id="cpAssetAccount" aria-label="Filtrar API"><option value="">Todas as APIs</option></select></div>
+    <div class="cp-table-wrap" id="cpAssetTable"></div>
+  </div>
+  <div id="cp-insight-performance" role="tabpanel" hidden>
+    <div class="cp-insight-tools"><label for="cpPerformanceDays">Período detalhado</label><select id="cpPerformanceDays"><option value="1">24 horas</option><option value="7">7 dias</option><option value="30" selected>30 dias</option><option value="90">90 dias</option></select><button type="button" class="cp-insight-btn" id="cpPerformanceRefresh">Atualizar</button></div>
+    <p class="cp-insight-status" id="cpPerformanceStatus" role="status"></p><div id="cpPerformanceMetrics" class="cp-insight-grid"></div>
+    <h3>Resultado por robô</h3><div id="cpRobotMetrics" class="cp-table-wrap"></div>
+    <h3>Resultado por dia (horário de Brasília)</h3><div id="cpPerformanceBars"></div>
+    <p class="cp-insight-muted">Somente operações registradas pelo CriptoPro; sem cálculo de taxas, transferências ou rentabilidade líquida. Retorno bruto = resultado sobre custo das operações fechadas com dados válidos.</p>
+  </div>
+  <div id="cp-insight-report" role="tabpanel" hidden>
+    <div class="cp-insight-tools"><label for="cpReportDays">Período</label><select id="cpReportDays"><option value="1">24 horas</option><option value="7">7 dias</option><option value="30" selected>30 dias</option><option value="90">90 dias</option></select><button type="button" class="cp-insight-btn" id="cpReportLoad">Gerar</button><button type="button" class="cp-insight-btn" id="cpReportCsv">Baixar CSV completo</button><button type="button" class="cp-insight-btn" id="cpReportPrint" disabled>Imprimir página / PDF</button></div>
+    <p class="cp-insight-status" id="cpReportStatus" role="status"></p><div id="cpReportRows" class="cp-table-wrap"></div>
+    <div class="cp-insight-tools"><button type="button" class="cp-insight-btn" id="cpReportPrev" disabled>Anterior</button><button type="button" class="cp-insight-btn" id="cpReportNext" disabled>Próxima</button></div>
+    <p class="cp-insight-muted">Histórico do robô, não extrato contábil da Binance. CSV inclui todo o período (até 20 mil registros); impressão inclui a página atual.</p>
+  </div>
 </section>
 <section class="robot-workspace" aria-label="Acompanhamento dos robôs">
   <div class="robot-map-column"><section class="operation-card" id="robotLiveCard" >
@@ -1163,6 +1195,8 @@ select.plan-locked{
     <label class="notification-option"><input id="notifyBuy" type="checkbox"> 🟢 Alertas de compra</label>
     <label class="notification-option"><input id="notifySell" type="checkbox"> 🔴 Alertas de venda</label>
     <label class="notification-option"><input id="notifyMarket" type="checkbox"> 📈📉 Mercado subindo/caindo</label>
+    <label class="notification-option"><input id="notifyEmail" type="checkbox"> Alertas no e-mail cadastrado</label>
+    <label class="notification-option"><input id="notifyWhatsapp" type="checkbox"> Alertas no WhatsApp cadastrado</label>
   </div>
   <div class="notification-actions">
     <button id="saveNotificationButton" type="button">💾 SALVAR NOTIFICAÇÕES</button>
@@ -1172,6 +1206,8 @@ select.plan-locked{
     <button id="testPushDeliveryButton" type="button">Testar recebimento</button>
     <button id="testNotificationButton" type="button">🔔 TESTAR RESUMO</button>
   </div>
+  <div class="cp-insight-tools"><button type="button" class="cp-insight-btn" id="cpEmailTest">Testar e-mail</button><button type="button" class="cp-insight-btn" id="cpWhatsappTest">Testar WhatsApp</button><span id="cpChannelStatus" class="cp-insight-muted" role="status">Verificando canais complementares...</span></div>
+  <p>Os canais complementares enviam um aviso e link para consultar a central; os valores financeiros permanecem na área autenticada. Salve suas preferências antes de testar.</p>
   <div id="pushDeviceStatus" class="notification-message" role="status">Verificando aparelho...</div>
   <div id="notificationMessage" class="notification-message" role="status"></div>
   <div id="pushReceiptStatus" class="notification-message" role="status"></div>
@@ -1202,6 +1238,7 @@ select.plan-locked{
 <aside class="sidebar">
   <nav class="side-nav" aria-label="Navegação do painel"><a href="#dashboardOverview" data-nav="dashboardOverview"><span class="nav-dot">⌂</span>Visão geral</a>
 <a href="#robotControlCard" data-nav="robotControlCard"><span class="nav-dot">◉</span>Meus robôs</a>
+<a href="#cpInsights" data-nav="cpInsights"><span class="nav-dot">▤</span>Carteira e desempenho</a>
 <a href="#operationSection" data-nav="operationSection"><span class="nav-dot">↗</span>Posições abertas</a>
 <a href="#quickRobotPanel" data-nav="quickRobotPanel"><span class="nav-dot">ϟ</span>Operações rápidas</a>
 <a href="#marketChartCard" data-nav="marketChartCard"><span class="nav-dot">⌁</span>Mercado</a>
@@ -1361,11 +1398,12 @@ select.plan-locked{
 <div class="modal-bg" id="apiModal">
 <div class="modal">
   <div class="modal-header">
-    <div><div class="modal-title">APIs Binance</div><div class="modal-subtitle" id="apiModalSubtitle">Plano Premium — até 3 contas Binance</div></div>
+    <div><div class="modal-title">APIs e corretoras</div><div class="modal-subtitle" id="apiModalSubtitle">Plano Premium — até 3 contas Binance</div></div>
     <button class="close" onclick="closeApiModal()">×</button>
   </div>
   <div class="modal-body">
     <div class="message" id="apiMessage"></div>
+    <div class="cp-exchange-banner"><div><strong>Bybit, OKX, KuCoin e Bitget</strong><p>Vincule APIs de outras corretoras para acompanhar seus saldos e ativos.</p></div><button type="button" class="cp-insight-btn" data-open-exchanges>Gerenciar outras corretoras</button></div>
     <div id="apiSlots"></div>
     <div class="security">🔐 As API Keys são enviadas somente ao servidor autenticado. O sistema testa a conexão com a Binance antes de cadastrar.<br><br>⚠️ Por segurança, crie a API sem permissão de saque e, quando possível, utilize restrição de IP.</div>
   </div>
@@ -1373,6 +1411,22 @@ select.plan-locked{
 </div>
 </div>
 
+<dialog class="cp-exchange-dialog" id="cpExchangeDialog" aria-labelledby="cpExchangeTitle">
+  <div class="cp-exchange-dialog-head"><div><h2 id="cpExchangeTitle">Vincular outras corretoras</h2><p>Consulta de saldos e ativos. Os robôs continuam disponíveis para Binance.</p></div><button type="button" class="cp-insight-btn" id="cpExchangeClose" aria-label="Fechar">Fechar</button></div>
+  <form id="cpExchangeForm" autocomplete="off">
+    <div class="cp-exchange-form-grid">
+      <label>Corretora<select id="cpExchangeType" required></select></label>
+      <label>Nome da conta<input id="cpExchangeName" maxlength="80" placeholder="Ex.: OKX Principal" required></label>
+      <label>API Key<input type="password" id="cpExchangeKey" maxlength="1024" autocomplete="new-password"></label>
+      <label>API Secret<input type="password" id="cpExchangeSecret" maxlength="1024" autocomplete="new-password"></label>
+      <label id="cpExchangePassWrap">Passphrase<input type="password" id="cpExchangePass" maxlength="1024" autocomplete="new-password"></label>
+    </div>
+    <p class="cp-insight-muted" id="cpExchangeScope"></p><p class="cp-insight-muted" id="cpExchangeHint"></p>
+    <div class="cp-insight-tools"><button class="cp-insight-btn cp-exchange-primary" id="cpExchangeSave" type="submit">Testar e cadastrar</button><button class="cp-insight-btn" id="cpExchangeCancelEdit" type="button" hidden>Cancelar edição</button></div>
+  </form>
+  <p class="cp-insight-status" id="cpExchangeStatus" role="status"></p>
+  <h3>APIs cadastradas</h3><div id="cpExchangeList"></div>
+</dialog>
 <!-- LEARN API MODAL -->
 <div class="modal-bg" id="learnModal">
 <div class="modal">
@@ -4437,6 +4491,12 @@ init();
       if(buy) buy.checked=p.buy_alert !== false;
       if(sell) sell.checked=p.sell_alert !== false;
       if(market) market.checked=p.market_alert !== false;
+      document.getElementById("notifyEmail").checked=p.email_enabled===true;
+      document.getElementById("notifyWhatsapp").checked=p.whatsapp_enabled===true;
+      const channels=d.channels||{};
+      document.getElementById("cpChannelStatus").textContent="E-mail: "+(channels.email?"configurado":"não configurado")+" · WhatsApp: "+(channels.whatsapp?"configurado":"não configurado")+" · Android nativo: "+(channels.native?"configurado":"aguardando Firebase");
+      document.getElementById("cpEmailTest").disabled=!channels.email;
+      document.getElementById("cpWhatsappTest").disabled=!channels.whatsapp;
     }catch(e){
       notificationMessage(e.message,"error");
     }
@@ -4447,7 +4507,8 @@ init();
       method:"PUT",
       body:JSON.stringify({
         pushEnabled:document.getElementById("notifyPush")?.checked !== false,
-        whatsappEnabled:false,
+        whatsappEnabled:document.getElementById("notifyWhatsapp")?.checked===true,
+        emailEnabled:document.getElementById("notifyEmail")?.checked===true,
         buyAlert:document.getElementById("notifyBuy")?.checked !== false,
         sellAlert:document.getElementById("notifySell")?.checked !== false,
         marketAlert:document.getElementById("notifyMarket")?.checked !== false
@@ -4597,14 +4658,16 @@ init();
       const unread=Number(d.unread||0);
       document.querySelectorAll(".cp-unread").forEach(el=>{el.textContent=unread>99?"99+":String(unread);el.hidden=!unread;});
       status.textContent=unread?unread+" não lida(s)":d.items.length?"Tudo lido":"Nenhuma notificação registrada ainda.";
-      const states={accepted:"Aceito pelo provedor (não confirma exibição)",disabled:"Somente na central",no_device:"Sem aparelho vinculado",unavailable:"Push indisponível",failed:"Falha no push",pending:"Aguardando envio"};
+      const states={accepted:"Aceito pelo provedor (não confirma exibição)",disabled:"Desativado",no_device:"Sem aparelho vinculado",unavailable:"Push indisponível",failed:"Falha no push",pending:"Aguardando envio",not_configured:"Não configurado",provider_error:"Falha no provedor",rate_limited_or_duplicate:"Limite ou duplicado",no_destination:"Sem contato"};
       const fragment=document.createDocumentFragment();
       for(const item of d.items){
         const row=document.createElement("article");row.className="cp-inbox-item"+(item.read_at?"":" unread");
         const title=document.createElement("strong");title.textContent=item.title;
         const stamp=document.createElement("small");stamp.textContent=new Date(item.created_at).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})+" · "+(states[item.push_state]||"Na central");
         const body=document.createElement("p");body.textContent=item.body;
-        row.append(title,stamp,body);fragment.append(row);
+        const channels=document.createElement("small");
+        channels.textContent=[["E-mail",item.email_state],["WhatsApp",item.whatsapp_state],["Android",item.native_state]].filter(([,value])=>value&&value!=="not_requested"&&value!=="disabled").map(([name,value])=>name+": "+(states[value]||value)).join(" · ");
+        row.append(title,stamp,body);if(channels.textContent)row.append(channels);fragment.append(row);
       }
       list.replaceChildren(fragment);
     }catch(e){status.textContent=e.message;}
@@ -4619,6 +4682,11 @@ init();
     const r=await notificationApi("/api/notifications/test",{method:"POST",body:JSON.stringify({inboxOnly:true,mode:"push"})});
     const d=await r.json();if(!r.ok||!d.success)throw Error(d.message||"Falha no teste.");
     notificationMessage(d.message,"success");await refreshInbox();
+  }
+  async function testChannel(channel){
+    const r=await notificationApi("/api/notifications/channels/test",{method:"POST",body:JSON.stringify({channel})});
+    const data=await r.json().catch(()=>({}));if(data.inboxSaved)refreshInbox();
+    notificationMessage(data.message||"Canal indisponível.",r.ok&&data.success?"":"error");
   }
   function setupCriptoProNotifications(){
     const top=document.getElementById("notificationsTopButton");
@@ -4642,6 +4710,8 @@ init();
     bind(document.getElementById("testLocalPushButton"),testLocalNotification);
     bind(document.getElementById("testPushDeliveryButton"),()=>testCriptoProNotification("push"));
     bind(document.getElementById("testNotificationButton"),()=>testCriptoProNotification("summary"));
+    bind(document.getElementById("cpEmailTest"),()=>testChannel("email"));
+    bind(document.getElementById("cpWhatsappTest"),()=>testChannel("whatsapp"));
     bind(document.getElementById("cpInboxRead"),markInboxRead);
     bind(document.getElementById("cpInboxRefresh"),refreshInbox);
     bind(document.getElementById("cpInboxTest"),testInbox);

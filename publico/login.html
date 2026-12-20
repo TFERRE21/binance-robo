@@ -9,20 +9,20 @@
 <meta name="theme-color" content="#f4f6fa">
 <link rel="stylesheet" href="/css/app-install.css?v=20261216-2">
 <script defer src="/js/app-install.js?v=20261216-2"></script>
-<title>CriptoPro | Robô Trader e Automação de Criptomoedas na Binance</title>
-<meta name="description" content="CriptoPro: robô trader e plataforma de automação de criptomoedas com integração via API à Binance. Configure, monitore e controle suas operações em um único painel.">
+<title>CriptoPro | Robô Trader Binance e Carteira Multicorretoras</title>
+<meta name="description" content="Conecte Binance, Bybit, OKX, KuCoin e Bitget em um único painel CriptoPro. Consulte saldos e criptomoedas via API e automatize suas operações na Binance.">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://criptoprobot.com.br/login.html">
 
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://criptoprobot.com.br/login.html">
-<meta property="og:title" content="CriptoPro | Robô Trader e Automação de Criptomoedas na Binance">
-<meta property="og:description" content="Automação de trading de criptomoedas com integração à Binance, controle das operações e painel online.">
+<meta property="og:title" content="CriptoPro | Robô Trader Binance e Carteira Multicorretoras">
+<meta property="og:description" content="Integração via API com Binance, Bybit, OKX, KuCoin e Bitget. Carteira consolidada e robôs de negociação na Binance.">
 <meta property="og:site_name" content="CriptoPro">
 
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="CriptoPro | Robô Trader e Automação de Criptomoedas">
-<meta name="twitter:description" content="Automação e gerenciamento de operações em criptomoedas com integração à Binance.">
+<meta name="twitter:description" content="Binance, Bybit, OKX, KuCoin e Bitget: acompanhe sua carteira e automatize operações na Binance.">
 
 <script type="application/ld+json">
 {
@@ -46,7 +46,7 @@
       "applicationCategory":"BusinessApplication",
       "operatingSystem":"Web",
       "url":"https://criptoprobot.com.br/login.html",
-      "description":"Plataforma web de automação e gerenciamento de operações em criptomoedas com integração via API à Binance."
+      "description":"Plataforma web para acompanhamento de saldos e ativos via API da Binance, Bybit, OKX, KuCoin e Bitget, com automação de negociação na Binance."
     }
   ]
 }
@@ -76,7 +76,7 @@ background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(18p
 .logo{width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(145deg,#ffe36a,#e5a500);color:#111;box-shadow:0 8px 25px rgba(240,185,11,.18)}
 .logo svg{width:25px;height:25px}.brand-name{font-size:20px;font-weight:900;letter-spacing:-1px}.brand-name span{color:var(--gold)}
 .brand-sub{font-size:7px;letter-spacing:1.7px;color:var(--muted);text-transform:uppercase;margin-top:2px}
-.nav{display:flex;gap:27px;color:var(--muted);font-size:12px}.nav a:hover{color:var(--text)}
+.nav{display:flex;gap:17px;color:var(--muted);font-size:12px}.nav a:hover{color:var(--text)}
 .header-actions{display:flex;align-items:center;gap:8px}
 .online{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:8px 10px;font-size:10px;color:var(--muted)}
 .online-dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green)}
@@ -93,6 +93,23 @@ h1{font-size:clamp(46px,6vw,78px);line-height:.96;letter-spacing:-4px;max-width:
 h1 span{color:var(--gold)}
 .hero-text{max-width:680px;color:var(--muted);font-size:16px;line-height:1.65;margin-top:22px}
 .hero-actions{display:flex;gap:11px;margin-top:27px;flex-wrap:wrap}
+
+/* Corretoras integradas: nomes em texto, sem downloads ou scripts externos. */
+.exchange-overview{margin-top:24px;scroll-margin-top:96px}
+.exchange-heading{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:12px;font-weight:800;color:var(--text)}
+.exchange-heading::before{content:"";width:7px;height:7px;background:var(--green);border-radius:50%;flex-shrink:0}
+.exchange-grid{list-style:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.exchange-tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;min-width:0;padding:12px 5px;text-align:center;display:flex;flex-direction:column;justify-content:center;gap:5px;box-shadow:0 3px 12px rgba(16,24,40,.04)}
+.exchange-tile strong{color:var(--text);font-size:15px;letter-spacing:-.45px;font-weight:900;white-space:nowrap}
+.exchange-tile small{font-size:9px;line-height:1.4;color:var(--muted)}
+.exchange-tile.is-trading{border-color:rgba(240,185,11,.65);background:color-mix(in srgb,var(--gold) 7%,var(--surface))}
+.exchange-tile.is-trading strong{color:#986b00}
+html.dark .exchange-tile.is-trading strong{color:var(--gold)}
+.exchange-tile.is-trading small{font-weight:800;color:var(--text)}
+.exchange-overview p{color:var(--muted);font-size:11px;line-height:1.6;margin-top:10px;max-width:650px}
+.exchange-overview p strong{color:var(--text)}
+@media(max-width:650px){.exchange-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.exchange-tile{padding:12px 7px}.exchange-tile strong{font-size:16px}.exchange-overview p{font-size:12px}}
+@media(max-width:350px){.exchange-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .btn-primary,.btn-secondary{height:48px;padding:0 20px;border-radius:10px;font-size:12px;font-weight:900;cursor:pointer}
 .btn-primary{background:var(--gold);color:#111;border:1px solid var(--gold)}
 .btn-secondary{background:var(--surface);color:var(--text);border:1px solid var(--line)}
@@ -190,7 +207,7 @@ h1 span{color:var(--gold)}
       <div><div class="brand-name">Cripto<span>Pro</span></div><div class="brand-sub">Automação inteligente</div></div>
     </a>
     <nav class="nav">
-      <a href="#inicio">Início</a><a href="#como-funciona">Como funciona</a><a href="#seguranca">Segurança</a><a href="#recursos">Recursos</a><a href="#depoimentos">Depoimentos</a><a href="/planos.html">Planos</a>
+      <a href="#inicio">Início</a><a href="#corretoras">Corretoras</a><a href="#como-funciona">Como funciona</a><a href="#seguranca">Segurança</a><a href="#recursos">Recursos</a><a href="#depoimentos">Depoimentos</a><a href="/planos.html">Planos</a>
     </nav>
     <div class="header-actions">
       <button type="button" data-install-app>Instalar app</button>
@@ -207,8 +224,19 @@ h1 span{color:var(--gold)}
 <div class="container hero-grid">
 <div>
   <div class="eyebrow"><i></i> AUTOMAÇÃO • SEGURANÇA • CONTROLE</div>
-  <h1>Mais controle<br><span>para seu futuro.</span></h1>
-  <p class="hero-text">O CriptoPro é uma plataforma de <strong>robô trader e automação de criptomoedas</strong> com integração via API à Binance. Configure seus robôs, acompanhe suas contas e visualize suas operações em um único painel, com controle das permissões e das estratégias definidas por você.</p>
+  <h1>Suas corretoras.<br><span>Um só painel.</span></h1>
+  <p class="hero-text">Conecte suas contas de criptomoedas via API, acompanhe seus saldos e ativos em uma <strong>carteira consolidada</strong> e configure seus robôs de negociação na Binance. Tudo em um único painel, com controle das suas permissões.</p>
+  <section class="exchange-overview" id="corretoras" aria-labelledby="exchange-heading">
+    <h2 class="exchange-heading" id="exchange-heading">Integração com 5 corretoras</h2>
+    <ul class="exchange-grid">
+      <li class="exchange-tile is-trading"><strong>Binance</strong><small>Carteira + robôs</small></li>
+      <li class="exchange-tile"><strong>Bybit</strong><small>Consulta de carteira</small></li>
+      <li class="exchange-tile"><strong>OKX</strong><small>Consulta de carteira</small></li>
+      <li class="exchange-tile"><strong>KuCoin</strong><small>Consulta de carteira</small></li>
+      <li class="exchange-tile"><strong>Bitget</strong><small>Consulta de carteira</small></li>
+    </ul>
+    <p>Visualize as criptomoedas das contas conectadas e seus valores estimados em USDT e reais, quando houver cotação disponível. <strong>A negociação automatizada está disponível na Binance.</strong> As demais integrações são destinadas à consulta de saldos e ativos.</p>
+  </section>
   <div class="free-trial-banner" role="note">
     <div class="free-trial-icon">🎁</div>
     <div class="free-trial-content">
@@ -219,7 +247,7 @@ h1 span{color:var(--gold)}
   </div>
   <div class="hero-actions"><a class="btn-primary" href="/cadastro.html">Criar minha conta →</a><a class="btn-secondary" href="#recursos">Conhecer o sistema</a></div>
   <div class="trust-row">
-    <span><b class="check">✓</b> Integração Binance via API</span>
+    <span><b class="check">✓</b> Integração multicorretoras via API</span>
     <span><b class="check">✓</b> Monitoramento contínuo</span>
     <span><b class="check">✓</b> Controle das operações</span>
   </div>
@@ -243,7 +271,7 @@ h1 span{color:var(--gold)}
   <div class="security-mini">
     <div><strong>🔐</strong>Dados protegidos</div><div><strong>🛡</strong>Conexão segura</div><div><strong>🎧</strong>Suporte</div>
   </div>
-  <div class="binance-note"><strong>Integração com Binance</strong><br>Utilizamos API. Como boa prática, mantenha as permissões de saque desativadas.</div>
+  <div class="binance-note"><strong>Integração via API</strong><br>Use chaves com apenas as permissões necessárias. Para consulta de carteira, permita somente leitura; mantenha os saques desativados.</div>
 </aside>
 </div>
 </section>
@@ -260,10 +288,10 @@ h1 span{color:var(--gold)}
 
 <section class="section" id="recursos">
 <div class="container">
-<div class="section-head"><div class="kicker">Como o CriptoPro ajuda</div><h2>Tudo o que você precisa em um único lugar.</h2><p>Automatize, monitore e tenha mais controle das suas operações na Binance.</p></div>
+<div class="section-head"><div class="kicker">Como o CriptoPro ajuda</div><h2>Tudo o que você precisa em um único lugar.</h2><p>Acompanhe suas carteiras nas cinco corretoras integradas e automatize suas operações na Binance.</p></div>
 <div class="cards">
-<article class="card"><div class="card-icon">⚙</div><h3>Automação inteligente</h3><p>Configure seus robôs e deixe o sistema executar a estratégia definida por você.</p></article>
-<article class="card"><div class="card-icon">▥</div><h3>Monitoramento contínuo</h3><p>Acompanhe resultados, operações e informações importantes do seu painel.</p></article>
+<article class="card"><div class="card-icon">⚙</div><h3>Automação inteligente</h3><p>Configure seus robôs Binance e deixe o sistema executar a estratégia definida por você.</p></article>
+<article class="card"><div class="card-icon">▥</div><h3>Carteira multicorretoras</h3><p>Consulte saldos e ativos da Binance, Bybit, OKX, KuCoin e Bitget em um só painel.</p></article>
 <article class="card"><div class="card-icon">🛡</div><h3>Segurança em primeiro lugar</h3><p>Integração por API e permissões controladas para reduzir acessos desnecessários.</p></article>
 <article class="card"><div class="card-icon">▦</div><h3>Interface simples</h3><p>Um painel organizado para facilitar a leitura e o acompanhamento das suas operações.</p></article>
 </div>
@@ -274,9 +302,9 @@ h1 span{color:var(--gold)}
 <div class="container">
 <div class="section-head"><div class="kicker">Como funciona</div><h2>Simples de entender. Fácil de acompanhar.</h2><p>O fluxo do sistema foi pensado para reduzir tarefas repetitivas e centralizar as informações.</p></div>
 <div class="cards">
-<article class="card"><div class="card-icon">01</div><h3>Conecte</h3><p>Integre sua conta Binance através da API e defina as permissões necessárias.</p></article>
-<article class="card"><div class="card-icon">02</div><h3>Configure</h3><p>Escolha sua configuração e deixe o robô executar conforme os parâmetros definidos.</p></article>
-<article class="card"><div class="card-icon">03</div><h3>Acompanhe</h3><p>Visualize o funcionamento, os registros e as informações da sua operação.</p></article>
+<article class="card"><div class="card-icon">01</div><h3>Conecte</h3><p>Conecte as APIs de suas corretoras e defina as permissões necessárias.</p></article>
+<article class="card"><div class="card-icon">02</div><h3>Configure</h3><p>Configure os robôs para as contas Binance conforme os parâmetros definidos.</p></article>
+<article class="card"><div class="card-icon">03</div><h3>Acompanhe</h3><p>Visualize saldos, ativos, registros e resultados das operações Binance.</p></article>
 <article class="card"><div class="card-icon">04</div><h3>Gerencie</h3><p>Centralize suas contas e recursos em um único ambiente de controle.</p></article>
 </div>
 </div>
@@ -308,7 +336,7 @@ h1 span{color:var(--gold)}
 
 <section class="stats"><div class="container stats-grid">
 <div class="stat"><strong>24/7</strong><span>Monitoramento</span></div>
-<div class="stat"><strong>API</strong><span>Integração Binance</span></div>
+<div class="stat"><strong>5</strong><span>Corretoras integradas</span></div>
 <div class="stat"><strong>1 painel</strong><span>Controle centralizado</span></div>
 <div class="stat"><strong>Suporte</strong><span>Atendimento ao usuário</span></div>
 </div></section>

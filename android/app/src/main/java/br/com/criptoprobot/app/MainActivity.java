@@ -91,7 +91,7 @@ public class MainActivity extends Activity {
             JSONArray accounts=d.optJSONArray("accounts");if(accounts!=null)for(int i=0;i<accounts.length();i++){JSONObject a=accounts.optJSONObject(i);if(a!=null)card(a.optString("exchange","binance").toUpperCase()+" · "+a.optString("name"),money(a,"totalUsdt")+" · "+(a.optBoolean("read")?"Conectada":a.optString("issue","Não consultada")));}
             JSONArray assets=d.optJSONArray("assets");if(assets!=null)for(int i=0;i<assets.length();i++){JSONObject a=assets.optJSONObject(i);if(a!=null)card(a.optString("asset"),"Quantidade: "+a.optString("total")+" · "+money(a,"valueUsdt"));}
         }else if(current.equals("performance")){
-            card("Resultado bruto dos robôs","Operações registradas pelo CriptoPro; antes de taxas. Não é rentabilidade da carteira.");
+            card("Resultado bruto dos robôs Binance","Operações registradas pelo CriptoPro; antes de taxas. Não é rentabilidade da carteira. Os robôs nas outras corretoras estão no painel gerencial.");
             JSONArray periods=d.optJSONArray("periods");if(periods!=null)for(int i=0;i<periods.length();i++){JSONObject p=periods.optJSONObject(i);if(p!=null)card(p.optInt("days")==1?"Últimas 24h":p.optInt("days")+" dias",money(p,"grossPnl")+(p.optInt("unknown")>0?" (parcial)":"")+" · "+p.optInt("closed")+" operações fechadas");}
             JSONArray robots=d.optJSONArray("robots");if(robots!=null)for(int i=0;i<robots.length();i++){JSONObject r=robots.optJSONObject(i);if(r!=null)card(r.optString("accountName")+" · Robô "+r.optInt("robotId"),money(r,"grossPnl")+" em 30 dias · "+r.optInt("open")+" abertas · "+(r.optBoolean("accountActive")?(r.optBoolean("running")?"Ligado":"Parado"):"API inativa"));}
         }else{

@@ -1,6 +1,6 @@
 # CriptoPro Android
 
-Aplicativo Android nativo (Java, SDK 36): login HTTPS, sessão criptografada no Android Keystore, carteira consolidada de Binance, Bybit (UTA), OKX (conta de negociação), KuCoin (Spot trade) e Bitget (Spot clássica), desempenho dos robôs, histórico de alertas e abertura do painel completo no navegador. Não executa ordens localmente. Os controles de trading permanecem no painel web autenticado e são exclusivos das contas Binance nesta etapa. As outras corretoras são de leitura, não executam ordens. O app usa o backend CriptoPro atualizado; não utiliza WebView.
+Aplicativo Android nativo (Java, SDK 36): login HTTPS, sessão criptografada no Android Keystore, carteira consolidada de Binance, Bybit (UTA), OKX (conta de negociação), KuCoin (Spot trade) e Bitget (Spot clássica), desempenho dos robôs, histórico de alertas e abertura do painel completo no navegador. Não executa ordens localmente. Os controles de trading permanecem no painel web autenticado. A negociação nas quatro outras corretoras depende de homologação e liberação pelo administrador; o app nativo permite consultar a carteira, não enviar ordens. O app usa o backend CriptoPro atualizado; não utiliza WebView.
 
 ## Compilar
 - JDK 17, SDK Android 36 e Gradle 8.13.

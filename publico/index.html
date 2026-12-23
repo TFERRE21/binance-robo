@@ -13,7 +13,7 @@
 <script defer src="/js/mobile-dashboard.js?v=20261216-2"></script>
 <script defer src="/js/insights.js?v=20261220-4"></script>
 <script defer src="/js/exchange-manager.js?v=20261220-5"></script>
-<script defer src="/js/manual-spot-orders.js?v=20261223-2"></script>
+<script defer src="/js/manual-spot-orders.js?v=20261223-3"></script>
 <title>CriptoPro — Automação Binance e Criptomoedas</title>
 <meta name="description" content="CriptoPro é uma plataforma de automação e gerenciamento de operações em criptomoedas, com integração à Binance e painel de controle online.">
 <meta name="google-adsense-account" content="ca-pub-6472882150880001">
@@ -878,7 +878,7 @@ select.plan-locked{
 .robot-strategy-tab[data-strategy="avancado"]{border-color:rgba(177,105,255,.48)}
 .robot-strategy-tab[data-strategy="elite"]{border-color:rgba(255,112,112,.48)}
 </style>
-<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261220-4">
+<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261223-3">
 </head>
 
 <body>
@@ -2345,7 +2345,7 @@ async function renderOperation(assets){
       const sellHtml=orders.length
         ? orders.map(o=>
             `VENDA ${escapeHtml(o.orderId)} · ${escapeHtml(o.type||"")} ${Number(o.price)>0?spotPriceUSDT(o.price):""} ${Number(o.stopPrice)>0?"· Disparo/ativação: "+spotPriceUSDT(o.stopPrice):""} ${Number(o.trailingDelta)>0?"· Recuo: "+Number(o.trailingDelta)/100+"%":""} · `+
-            `${formatNumber(o.origQty)} · ${escapeHtml(o.status||"ABERTA")}${Number(o.trailingDelta)>0&&o.trailingTime!=null?(Number(o.trailingTime)>0?" · ACOMPANHANDO":" · AGUARDANDO ATIVAÇÃO"):""}${o.manualOrder&&/^\d+$/.test(String(o.orderId))?` <button class="operation-view-chart-btn" onclick="cancelManualSpotOrder('${escapeHtml(o.symbol)}','${escapeHtml(o.orderId)}')">Cancelar ordem manual</button>`:""}`
+            `${formatNumber(o.origQty)} · ${escapeHtml(o.status||"ABERTA")}${Number(o.trailingDelta)>0&&o.trailingTime!=null?(Number(o.trailingTime)>0?" · ACOMPANHANDO":" · AGUARDANDO ATIVAÇÃO"):""}${o.manualOrder&&/^\d+$/.test(String(o.orderId))?` <button type="button" class="operation-view-chart-btn cp-order-cancel" onclick="cancelManualSpotOrder('${escapeHtml(o.symbol)}','${escapeHtml(o.orderId)}')">Cancelar ordem manual</button>`:""}`
           ).join("<br>")
         : "Nenhuma ordem SELL aberta";
 
@@ -2380,15 +2380,12 @@ async function renderOperation(assets){
             <strong>📌 Ordem de proteção:</strong><br>${sellHtml}
           </div>
 
-          <button class="operation-view-chart-btn" onclick="loadOpenOperationChart('${escapeHtml(op.symbol)}')">
-            📈 VER ${escapeHtml(op.symbol)} NO GRÁFICO
-          </button>
-
-          <button class="cp-spot-order-button" onclick="openManualSpotOrder('${escapeHtml(op.symbol)}')">＋ CRIAR ORDEM DE VENDA</button>
-          <button class="cp-profit-button" onclick="openManualSpotOrder('${escapeHtml(op.symbol)}',true)">AUTOMATIZAR PROTEÇÃO DE LUCRO</button>
-          <button class="sell-btn" onclick="manualSell('${escapeHtml(op.symbol)}')">
-            🔴 VENDER AGORA A MERCADO
-          </button>
+          <div class="operation-actions" aria-label="Ações da posição">
+            <button type="button" class="operation-view-chart-btn cp-action-chart" onclick="loadOpenOperationChart('${escapeHtml(op.symbol)}')">Ver ${escapeHtml(op.symbol)} no gráfico</button>
+            <button type="button" class="cp-spot-order-button" onclick="openManualSpotOrder('${escapeHtml(op.symbol)}')">Criar ordem de venda</button>
+            <button type="button" class="cp-profit-button" onclick="openManualSpotOrder('${escapeHtml(op.symbol)}',true)">Automatizar proteção de lucro</button>
+            <button type="button" class="sell-btn" onclick="manualSell('${escapeHtml(op.symbol)}')">Vender agora a mercado</button>
+          </div>
         </div>`);
     }catch(e){
       console.warn("Operação "+symbol,e);
@@ -2488,7 +2485,7 @@ async function updateOperationRealtime(){
         const sellHtml=orders.length
           ? orders.map(o=>
               `VENDA ${escapeHtml(o.orderId)} · ${escapeHtml(o.type||"")} ${Number(o.price)>0?spotPriceUSDT(o.price):""} ${Number(o.stopPrice)>0?"· Disparo/ativação: "+spotPriceUSDT(o.stopPrice):""} ${Number(o.trailingDelta)>0?"· Recuo: "+Number(o.trailingDelta)/100+"%":""} · `+
-              `${formatNumber(o.origQty)} · ${escapeHtml(o.status||"ABERTA")}${Number(o.trailingDelta)>0&&o.trailingTime!=null?(Number(o.trailingTime)>0?" · ACOMPANHANDO":" · AGUARDANDO ATIVAÇÃO"):""}${o.manualOrder&&/^\d+$/.test(String(o.orderId))?` <button class="operation-view-chart-btn" onclick="cancelManualSpotOrder('${escapeHtml(o.symbol)}','${escapeHtml(o.orderId)}')">Cancelar ordem manual</button>`:""}`
+              `${formatNumber(o.origQty)} · ${escapeHtml(o.status||"ABERTA")}${Number(o.trailingDelta)>0&&o.trailingTime!=null?(Number(o.trailingTime)>0?" · ACOMPANHANDO":" · AGUARDANDO ATIVAÇÃO"):""}${o.manualOrder&&/^\d+$/.test(String(o.orderId))?` <button type="button" class="operation-view-chart-btn cp-order-cancel" onclick="cancelManualSpotOrder('${escapeHtml(o.symbol)}','${escapeHtml(o.orderId)}')">Cancelar ordem manual</button>`:""}`
             ).join("<br>")
           : "Nenhuma ordem SELL aberta";
         ordersEl.innerHTML=`<strong>📌 Ordem de proteção:</strong><br>${sellHtml}`;
@@ -2565,7 +2562,7 @@ async function manualSell(symbol){
     const button=card?.querySelector(".sell-btn");
     if(button){
       button.disabled=true;
-      button.textContent="⏳ LIBERANDO E VENDENDO...";
+      button.textContent="Liberando e vendendo…";
     }
 
     // Cancela primeiro a SELL LIMIT para liberar a quantidade bloqueada.
@@ -2631,7 +2628,7 @@ async function manualSell(symbol){
     const button=card?.querySelector(".sell-btn");
     if(button){
       button.disabled=false;
-      button.textContent="🔴 VENDER AGORA A MERCADO";
+      button.textContent="Vender agora a mercado";
     }
 
     // Reconsulta a posição porque o cancelamento pode ter sido concluído

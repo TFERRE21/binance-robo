@@ -75,11 +75,6 @@
       html[data-cp-theme="dark"] #cp-spot-dialog .cp-muted{color:#adbacb}
       html[data-cp-theme="dark"] #cp-spot-dialog .cp-error{color:#ff9baf}
       html[data-cp-theme="dark"] #cp-spot-dialog .cp-success{color:#64d8a7}
-      .cp-spot-order-button,.cp-profit-button{width:100%;margin-top:8px;padding:12px;border-radius:8px;font-size:11px;font-weight:800}
-      .cp-spot-order-button{background:#fff;border:1px solid #d2dae6;color:#253650}
-      .cp-profit-button{background:#fff6db;border:1px solid #dfbc58;color:#765000}
-      html[data-cp-theme="dark"] .cp-spot-order-button{background:#202d3e;border-color:#41536c;color:#e6eef9}
-      html[data-cp-theme="dark"] .cp-profit-button{background:#3a3016;border-color:#8b752e;color:#f6d476}
       @media(max-width:480px){#cp-spot-dialog .cp-content{padding:14px}#cp-spot-dialog .cp-fields{grid-template-columns:1fr}}
       </style>`);
     dialog=document.createElement("dialog");dialog.id="cp-spot-dialog";

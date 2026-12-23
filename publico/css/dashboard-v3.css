@@ -422,3 +422,85 @@ html[data-cp-theme="light"] .robot-strategy-chart-wrap :is(svg,path,line,text){c
 .cp-exchange-item-head small{display:block;font-size:11px;color:var(--muted);margin-top:5px}
 .cp-exchange-badge{flex-shrink:0;font-size:11px;padding:4px 8px;background:var(--soft);border-radius:8px}
 @media(max-width:520px){.cp-exchange-dialog{padding:14px}.cp-exchange-banner{align-items:start;flex-direction:column}.cp-exchange-form-grid{grid-template-columns:minmax(0,1fr)}.cp-exchange-form-grid :is(input,select){font-size:16px}.cp-exchange-item .cp-insight-tools button{flex:1 1 40%}}
+
+
+/* Posições Spot: a folha é carregada antes de qualquer clique no diálogo.
+   Mantém os botões legíveis nos dois temas e separa as ações destrutivas. */
+.operation-item .operation-actions{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:8px;
+  margin-top:12px;
+}
+.operation-item .operation-actions button,
+.operation-item .operation-sell-order .cp-order-cancel{
+  appearance:none;-webkit-appearance:none;
+  display:flex;justify-content:center;align-items:center;gap:8px;
+  width:100%;min-width:0;min-height:44px;height:auto;
+  margin:0;padding:11px 12px;
+  border:1px solid var(--line);border-radius:10px;
+  font:700 13px/1.35 Arial,Helvetica,sans-serif;
+  letter-spacing:0;text-align:center;text-transform:none;
+  white-space:normal;overflow-wrap:anywhere;
+  box-shadow:0 1px 2px rgba(25,40,65,.06);
+  cursor:pointer;transition:background .15s,border-color .15s,box-shadow .15s;
+}
+.operation-item .operation-actions button::before,
+.operation-item .operation-sell-order .cp-order-cancel::before{
+  display:grid;place-items:center;flex:0 0 23px;width:23px;height:23px;
+  border-radius:6px;background:rgba(127,140,158,.12);
+  font-size:17px;font-weight:800;line-height:1;
+}
+.operation-item .operation-actions .cp-action-chart{
+  background:var(--surface);color:var(--ink);border-color:var(--line);
+}
+.operation-item .operation-actions .cp-action-chart::before{content:"↗"}
+.operation-item .operation-actions .cp-action-chart:hover{
+  background:var(--soft);border-color:var(--subtle)
+}
+.operation-item .operation-actions .cp-spot-order-button{
+  background:#edf4ff;color:#254b88;border-color:#b8cdee;
+}
+.operation-item .operation-actions .cp-spot-order-button::before{content:"+";background:#d8e7ff}
+.operation-item .operation-actions .cp-spot-order-button:hover{
+  background:#dfebfc;border-color:#769bd1
+}
+.operation-item .operation-actions .cp-profit-button{
+  background:linear-gradient(120deg,#ffdc77,#eab631);
+  color:#352500;border-color:#cda231;
+  box-shadow:0 2px 5px rgba(136,92,8,.13);font-weight:800;
+}
+.operation-item .operation-actions .cp-profit-button::before{content:"◇";background:rgba(94,57,0,.12)}
+.operation-item .operation-actions .cp-profit-button:hover{
+  background:linear-gradient(120deg,#ffe392,#edbc40);border-color:#b58b20
+}
+.operation-item .operation-actions .sell-btn{
+  margin-top:4px;background:var(--negative-bg);color:var(--negative);
+  border-color:#e9bbc4;
+}
+.operation-item .operation-actions .sell-btn::before{content:"!";background:rgba(185,41,67,.11)}
+.operation-item .operation-actions .sell-btn:hover{
+  background:var(--negative-bg);border-color:var(--negative)
+}
+.operation-item .operation-sell-order .cp-order-cancel{
+  min-height:40px;margin-top:10px;background:var(--surface);
+  color:var(--negative);border-color:var(--line);font-size:12px;
+}
+.operation-item .operation-sell-order .cp-order-cancel::before{content:"×";font-size:16px;background:var(--negative-bg)}
+.operation-item .operation-sell-order .cp-order-cancel:hover{background:var(--negative-bg);border-color:var(--negative)}
+html[data-cp-theme="dark"] .operation-item .operation-actions .cp-spot-order-button{
+  color:#c6dcff;background:#203650;border-color:#405e83;
+}
+html[data-cp-theme="dark"] .operation-item .operation-actions .cp-spot-order-button::before{background:#304d70}
+html[data-cp-theme="dark"] .operation-item .operation-actions .cp-spot-order-button:hover{background:#2c4667;border-color:#688cb6}
+html[data-cp-theme="dark"] .operation-item .operation-actions .sell-btn{border-color:#76404c}
+.operation-item .operation-actions button:focus-visible,
+.operation-item .operation-sell-order .cp-order-cancel:focus-visible{
+  outline:2px solid var(--brand);outline-offset:2px;
+}
+.operation-item .operation-actions button:disabled,
+.operation-item .operation-sell-order .cp-order-cancel:disabled{
+  cursor:not-allowed;opacity:.55;box-shadow:none;
+}
+@media(max-width:600px){
+  #operationContent .operation-grid{grid-template-columns:minmax(0,1fr)}
+  .operation-item .operation-actions button{min-height:46px;font-size:13px}
+}

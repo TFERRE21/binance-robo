@@ -2074,7 +2074,7 @@ async function manualSpotContext(req,input){
   const balance=info.balances.find(b=>b.asset===market.baseAsset)||{free:"0",locked:"0"};
   const ticker=prices[symbol];
   if(!ticker||!(Number(ticker)>0))throw spotOrders.invalid("Cotação atual indisponível.");
-  return {userId,accountId,symbol,account,client,market,balance,ticker,robotRunning:robot.rows.length>0};
+  return {userId,accountId,symbol,account,client,market,balance,ticker,commissionRates:info.commissionRates,robotRunning:robot.rows.length>0};
 }
 function sendManualSpotError(res,error){
   if(error.safe)return res.status(error.status||400).json({success:false,message:error.message});
@@ -2100,11 +2100,30 @@ router.post("/manual/order-preview",authMiddleware,async(req,res)=>{
       const entry=await calcularPrecoMedio(c.client,c.symbol,total,c.market);
       if(!Number.isFinite(entry)||entry<=0)throw spotOrders.invalid("Não há um preço médio confiável no histórico. Use uma ordem com preço definido.");
       const entryText=entry.toFixed(18);
-      const fx=req.body.targetMode==="BRL"?(await c.client.prices({symbol:"USDTBRL"})).USDTBRL:null;
+      let fx=null;
+      if(c.market.quoteAsset==="USDT"){
+        // BRL is required for a BRL target and optional for percentage targets.
+        try{
+          const rate=(await c.client.prices({symbol:"USDTBRL"})).USDTBRL;
+          if(Number.isFinite(Number(rate))&&Number(rate)>0)fx=rate;
+        }catch(e){if(req.body.targetMode==="BRL")throw e;}
+      }
       input.activationPrice=spotOrders.profitActivation(c.market,{...input,target:req.body.target,targetMode:req.body.targetMode},entryText,fx);
       profit={entry:entryText,fx,mode:req.body.targetMode,target:String(req.body.target),activationPrice:input.activationPrice};
     }
     const validated=spotOrders.validate(c.market,c.balance,c.ticker,input);
+    if(profit){
+      // Only read commission data; preview still never places or changes orders.
+      let rates=null;
+      try{
+        rates=await spotOrders.readSymbolCommission(cryptoService.decrypt(c.account.api_key_encrypted),cryptoService.decrypt(c.account.api_secret_encrypted),c.symbol);
+      }catch(_){}
+      const fee=spotOrders.saleFeeEstimate(rates,c,process.env.MANUAL_SELL_FEE_RATE);
+      profit.projection=spotOrders.profitProjection({
+        quantity:validated.params.quantity,entry:profit.entry,
+        activationPrice:validated.params.stopPrice,trailingDelta:validated.params.trailingDelta,fee,fx:profit.fx
+      });
+    }
     pruneManualPreviews();
     if(manualPreviews.size>=1000)throw spotOrders.invalid("Muitas prévias pendentes. Aguarde dois minutos.",429);
     const id=orderCrypto.randomBytes(16).toString("hex");

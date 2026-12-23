@@ -12,6 +12,7 @@ function decimal(value, label) {
   return BigInt(a)*SCALE + BigInt(b.padEnd(18,"0"));
 }
 function str(n) {
+  if(n<0n)return "-"+str(-n);
   const fraction = String(n % SCALE).padStart(18,"0").replace(/0+$/,"");
   return String(n/SCALE) + (fraction ? "."+fraction : "");
 }
@@ -114,6 +115,71 @@ function profitActivation(market,input,entry,fx){
   const raw=avg+extra, activation=((raw+tick-1n)/tick)*tick;
   return str(activation);
 }
+// Sell-side commissions are charged on proceeds, not on profit. Use the
+// current pair rates (without assumed BNB discounts) when available.
+// Fall back to the existing platform estimate if the read-only query fails.
+function saleFeeEstimate(pairRates,accountRates,configuredRate){
+  function rate(value){return decimal(value,"Taxa estimada");}
+  function valid(n){return n>=0n&&n<SCALE;}
+  try{
+    const fees=["standardCommission","specialCommission","taxCommission"]
+      .reduce((total,k)=>total+rate(pairRates[k].taker)+rate(pairRates[k].seller),0n);
+    if(valid(fees))return {rate:str(fees),source:"symbol"};
+  }catch(_){}
+  try{
+    const c=accountRates.commissionRates;
+    const fees=rate(c.taker)+rate(c.seller);
+    if(valid(fees))return {rate:str(fees),source:"account"};
+  }catch(_){}
+  try{
+    const fees=rate(configuredRate||"0.001");
+    if(valid(fees))return {rate:str(fees),source:"configured"};
+  }catch(_){}
+  return {rate:"0.001",source:"configured"};
+}
+function profitProjection({quantity,entry,activationPrice,trailingDelta,fee,fx}){
+  const qty=positive(quantity,"Quantidade"), avg=positive(entry,"Entrada");
+  const activation=positive(activationPrice,"Ativação");
+  const delta=BigInt(trailingDelta);
+  if(delta<=0n||delta>=10000n)throw invalid("Recuo inválido para simulação.");
+  const feeRate=decimal(fee.rate,"Taxa estimada");
+  const cost=qty*avg/SCALE;
+  const activationValue=qty*activation/SCALE;
+  // Theoretical trigger assuming the maximum remains at the activation price.
+  const exitPrice=activation*(10000n-delta)/10000n;
+  const exitValue=qty*exitPrice/SCALE;
+  const sellFee=exitValue*feeRate/SCALE;
+  const gross=activationValue-cost;
+  const afterRetreat=exitValue-cost;
+  const net=afterRetreat-sellFee;
+  const amounts={grossAtActivation:gross,retreatLoss:activationValue-exitValue,grossAfterRetreat:afterRetreat,sellFee,netAfterRetreat:net};
+  const quote=Object.fromEntries(Object.entries(amounts).map(([k,v])=>[k,str(v)]));
+  let brl=null;
+  if(fx){
+    const rate=positive(fx,"Cotação BRL");
+    brl=Object.fromEntries(Object.entries(amounts).map(([k,v])=>[k,str(v*rate/SCALE)]));
+  }
+  return {quote,brl,exitPrice:str(exitPrice),feeRate:fee.rate,feeSource:fee.source};
+}
+// Read-only, timestamp-signed commission request; no order is created.
+function readSymbolCommission(apiKey,apiSecret,symbol){
+  return new Promise(resolve=>{
+    const query=new URLSearchParams({symbol,timestamp:String(Date.now()),recvWindow:"5000"}).toString();
+    const signature=crypto.createHmac("sha256",apiSecret).update(query).digest("hex");
+    const req=https.request({hostname:"api.binance.com",path:"/api/v3/account/commission?"+query+"&signature="+signature,
+      method:"GET",timeout:3500,headers:{"X-MBX-APIKEY":apiKey}},res=>{
+      let raw="";
+      res.on("data",d=>{raw+=d;if(raw.length>65536)req.destroy();});
+      res.on("error",()=>resolve(null));
+      res.on("end",()=>{
+        if(res.statusCode!==200)return resolve(null);
+        try{const result=JSON.parse(raw);resolve(result?.symbol===symbol?result:null);}catch(_){resolve(null);}
+      });
+    });
+    req.on("timeout",()=>{req.destroy();resolve(null);});
+    req.on("error",()=>resolve(null));req.end();
+  });
+}
 function marketDetails(market,balance,ticker) {
   const l=filter(market,"LOT_SIZE"), p=filter(market,"PRICE_FILTER"), m=filter(market,"MARKET_LOT_SIZE");
   const available=TYPES.filter(t=>{
@@ -149,4 +215,4 @@ function signedOrder(apiKey,apiSecret,path,params) {
     req.on("error",reject);req.end(body);
   });
 }
-module.exports={validate,marketDetails,quantityForPercent,signedOrder,invalid,profitActivation};
+module.exports={validate,marketDetails,quantityForPercent,signedOrder,invalid,profitActivation,profitProjection,saleFeeEstimate,readSymbolCommission};

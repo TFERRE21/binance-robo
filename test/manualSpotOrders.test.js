@@ -38,3 +38,28 @@ test("reject oversell, fractional lot, invalid tick, wrong stop, unsupported del
   assert.throws(()=>order("TRAILING_PROFIT",{activationPrice:tick,trailingPercent:"3"}),/meta já foi atingida/);
   assert.throws(()=>order("TWAP"),/não suportado/);
 });
+
+const {profitProjection,saleFeeEstimate}=require("../backend/services/manualSpotOrders");
+test("PEPE snapshot: 2% retreat displays actual gross profit, fee and net in BRL",()=>{
+  const p=profitProjection({quantity:"187412944",entry:"0.000003883883883801",activationPrice:"0.00000408",trailingDelta:"200",fee:{rate:"0.001",source:"configured"},fx:"5.6511"});
+  assert.equal(Number(p.brl.grossAtActivation).toFixed(2),"207.70");
+  assert.equal(Number(p.brl.retreatLoss).toFixed(2),"86.42");
+  assert.equal(Number(p.brl.grossAfterRetreat).toFixed(2),"121.28");
+  assert.equal(Number(p.brl.sellFee).toFixed(2),"4.23");
+  assert.equal(Number(p.brl.netAfterRetreat).toFixed(2),"117.05");
+  assert.equal(p.exitPrice,"0.0000039984");
+});
+test("negative net remains negative, no currency conversion if unavailable",()=>{
+  const p=profitProjection({quantity:"100000000",entry:"0.000004",activationPrice:"0.00000401",trailingDelta:"300",fee:{rate:"0.001",source:"configured"},fx:null});
+  assert.equal(p.brl,null);
+  assert.equal(p.quote.grossAtActivation,"1");
+  assert.equal(p.quote.grossAfterRetreat,"-11.03");
+  assert.equal(p.quote.netAfterRetreat,"-11.41897");
+});
+test("commission estimate includes standard, special and tax taker+seller, without assuming discounts",()=>{
+  const pair={standardCommission:{taker:"0.001",seller:"0.0001"},specialCommission:{taker:"0.0002",seller:"0"},taxCommission:{taker:"0.0003",seller:"0.0001"}};
+  assert.deepEqual(saleFeeEstimate(pair,null,"0.005"),{rate:"0.0017",source:"symbol"});
+  assert.deepEqual(saleFeeEstimate(null,{commissionRates:{taker:"0.00075",seller:"0"}},"0.001"),{rate:"0.00075",source:"account"});
+  assert.deepEqual(saleFeeEstimate(null,null,"0.002"),{rate:"0.002",source:"configured"});
+  assert.deepEqual(saleFeeEstimate(null,null,"invalid"),{rate:"0.001",source:"configured"});
+});

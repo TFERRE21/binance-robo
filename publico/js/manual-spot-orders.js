@@ -15,6 +15,28 @@
   const $=id=>document.getElementById(id);
   const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const trim=s=>String(s??"").replace(/(\.\d*?[1-9])0+$|\.0+$/,"$1");
+  const brlFormat=new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL",minimumFractionDigits:2,maximumFractionDigits:2});
+  const quoteFormat=new Intl.NumberFormat("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:8});
+  function projectionHtml(p){
+    if(!p.profit?.projection)return "";
+    const pr=p.profit.projection, q=pr.quote, b=pr.brl, asset=p.quoteAsset;
+    function primary(key){
+      const n=Number(b?b[key]:q[key]);
+      return b||asset==="BRL"?brlFormat.format(n):quoteFormat.format(n)+" "+asset;
+    }
+    function other(key){return b&&asset!=="BRL"?quoteFormat.format(Number(q[key]))+" "+asset:"";}
+    function card(title,key){
+      const n=Number(b?b[key]:q[key]);
+      return `<div class="cp-profit-stat"><span class="cp-muted">${esc(title)}</span><strong class="${n<0?"cp-error":"cp-success"}">${esc(primary(key))}</strong>${other(key)?`<small class="cp-muted">${esc(other(key))}</small>`:""}</div>`;
+    }
+    const feePct=quoteFormat.format(Number(pr.feeRate)*100);
+    const source={symbol:"taxas do par consultadas na Binance, sem desconto BNB",account:"taxa padrão da conta, sem desconto BNB",configured:"taxa de referência configurada na plataforma"}[pr.feeSource]||"taxa estimada";
+    return `<div class="cp-profit-projection"><strong>Simulação de resultado</strong><div class="cp-profit-grid">${card("Lucro bruto na ativação","grossAtActivation")}${card("Lucro líquido após recuo","netAfterRetreat")}</div>
+      <div class="cp-profit-detail"><span>Recuo de ${esc(Number(p.params.trailingDelta)/100)}% sobre o valor da posição</span><strong>− ${esc(primary("retreatLoss"))}</strong></div>
+      <div class="cp-profit-detail"><span>Lucro bruto após recuo</span><strong>${esc(primary("grossAfterRetreat"))}</strong></div>
+      <div class="cp-profit-detail"><span>Taxa estimada de venda (${esc(feePct)}%)</span><strong>− ${esc(primary("sellFee"))}</strong></div>
+      <div class="cp-muted">Preço teórico de disparo: ${esc(trim(pr.exitPrice))} ${esc(asset)}. Estimativa se a máxima for o próprio preço de ativação; ${esc(source)}. O líquido desconta a taxa projetada da venda, não impostos pessoais ou outros custos não incorporados ao preço médio. Câmbio e execução podem variar.</div></div>`;
+  }
   function make(){
     if(dialog)return;
     document.head.insertAdjacentHTML("beforeend",`<style>
@@ -34,6 +56,14 @@
       #cp-spot-dialog .cp-primary{background:#b4233e;border-color:#b4233e;color:white;min-height:42px}
       #cp-spot-dialog .cp-auto{background:#a06b00;border-color:#a06b00;color:white}
       #cp-spot-dialog .cp-box{border:1px solid #e0e5ec;background:#f6f8fb;border-radius:10px;padding:12px;line-height:1.55;overflow-wrap:anywhere}
+      #cp-spot-dialog .cp-profit-projection{display:grid;gap:8px;margin:12px 0;padding:12px;border:1px solid #d4e2de;border-radius:10px;background:#fff}
+      #cp-spot-dialog .cp-profit-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+      #cp-spot-dialog .cp-profit-stat{display:grid;gap:3px;padding:10px;border:1px solid #dce5e2;background:#f7faf9;border-radius:8px}
+      #cp-spot-dialog .cp-profit-stat strong{font-size:19px;font-variant-numeric:tabular-nums;line-height:1.2}
+      #cp-spot-dialog .cp-profit-detail{display:flex;justify-content:space-between;align-items:start;gap:12px;font-size:12px}
+      #cp-spot-dialog .cp-profit-detail strong{text-align:right;white-space:nowrap}
+      html[data-cp-theme="dark"] #cp-spot-dialog .cp-profit-projection,html[data-cp-theme="dark"] #cp-spot-dialog .cp-profit-stat{background:#151f2c;border-color:#344355}
+      @media(max-width:380px){#cp-spot-dialog .cp-profit-grid{grid-template-columns:1fr}}
       #cp-spot-dialog .cp-percent{display:flex;gap:6px}
       #cp-spot-dialog .cp-percent button{flex:1}
       #cp-spot-dialog .cp-error{color:#b4233e;font-weight:700;line-height:1.5}
@@ -161,12 +191,12 @@
     const body={accountId:context.accountId,symbol:context.symbol,type:t,quantity:$("cp-spot-qty").value,price:$("cp-spot-price").value,stopPrice:$("cp-spot-stop").value,takeProfit:$("cp-spot-tp").value,trailingPercent:$("cp-spot-trailing").value,targetMode:$("cp-spot-mode").value,target:$("cp-spot-target").value};
     try{
       const d=await apiFetch("/api/panel/manual/order-preview",{method:"POST",body:JSON.stringify(body)});preview=d.preview;const p=preview.params;
-      const lines=[["Conta",preview.accountName],["Par",p.symbol],["Tipo",labels[t]],["Quantidade",p.quantity+" "+preview.baseAsset],["Preço atual",preview.price+" "+preview.quoteAsset],["Valor bruto estimado",preview.estimated+" "+preview.quoteAsset]];
+      const lines=[["Conta",preview.accountName],["Par",p.symbol],["Tipo",labels[t]],["Quantidade",p.quantity+" "+preview.baseAsset],["Preço atual",preview.price+" "+preview.quoteAsset],[t==="TRAILING_PROFIT"?"Valor da posição na ativação (bruto)":"Valor bruto estimado",preview.estimated+" "+preview.quoteAsset]];
       if(p.price)lines.push(["Preço limite",p.price]);if(p.stopPrice)lines.push([t==="TRAILING_PROFIT"?"Preço de ativação":"Disparo",p.stopPrice]);
       if(p.abovePrice)lines.push(["Alvo",p.abovePrice],["Stop",p.belowStopPrice],["Limite do stop",p.belowPrice]);
       if(p.trailingDelta)lines.push(["Recuo desde a máxima",(Number(p.trailingDelta)/100)+"%"]);
       if(preview.profit){const a=preview.profit;lines.push(["Meta bruta",a.mode==="BRL"?"R$ "+a.target:a.target+"%"],["Entrada média estimada",trim(a.entry)]);if(a.fx)lines.push(["USDT/BRL fixado na prévia",trim(a.fx)]);}
-      $("cp-spot-summary").innerHTML="<strong>Confira a ordem real</strong><br>"+lines.map(([k,v])=>esc(k)+": <strong>"+esc(v)+"</strong>").join("<br>")+"<br><span class='cp-muted'>"+(t==="TRAILING_PROFIT"?"A Binance fica aguardando a ativação; o saldo poderá ficar comprometido. O lucro pode cair abaixo da meta devido ao recuo, taxas, câmbio e execução. Antes da ativação não há proteção contra quedas. ":"")+"A prévia expira em 2 minutos. Nenhuma ordem foi enviada ainda.</span>";
+      $("cp-spot-summary").innerHTML="<strong>Confira a ordem real</strong><br>"+lines.map(([k,v])=>esc(k)+": <strong>"+esc(v)+"</strong>").join("<br>")+projectionHtml(preview)+"<br><span class='cp-muted'>"+(t==="TRAILING_PROFIT"?"A Binance fica aguardando a ativação; o saldo poderá ficar comprometido. O lucro pode cair abaixo da meta devido ao recuo, taxas, câmbio e execução. Antes da ativação não há proteção contra quedas. ":"")+"A prévia expira em 2 minutos. Nenhuma ordem foi enviada ainda.</span>";
       $("cp-spot-form").hidden=true;$("cp-spot-summary").hidden=false;$("cp-spot-confirm-row").hidden=false;
       $("cp-spot-confirm").textContent=t==="TRAILING_PROFIT"?"Automatizar na Binance":"Confirmar venda real";
     }catch(e){message(e.message);}finally{setBusy(false);}

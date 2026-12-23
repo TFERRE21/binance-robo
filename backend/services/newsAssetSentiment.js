@@ -55,6 +55,11 @@ function mentions(text){
     const re=new RegExp("\\b"+escapeRegExp(alias)+"\\b","gi");
     for(const m of text.matchAll(re))add(symbol,m.index,m.index+m[0].length);
   }
+  for(const m of text.matchAll(/\bpepe\b/gi)){
+    const prior=text.slice(Math.max(0,m.index-35),m.index),after=text.slice(m.index+m[0].length);
+    if(/(?:\$|\b(?:token|moeda|memecoin|cripto|coin|pre[cç]o d[eo]|price of)\s+)$/i.test(prior)||
+      /^\s*(?:coin\b|token\b|memecoin\b|price\b|\/\s*(?:USDT|USD|USDC|BRL)\b)/i.test(after))add("PEPE",m.index,m.index+m[0].length);
+  }
   // Quoted currencies in trading pairs are not the subject of the news.
   const pairs=[...text.matchAll(/\b([A-Z0-9]{2,12})\s*\/\s*([A-Z0-9]{2,12})\b/g)];
   const quoted=pairs.filter(m=>quoteCurrencies.has(m[2])).map(m=>({start:m.index+m[0].lastIndexOf(m[2]),end:m.index+m[0].length}));
@@ -156,4 +161,8 @@ function summarizeAssetSentiment(articles,limit=SAMPLE_LIMIT){
   }).sort((a,b)=>b.total-a.total||a.symbol.localeCompare(b.symbol));
   return {assets,totalArticles:sample.length,sampleLimit:limit};
 }
-module.exports={articleAssetSentiment,summarizeAssetSentiment};
+function getNewsAsset(symbol){
+  const item=bySymbol.get(String(symbol||"").toUpperCase());
+  return item?{...item}:null;
+}
+module.exports={articleAssetSentiment,summarizeAssetSentiment,getNewsAsset};

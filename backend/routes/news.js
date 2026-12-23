@@ -3,6 +3,8 @@ const {dedupeArticles,classifyArticle,summarizeSentiment}=require("../services/n
 
 const {articleAssetSentiment,summarizeAssetSentiment}=require("../services/newsAssetSentiment");
 
+const authMiddleware=require("../middleware/auth");
+const {parsePortfolioSymbols,createPortfolioNewsService}=require("../services/portfolioNews");
 const router = express.Router();
 
 function decodeEntities(value) {
@@ -66,8 +68,9 @@ function parseRss(xml, source) {
   return items;
 }
 
-async function getFeed(url, source) {
+async function getFeed(url, source, signal) {
   const response = await fetch(url, {
+    signal,
     headers: {
       "User-Agent": "Mozilla/5.0 CriptoPro/1.0",
       "Accept": "application/rss+xml,application/xml,text/xml,*/*"
@@ -107,6 +110,21 @@ async function market7(symbol) {
 
   return ((lastClose / firstOpen) - 1) * 100;
 }
+
+// Personalize by ticker only, using a shared public-news cache. Never send
+// account identifiers, balances or API credentials to a news source.
+const portfolioNews=createPortfolioNewsService((url,source)=>getFeed(url,source,AbortSignal.timeout(8000)));
+router.get("/portfolio",authMiddleware,async(req,res)=>{
+  const symbols=parsePortfolioSymbols(req.query.symbols);
+  if(!symbols)return res.status(400).json({success:false,message:"Informe de 1 a 6 símbolos válidos."});
+  try{
+    const assets=await portfolioNews.get(symbols);
+    res.set("Cache-Control","private, no-store");
+    return res.json({success:true,assets,days:7});
+  }catch{
+    return res.status(503).json({success:false,message:"Notícias por moeda temporariamente indisponíveis."});
+  }
+});
 
 router.get("/crypto", async (req, res) => {
   try {

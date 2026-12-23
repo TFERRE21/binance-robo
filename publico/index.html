@@ -878,7 +878,7 @@ select.plan-locked{
 .robot-strategy-tab[data-strategy="avancado"]{border-color:rgba(177,105,255,.48)}
 .robot-strategy-tab[data-strategy="elite"]{border-color:rgba(255,112,112,.48)}
 </style>
-<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261223-6">
+<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261223-7">
 </head>
 
 <body>
@@ -931,6 +931,10 @@ select.plan-locked{
     </div>
     <div id="welcomeNewsContent" class="welcome-news-content" aria-live="polite" aria-atomic="true">
       <div class="welcome-news-loading">Consultando as notícias…</div>
+    </div>
+    <div class="welcome-portfolio-news">
+      <div class="welcome-portfolio-title"><h3>Notícias das suas posições</h3><span>Conta selecionada · 7 dias</span></div>
+      <div id="welcomePortfolioNews" aria-live="polite"><p class="welcome-portfolio-empty">Aguardando a carteira…</p></div>
     </div>
   </section>
 
@@ -1971,6 +1975,7 @@ async function loadAccounts(){
       selectedAccountId="";
       localStorage.removeItem("selected_binance_account");
       selectedAccountData=null;
+      resetPortfolioNews("","empty");
       robotSlotsAccountId="";
       renderRobotSlots([]);
       renderRobotLive(null);
@@ -1983,6 +1988,7 @@ async function loadAccounts(){
     if(!exists) selectedAccountId=String(accounts[0].id);
 
     if(oldAccount!==selectedAccountId){
+      resetPortfolioNews(selectedAccountId);
       robotSlotsAccountId="";
       activeRobotId=1;
       renderRobotSlots([]);
@@ -2075,6 +2081,7 @@ async function loadPendingAccount(){
   const id=document.getElementById("accountSelector").value;
   if(!id)return;
   if(String(id)!==String(selectedAccountId)){
+    resetPortfolioNews(id);
     robotSlotsAccountId="";
     activeRobotId=1;
     renderRobotSlots([]);
@@ -2113,6 +2120,8 @@ async function selectAccount(id){
 
 async function loadSelectedAccount(){
   if(!selectedAccountId)return;
+  const newsAccount=String(selectedAccountId);
+  if(portfolioNewsState.account!==newsAccount)resetPortfolioNews(newsAccount);
 
   const btn=document.getElementById("loadPanelBtn");
   const statusEl=document.getElementById("selectedAccountText");
@@ -2149,9 +2158,10 @@ async function loadSelectedAccount(){
       a troca da API inteira.
     */
     const data=await apiFetch(
-      "/api/panel/account/"+encodeURIComponent(selectedAccountId)
+      "/api/panel/account/"+encodeURIComponent(newsAccount)
     );
 
+    if(newsAccount!==String(selectedAccountId))return;
     if(!data || data.success===false){
       throw new Error(data?.message||"A API não retornou os dados da conta.");
     }
@@ -2207,7 +2217,7 @@ async function loadSelectedAccount(){
         try{
           const response=await apiFetch(
             "/api/panel/operation/"+
-            encodeURIComponent(selectedAccountId)+
+            encodeURIComponent(newsAccount)+
             "?symbol="+encodeURIComponent(symbol)
           );
           return {symbol,assetName,op:response?.operation||null};
@@ -2218,6 +2228,7 @@ async function loadSelectedAccount(){
       })
     );
 
+    if(newsAccount!==String(selectedAccountId))return;
     const positionData=[];
 
     for(const item of results){
@@ -2250,6 +2261,7 @@ async function loadSelectedAccount(){
 
     selectedAccountData.posicoes=positionData;
     selectedAccountData.pnlNaoRealizado=pnl;
+    syncPortfolioNews(newsAccount,positionData,results.some(item=>!item.op));
 
     window.currentPnlPercent=cost>0?(pnl/cost)*100:0;
 
@@ -2285,6 +2297,7 @@ async function loadSelectedAccount(){
     */
 
   }catch(e){
+    if(newsAccount!==String(selectedAccountId))return;
     console.error("ERRO AO CARREGAR PAINEL:",e);
 
     const message=e?.message||
@@ -2309,6 +2322,7 @@ async function loadSelectedAccount(){
       aparecendo como se fossem da nova conta.
     */
     selectedAccountData=null;
+    if(newsAccount===String(selectedAccountId))resetPortfolioNews(newsAccount,"unavailable");
     window.currentPnlPercent=0;
     updateCurrencyDisplays(0,0,0);
     document.getElementById("operationCount").textContent=
@@ -2422,6 +2436,7 @@ async function renderOperation(assets){
 
 async function updateOperationRealtime(){
   if(!selectedAccountId)return;
+  const newsAccount=String(selectedAccountId);
 
   const cards=[...document.querySelectorAll("[data-operation-card]")];
   if(!cards.length)return;
@@ -2454,6 +2469,7 @@ async function updateOperationRealtime(){
       */
       if(!op || Number(op.totalQuantity||0)<=0){
         const removedSymbol=String(symbol).toUpperCase();
+        if(op&&Number(op.totalQuantity)<=0)removeClosedPortfolioNews(newsAccount,removedSymbol);
         card.remove();
 
         if(removedSymbol===operationChartSymbol){
@@ -3886,6 +3902,94 @@ function journalSentimentBadge(value){
   const reason=value?.reason?escapeHtml(value.reason):"Análise indisponível";
   return `<span class="journal-signal journal-signal-${label}" title="${reason}"><span aria-hidden="true">${item.icon}</span> ${item.text}</span>`;
 }
+// User-specific rows derive only from confirmed open positions. News results
+// are held in memory, scoped to the selected account, never persisted with it.
+let portfolioNewsState={account:"",symbols:[],items:new Map(),phase:"loading",pending:false,generation:0};
+function renderPortfolioNews(){
+  const el=document.getElementById("welcomePortfolioNews");if(!el)return;
+  const state=portfolioNewsState;
+  if(!state.symbols.length){
+    const messages={loading:"Aguardando a carteira…",empty:"Nenhuma posição aberta nesta conta.",unavailable:"Não foi possível confirmar as posições."};
+    el.innerHTML=`<p class="welcome-portfolio-empty">${messages[state.phase]||messages.empty}</p>`;
+    return;
+  }
+  const count=v=>Number.isSafeInteger(Number(v))&&Number(v)>=0?Number(v):0;
+  el.innerHTML=`<div class="welcome-portfolio-list">${state.symbols.map(symbol=>{
+    const item=state.items.get(symbol)?.data;
+    const status=item?.status;
+    const directional=status==="positive"||status==="negative"||status==="neutral";
+    const label=directional?JOURNAL_LABELS[status].text:status==="no_news"?"Sem notícias específicas":status==="unsupported"?"Sem cobertura específica":status==="unavailable"?"Fonte indisponível":"Consultando…";
+    const cls=directional?status:"insufficient";
+    const link=String(item?.latest?.url||"");
+    const title=String(item?.latest?.title||"");
+    const safeUrl=/^https?:\/\//i.test(link)?escapeHtml(link):"";
+    const href=safeUrl?`<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="welcome-portfolio-headline" title="${escapeHtml(title)}">${escapeHtml(title)} ↗</a>`:`<span class="welcome-portfolio-headline">${escapeHtml(title)}</span>`;
+    return `<div class="welcome-portfolio-asset">
+      <div class="welcome-portfolio-asset-top"><strong>${escapeHtml(symbol)}</strong><span class="journal-signal journal-signal-${cls}">${directional?JOURNAL_LABELS[status].icon+" ":""}${label}</span>
+        ${directional?`<span class="welcome-portfolio-votes" title="${count(item.positive)} favoráveis, ${count(item.negative)} desfavoráveis, ${count(item.neutral)} neutras"><span class="journal-count-positive">↗ ${count(item.positive)}</span> <span class="journal-count-negative">↘ ${count(item.negative)}</span> <span class="journal-count-neutral">− ${count(item.neutral)}</span></span>`:""}
+      </div>
+      ${directional&&title?href:""}
+      ${directional&&count(item.total)===1?'<small class="welcome-portfolio-note">Apenas 1 notícia</small>':directional&&item.mixed?'<small class="welcome-portfolio-note">Há sinais divergentes</small>':""}
+    </div>`;
+  }).join("")}</div>`;
+}
+function resetPortfolioNews(account,phase="loading"){
+  portfolioNewsState={account:String(account||""),symbols:[],items:new Map(),phase,pending:false,generation:portfolioNewsState.generation+1};
+  renderPortfolioNews();
+}
+function syncPortfolioNews(account,positions,incomplete=false){
+  account=String(account||"");
+  if(!account||account!==String(selectedAccountId))return;
+  if(portfolioNewsState.account!==account)resetPortfolioNews(account);
+  const state=portfolioNewsState;
+  const next=[...new Set((positions||[]).filter(p=>Number(p.quantidade)>0).map(p=>String(p.asset||"").toUpperCase()).filter(s=>/^[A-Z0-9]{2,12}$/.test(s)&&s!=="CVP"))].sort();
+  const changed=next.join(",")!==state.symbols.join(",");
+  const phase=next.length?"ready":incomplete?"unavailable":"empty";
+  if(changed){
+    state.generation++;state.pending=false;state.symbols=next;
+    for(const symbol of state.items.keys())if(!next.includes(symbol))state.items.delete(symbol);
+  }
+  if(changed||state.phase!==phase){state.phase=phase;renderPortfolioNews();}
+  if(next.length)void refreshPortfolioNews();
+}
+function removeClosedPortfolioNews(account,symbol){
+  const state=portfolioNewsState;
+  if(String(account)!==state.account||String(account)!==String(selectedAccountId))return;
+  const asset=String(symbol).toUpperCase().replace(/USDT$/,"");
+  if(!state.symbols.includes(asset))return;
+  state.symbols=state.symbols.filter(s=>s!==asset);state.items.delete(asset);
+  state.generation++;state.pending=false;
+  state.phase=state.symbols.length?"ready":"empty";
+  renderPortfolioNews();
+  if(state.symbols.length)void refreshPortfolioNews();
+}
+async function refreshPortfolioNews(){
+  const state=portfolioNewsState;
+  if(state.pending||state.account!==String(selectedAccountId))return;
+  const now=Date.now();
+  const pending=state.symbols.filter(s=>!state.items.has(s)||state.items.get(s).expires<=now);
+  if(!pending.length)return;
+  state.pending=true;
+  const generation=state.generation;
+  const current=()=>portfolioNewsState===state&&state.generation===generation&&state.account===String(selectedAccountId);
+  try{
+    for(let i=0;i<pending.length;i+=6){
+      if(!current())return;
+      const batch=pending.slice(i,i+6);
+      let rows=[];
+      try{
+        const result=await apiFetch("/api/news/portfolio?symbols="+encodeURIComponent(batch.join(",")),{cache:"no-store"});
+        if(result.success&&Array.isArray(result.assets))rows=result.assets;
+      }catch(e){console.warn("Notícias das posições:",e);}
+      if(!current())return;
+      for(const symbol of batch){
+        const data=rows.find(a=>a?.symbol===symbol)||{symbol,status:"unavailable"};
+        state.items.set(symbol,{data,expires:Date.now()+(data.status==="unavailable"?60000:300000)});
+      }
+      renderPortfolioNews();
+    }
+  }finally{if(current())state.pending=false;}
+}
 function renderWelcomeNews(data){
   const el=document.getElementById("welcomeNewsContent");if(!el)return;
   const sentiment=data?.sentiment,assetSentiment=data?.assetSentiment;
@@ -4033,6 +4137,7 @@ async function loadCryptoNews(){
     renderJournalSentiment(d.sentiment,d.feedsOk);
     renderJournalAssets(d.assetSentiment);
     renderWelcomeNews(d);
+    void refreshPortfolioNews();
     grid.innerHTML=articles.length
       ? articles.slice(0,12).map(renderJournalArticle).join("")
       : '<div class="empty-data">Nenhuma notícia encontrada nos últimos 7 dias.</div>';

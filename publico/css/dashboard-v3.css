@@ -636,3 +636,20 @@ html[data-cp-theme="dark"] .operation-item .operation-actions .sell-btn{border-c
   .welcome-news-body{gap:8px;grid-template-columns:minmax(72px,83px) minmax(0,1fr)}
   .welcome-news-gauge{width:70px}
 }
+
+/* A posição do usuário tem seu próprio sentimento, separado do panorama geral. */
+.welcome-portfolio-news{margin-top:10px;padding-top:9px;border-top:1px solid var(--line);min-width:0}
+.welcome-portfolio-title{display:flex;align-items:baseline;justify-content:space-between;gap:4px 8px;flex-wrap:wrap;margin-bottom:6px}
+.welcome-portfolio-title h3{margin:0;font-size:12px;font-weight:750;color:var(--ink);line-height:1.35}
+.welcome-portfolio-title>span{font-size:10px;color:var(--muted)}
+.welcome-portfolio-list{display:grid;gap:5px;max-height:160px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.welcome-portfolio-asset{min-width:0;padding:7px 8px;border:1px solid var(--line);border-radius:7px;background:var(--soft)}
+.welcome-portfolio-asset-top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+.welcome-portfolio-asset-top>strong{font-size:12px;color:var(--ink);font-weight:800;overflow-wrap:anywhere}
+.welcome-portfolio-asset-top .journal-signal{font-size:10px;padding:2px 5px;white-space:normal}
+.welcome-portfolio-votes{display:flex;flex-wrap:wrap;gap:5px;margin-left:auto;font-size:10px;font-weight:750;font-variant-numeric:tabular-nums}
+.welcome-portfolio-headline{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:4px;color:var(--ink);font-size:10px;line-height:1.45}
+a.welcome-portfolio-headline{text-decoration:none;color:var(--brand-text)}
+a.welcome-portfolio-headline:hover{text-decoration:underline}
+.welcome-portfolio-note{display:block;font-size:9px;color:var(--muted);margin-top:2px}
+.welcome-portfolio-news .welcome-portfolio-empty{font-size:11px;color:var(--muted);margin:2px 0 0}

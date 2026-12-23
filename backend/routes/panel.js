@@ -1057,6 +1057,11 @@ router.get(
             type:
               order.type,
 
+            stopPrice: order.stopPrice,
+            trailingDelta: order.trailingDelta,
+            trailingTime: order.trailingTime,
+            manualOrder: /^(?:cp|a|b)[a-f0-9]{32}$/.test(String(order.clientOrderId||"")),
+
             time:
               order.time
 
@@ -2034,5 +2039,120 @@ router.get(
 // =========================================================
 // EXPORTAR
 // =========================================================
+
+// Manual Spot orders: all order values are revalidated server-side. Preview is
+// single-use and scoped to the authenticated user and the selected account.
+const spotOrders = require("../services/manualSpotOrders");
+const orderCrypto = require("crypto");
+const manualPreviews = new Map();
+const previewTTL = 120000;
+function pruneManualPreviews(){
+  const now=Date.now();
+  for(const [key,value] of manualPreviews) if(value.expires<=now)manualPreviews.delete(key);
+}
+async function manualSpotContext(req,input){
+  const userId=req.user.id||req.user.userId;
+  const accountId=String(input.accountId||"");
+  const symbol=String(input.symbol||"").toUpperCase();
+  if(!/^\d{1,10}$/.test(accountId)||!/^[A-Z0-9]{4,30}$/.test(symbol)||symbol==="CVPUSDT")
+    throw spotOrders.invalid("Informe uma conta e um par válidos.");
+  const account=await obterContaUsuario(userId,accountId);
+  if(!account||!account.active)throw spotOrders.invalid("Conta Binance ativa não encontrada.",404);
+  const client=criarCliente(account);
+  const [info,marketInfo,prices,robot]=await Promise.all([
+    client.accountInfo(),client.exchangeInfo(),client.prices({symbol}),
+    db.query(`SELECT 1 FROM robot_operations o JOIN robot_configs c
+       ON c.user_id=o.user_id AND c.account_id=o.account_id AND c.robot_id=o.robot_id
+       WHERE o.user_id=$1 AND o.account_id=$2 AND o.symbol=$3 AND o.status='OPEN' AND c.running=true LIMIT 1`,
+       [userId,accountId,symbol])
+  ]);
+  if(info.canTrade===false)throw spotOrders.invalid("A API não tem autorização para negociar Spot.");
+  const market=marketInfo.symbols.find(m=>m.symbol===symbol);
+  if(!market||market.status!=="TRADING"||market.isSpotTradingAllowed===false)
+    throw spotOrders.invalid("Par Spot indisponível.",404);
+  // Only the exact Spot asset; LD tokens and locked balances are not spendable.
+  const balance=info.balances.find(b=>b.asset===market.baseAsset)||{free:"0",locked:"0"};
+  const ticker=prices[symbol];
+  if(!ticker||!(Number(ticker)>0))throw spotOrders.invalid("Cotação atual indisponível.");
+  return {userId,accountId,symbol,account,client,market,balance,ticker,robotRunning:robot.rows.length>0};
+}
+function sendManualSpotError(res,error){
+  if(error.safe)return res.status(error.status||400).json({success:false,message:error.message});
+  // Don't log exchange request data, signatures or credentials.
+  console.error("[MANUAL SPOT] Falha na consulta ou execução.");
+  return res.status(502).json({success:false,message:"Não foi possível consultar a Binance. Atualize o painel e tente novamente."});
+}
+router.get("/manual/order-options",authMiddleware,async(req,res)=>{
+  try{
+    const c=await manualSpotContext(req,req.query);
+    res.json({success:true,options:{...spotOrders.marketDetails(c.market,c.balance,c.ticker),accountName:c.account.name,robotRunning:c.robotRunning}});
+  }catch(e){sendManualSpotError(res,e);}
+});
+router.post("/manual/order-preview",authMiddleware,async(req,res)=>{
+  try{
+    const c=await manualSpotContext(req,req.body);
+    if(c.robotRunning)throw spotOrders.invalid("Esta posição é gerenciada por um robô ativo. Pare o robô antes de criar uma ordem manual.",409);
+    let profit=null;
+    const input={type:req.body.type,quantity:req.body.quantity,price:req.body.price,stopPrice:req.body.stopPrice,takeProfit:req.body.takeProfit,trailingPercent:req.body.trailingPercent};
+    if(input.type==="TRAILING_PROFIT"){
+      if(c.market.quoteAsset!=="USDT"&&req.body.targetMode==="BRL")throw spotOrders.invalid("Meta em reais disponível somente para pares USDT.");
+      const total=Number(c.balance.free||0)+Number(c.balance.locked||0);
+      const entry=await calcularPrecoMedio(c.client,c.symbol,total,c.market);
+      if(!Number.isFinite(entry)||entry<=0)throw spotOrders.invalid("Não há um preço médio confiável no histórico. Use uma ordem com preço definido.");
+      const entryText=entry.toFixed(18);
+      const fx=req.body.targetMode==="BRL"?(await c.client.prices({symbol:"USDTBRL"})).USDTBRL:null;
+      input.activationPrice=spotOrders.profitActivation(c.market,{...input,target:req.body.target,targetMode:req.body.targetMode},entryText,fx);
+      profit={entry:entryText,fx,mode:req.body.targetMode,target:String(req.body.target),activationPrice:input.activationPrice};
+    }
+    const validated=spotOrders.validate(c.market,c.balance,c.ticker,input);
+    pruneManualPreviews();
+    if(manualPreviews.size>=1000)throw spotOrders.invalid("Muitas prévias pendentes. Aguarde dois minutos.",429);
+    const id=orderCrypto.randomBytes(16).toString("hex");
+    manualPreviews.set(id,{userId:String(c.userId),accountId:c.accountId,symbol:c.symbol,input,params:validated.params,expires:Date.now()+previewTTL});
+    res.json({success:true,preview:{...validated,profit,accountName:c.account.name,id,expiresIn:120}});
+  }catch(e){sendManualSpotError(res,e);}
+});
+router.post("/manual/order-submit",authMiddleware,async(req,res)=>{
+  let sending=false;
+  try{
+    pruneManualPreviews();
+    const id=String(req.body.previewId||"");
+    const p=manualPreviews.get(id);
+    if(req.body.confirmation!=="CONFIRMAR ORDEM REAL"||!p||p.userId!==String(req.user.id||req.user.userId)||
+      p.accountId!==String(req.body.accountId)||p.symbol!==String(req.body.symbol))
+      throw spotOrders.invalid("Prévia inválida ou expirada. Revise a ordem novamente.",409);
+    // Consume synchronously before any await, preventing double submission.
+    manualPreviews.delete(id);
+    const c=await manualSpotContext(req,{accountId:p.accountId,symbol:p.symbol});
+    if(c.robotRunning)throw spotOrders.invalid("O robô foi ativado. Ordem não enviada.",409);
+    const v=spotOrders.validate(c.market,c.balance,c.ticker,p.input);
+    if(JSON.stringify(v.params)!==JSON.stringify(p.params))throw spotOrders.invalid("A ordem mudou. Confira a nova prévia.",409);
+    if(v.type==="OCO")Object.assign(v.params,{listClientOrderId:"cp"+id,aboveClientOrderId:"a"+id,belowClientOrderId:"b"+id});
+    else v.params.newClientOrderId="cp"+id;
+    sending=true;
+    const result=await spotOrders.signedOrder(cryptoService.decrypt(c.account.api_key_encrypted),cryptoService.decrypt(c.account.api_secret_encrypted),v.path,v.params);
+    res.json({success:true,orderId:result.orderId??null,orderListId:result.orderListId??null,status:result.status||result.listOrderStatus||"ACEITA",clientOrderId:"cp"+id});
+  }catch(e){
+    if(sending&&!e.safe)return res.status(502).json({success:false,code:"ORDER_UNKNOWN",message:"Envio sem confirmação. Confira as ordens e o histórico na Binance antes de tentar novamente. Não houve reenvio automático."});
+    sendManualSpotError(res,e);
+  }
+});
+
+// Cancel only an order created through this manual panel. Never cancel the
+// robot's protective orders or bulk-cancel other orders here.
+router.post("/manual/order-cancel",authMiddleware,async(req,res)=>{
+  try{
+    if(req.body.confirmation!=="CANCELAR ORDEM REAL"||!/^\d{1,20}$/.test(String(req.body.orderId||"")))
+      throw spotOrders.invalid("Confirmação de cancelamento inválida.");
+    const c=await manualSpotContext(req,req.body);
+    if(c.robotRunning)throw spotOrders.invalid("Pare o robô que controla a posição antes de cancelar.",409);
+    const orders=await c.client.openOrders({symbol:c.symbol});
+    const order=orders.find(o=>String(o.orderId)===String(req.body.orderId)&&o.side==="SELL"&&/^(?:cp|a|b)[a-f0-9]{32}$/.test(String(o.clientOrderId||"")));
+    if(!order)throw spotOrders.invalid("Ordem manual não encontrada entre as ordens abertas.",404);
+    try{await c.client.cancelOrder({symbol:c.symbol,orderId:String(order.orderId)});}
+    catch(e){throw spotOrders.invalid("Cancelamento não confirmado. Consulte as ordens abertas antes de tentar novamente.",502);}
+    res.json({success:true,message:"Cancelamento confirmado pela Binance."});
+  }catch(e){sendManualSpotError(res,e);}
+});
 
 module.exports = router;

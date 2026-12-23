@@ -504,3 +504,65 @@ html[data-cp-theme="dark"] .operation-item .operation-actions .sell-btn{border-c
   #operationContent .operation-grid{grid-template-columns:minmax(0,1fr)}
   .operation-item .operation-actions button{min-height:46px;font-size:13px}
 }
+
+/* Jornal CriptoPro · leitura automática das notícias. O ponteiro representa
+   o índice editorial das manchetes exibidas, e nunca uma previsão de retorno. */
+.journal-sentiment{
+  display:grid;grid-template-columns:minmax(210px,.78fr) minmax(0,1.55fr);
+  gap:22px;align-items:center;padding:18px 20px;margin:0 0 14px;
+  border:1px solid var(--line);border-radius:14px;background:var(--soft);
+}
+.journal-sentiment>.journal-loading{grid-column:1/-1;min-height:135px;display:grid;place-items:center}
+.journal-gauge-side{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;gap:5px}
+.journal-gauge{
+  position:relative;width:min(235px,100%);aspect-ratio:2/1;
+  border-radius:240px 240px 0 0;
+  background:conic-gradient(from 270deg at 50% 100%,#d25463 0deg 71deg,var(--soft) 71deg 73deg,#e1b23b 73deg 107deg,var(--soft) 107deg 109deg,#279b6c 109deg 180deg,transparent 180deg);
+  isolation:isolate;
+}
+.journal-gauge::before{
+  content:"";position:absolute;inset:20px 20px 0;
+  background:var(--soft);border-radius:240px 240px 0 0;z-index:1;
+}
+.journal-gauge-empty{background:var(--line)}
+.journal-gauge-needle{
+  position:absolute;left:50%;bottom:0;width:4px;height:83%;
+  transform:translateX(-50%) rotate(var(--journal-angle,0deg));transform-origin:50% 100%;
+  border-radius:4px;background:var(--ink);z-index:2;
+  box-shadow:0 0 0 1px var(--surface);
+}
+.journal-gauge-hub{
+  position:absolute;left:50%;bottom:-6px;width:15px;height:15px;
+  border:3px solid var(--surface);border-radius:50%;background:var(--ink);
+  transform:translateX(-50%);z-index:3
+}
+.journal-gauge-scale{display:flex;justify-content:space-between;gap:5px;width:min(250px,100%);margin-top:7px;font:600 10px/1.35 Arial,Helvetica,sans-serif;color:var(--muted)}
+.journal-sentiment-heading{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:6px}
+.journal-sentiment-heading h3{margin:0;color:var(--ink);font-size:16px;font-weight:750}
+.journal-sentiment-result{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:13px;color:var(--muted)}
+.journal-sentiment-result strong{font-size:32px;line-height:1.12;letter-spacing:-1px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.journal-sentiment-result strong small{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:0}
+.journal-sentiment-result>span{font-size:13px;font-weight:600}
+.journal-sentiment-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.journal-sentiment-counts>div{display:flex;align-items:center;gap:7px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:10px}
+.journal-sentiment-counts strong{font-size:18px;line-height:1;font-variant-numeric:tabular-nums;font-weight:800}
+.journal-sentiment-counts span{font-size:11px;font-weight:650;overflow-wrap:anywhere}
+.journal-count-positive{color:var(--positive)}
+.journal-count-neutral{color:var(--brand-text)}
+.journal-count-negative{color:var(--negative)}
+.journal-sentiment-note{font-size:11px;line-height:1.45;color:var(--muted);margin:10px 0 0}
+.journal-signal{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:4px 8px;border-radius:99px;line-height:1.3;border:1px solid var(--line);font-size:11px;font-weight:750;white-space:nowrap}
+.journal-signal-positive{color:var(--positive);background:var(--positive-bg);border-color:transparent}
+.journal-signal-negative{color:var(--negative);background:var(--negative-bg);border-color:transparent}
+.journal-signal-neutral{color:var(--brand-text);background:var(--brand-soft);border-color:var(--brand-border)}
+.journal-signal-insufficient{color:var(--muted);background:var(--raised)}
+.journal-article-top{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:7px}
+.journal-article-top .news-source{margin-bottom:0}
+.journal-signal-reason{margin-top:8px;font-size:11px;line-height:1.4;color:var(--muted)}
+@media(max-width:720px){
+  .journal-sentiment{grid-template-columns:minmax(0,1fr);gap:14px;padding:14px}
+  .journal-sentiment-heading{justify-content:center;text-align:center}
+  .journal-sentiment-result{justify-content:center;text-align:center}
+  .journal-sentiment-counts>div{flex-direction:column;align-items:center;text-align:center;gap:4px;padding:8px 4px}
+}
+@media(max-width:520px){#cryptoNewsGrid.news-grid{grid-template-columns:minmax(0,1fr)}}

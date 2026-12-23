@@ -1,4 +1,5 @@
 const express = require("express");
+const {dedupeArticles,classifyArticle,summarizeSentiment}=require("../services/newsSentiment");
 
 const router = express.Router();
 
@@ -107,7 +108,8 @@ async function market7(symbol) {
 
 router.get("/crypto", async (req, res) => {
   try {
-    const days = Math.min(7, Math.max(1, Number(req.query.days || 7)));
+    const requestedDays=Number(req.query.days||7);
+    const days=Number.isFinite(requestedDays)?Math.min(7,Math.max(1,Math.floor(requestedDays))):7;
     const cutoff = Date.now() - days * 86400000;
 
     const sources = [
@@ -137,19 +139,12 @@ router.get("/crypto", async (req, res) => {
       }
     }
 
-    articles = articles
-      .filter(article =>
-        article.publishedAt !== null &&
-        article.publishedAt >= cutoff
-      )
-      .sort((a, b) => b.publishedAt - a.publishedAt)
-      .filter((article, index, arr) => {
-        const key = article.title.toLowerCase();
-        return index === arr.findIndex(
-          x => x.title.toLowerCase() === key
-        );
-      })
-      .slice(0, 18);
+    articles=dedupeArticles(articles
+      .filter(article=>article.publishedAt!==null&&article.publishedAt>=cutoff&&article.publishedAt<=Date.now()+300000)
+      .sort((a,b)=>b.publishedAt-a.publishedAt))
+      .slice(0,18);
+    const sentiment=summarizeSentiment(articles);
+    articles=articles.map(article=>({...article,sentiment:classifyArticle(article)}));
 
     const symbols = [
       "BTCUSDT",
@@ -163,7 +158,7 @@ router.get("/crypto", async (req, res) => {
     );
 
     const value = (result) =>
-      result.status === "fulfilled" && Number.isFinite(Number(result.value))
+      result.status === "fulfilled" && result.value!==null && Number.isFinite(Number(result.value))
         ? Number(result.value)
         : null;
 
@@ -180,6 +175,7 @@ router.get("/crypto", async (req, res) => {
         bnb7d: value(marketResults[2]),
         xrp7d: value(marketResults[3])
       },
+      sentiment,
       articles
     });
   } catch (error) {

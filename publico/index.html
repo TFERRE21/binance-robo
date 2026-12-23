@@ -878,7 +878,7 @@ select.plan-locked{
 .robot-strategy-tab[data-strategy="avancado"]{border-color:rgba(177,105,255,.48)}
 .robot-strategy-tab[data-strategy="elite"]{border-color:rgba(255,112,112,.48)}
 </style>
-<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261223-3">
+<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261223-4">
 </head>
 
 <body>
@@ -1134,6 +1134,9 @@ select.plan-locked{
       <span class="binance-chip">● ATUALIZADO</span>
       <button class="btn" onclick="loadCryptoNews()">↻ Atualizar</button>
     </div>
+  </div>
+  <div id="journalSentiment" class="journal-sentiment" aria-live="polite">
+    <div class="journal-loading">Calculando o sentimento das notícias...</div>
   </div>
   <div id="market7Summary" class="market7">
     <div class="journal-loading">Carregando panorama de 7 dias...</div>
@@ -3847,7 +3850,7 @@ async function loadActivityAndNews(){
       <table class="data-table"><thead><tr><th>Data</th><th>Ativo</th><th>Lado</th><th>Qtd.</th><th>Preço</th><th>Valor</th></tr></thead>
       <tbody>${rows.slice(0,50).map(h=>`<tr><td>${dateTime(h.time)}</td><td>${h.symbol}</td><td class="${h.side==="BUY"?"pnl-positive":"pnl-negative"}">${h.side==="BUY"?"COMPRA":"VENDA"}</td><td>${formatNumber(h.qty)}</td><td>${moneyUSDT(h.price)}</td><td>${moneyUSDT(h.quoteQty)}</td></tr>`).join("")||'<tr><td colspan="6">Nenhuma movimentação disponível.</td></tr>'}</tbody></table>
       <h3 style="font-size:12px;margin:18px 0 9px">📰 Jornal CriptoPro · últimos 7 dias</h3>
-      <div class="news-grid">${articles.slice(0,6).map(n=>`<article class="news-card"><div class="news-source">${escapeHtml(n.source||"CriptoPro")}</div><h4>${escapeHtml(n.title||"")}</h4><p>${escapeHtml(n.description||"")}</p><div class="news-date">${dateTime(n.publishedAt)}</div></article>`).join("")||'<div class="empty-data">Nenhuma notícia encontrada.</div>'}</div>`;
+      <div class="news-grid">${articles.slice(0,6).map(renderJournalArticle).join("")||'<div class="empty-data">Nenhuma notícia encontrada.</div>'}</div>`;
   }catch(e){
     box.innerHTML=`<div class="message show error">${escapeHtml(e.message||"Não foi possível carregar as atividades.")}</div>`;
   }
@@ -3858,6 +3861,47 @@ function formatNewsDate(t){
   return text==="Data não disponível" ? "Data não disponível" : text;
 }
 
+const JOURNAL_LABELS={
+  positive:{text:"Favorável",icon:"↗",summary:"Predomínio de notícias favoráveis"},
+  negative:{text:"Desfavorável",icon:"↘",summary:"Predomínio de notícias desfavoráveis"},
+  neutral:{text:"Neutro",icon:"−",summary:"Notícias equilibradas ou mistas"},
+  insufficient:{text:"Indefinido",icon:"—",summary:"Sem sinais suficientes"}
+};
+function journalSentimentBadge(value){
+  const label=Object.prototype.hasOwnProperty.call(JOURNAL_LABELS,value?.label)?value.label:"insufficient";
+  const item=JOURNAL_LABELS[label];
+  const reason=value?.reason?escapeHtml(value.reason):"Análise indisponível";
+  return `<span class="journal-signal journal-signal-${label}" title="${reason}"><span aria-hidden="true">${item.icon}</span> ${item.text}</span>`;
+}
+function renderJournalSentiment(data,feedsOk){
+  const el=document.getElementById("journalSentiment");if(!el)return;
+  const count=v=>Number.isSafeInteger(Number(v))&&Number(v)>=0?Number(v):0;
+  const positive=count(data?.positive),negative=count(data?.negative),neutral=count(data?.neutral);
+  const total=positive+negative+neutral;
+  const raw=data?.score;
+  const score=(raw!==null&&raw!==undefined&&Number.isFinite(Number(raw)))?Math.max(0,Math.min(100,Math.round(Number(raw)))):null;
+  const status=score===null?"insufficient":score>=60?"positive":score<=40?"negative":"neutral";
+  const item=JOURNAL_LABELS[status];
+  const angle=score===null?0:-90+score*1.8;
+  const partial=Number.isFinite(Number(feedsOk))&&feedsOk!==null&&Number(feedsOk)<3
+    ?` · ${count(feedsOk)}/3 fontes disponíveis`:"";
+  el.innerHTML=`<div class="journal-gauge-side">
+      <div class="journal-gauge ${score===null?"journal-gauge-empty":""}" role="img" aria-label="${escapeHtml(item.summary)}${score===null?"":", índice "+score+" de 100"}" style="--journal-angle:${angle}deg">
+        ${score===null?"":'<span class="journal-gauge-needle"></span><span class="journal-gauge-hub"></span>'}
+      </div>
+      <div class="journal-gauge-scale"><span>Desfavorável</span><span>Neutro</span><span>Favorável</span></div>
+    </div>
+    <div class="journal-sentiment-body">
+      <div class="journal-sentiment-heading"><h3>Sentimento das notícias</h3><span class="journal-signal journal-signal-${status}">${item.icon} ${item.text}</span></div>
+      <div class="journal-sentiment-result"><strong>${score===null?"—":score}<small>/100</small></strong><span>${item.summary}</span></div>
+      <div class="journal-sentiment-counts">
+        <div class="journal-count-positive"><strong>${positive}</strong><span>Favoráveis</span></div>
+        <div class="journal-count-neutral"><strong>${neutral}</strong><span>Neutras</span></div>
+        <div class="journal-count-negative"><strong>${negative}</strong><span>Desfavoráveis</span></div>
+      </div>
+      <p class="journal-sentiment-note">${total} notícia(s) recente(s) sem títulos duplicados${partial} · análise automática do título e resumo. Indicador de sentimento, não previsão de preço nem sinal de compra ou venda.</p>
+    </div>`;
+}
 function renderJournalArticle(n){
   const source=escapeHtml(n.source||"CriptoPro");
   const title=escapeHtml(n.title||"Notícia sem título");
@@ -3866,9 +3910,10 @@ function renderJournalArticle(n){
   const safeUrl=/^https?:\/\//i.test(url)?escapeHtml(url):"";
 
   return `<article class="news-card">
-    <div class="news-source">${source}</div>
+    <div class="journal-article-top"><div class="news-source">${source}</div>${journalSentimentBadge(n.sentiment)}</div>
     <h4>${title}</h4>
     ${description?`<p>${description}</p>`:""}
+    ${n.sentiment?.reason?`<div class="journal-signal-reason">Impacto estimado: ${escapeHtml(n.sentiment.reason)}</div>`:""}
     <div class="news-date">
       ${formatNewsDate(n.publishedAt)}
       ${safeUrl?` · <a class="news-link" href="${safeUrl}" target="_blank" rel="noopener noreferrer">Ler notícia ↗</a>`:""}
@@ -3876,23 +3921,29 @@ function renderJournalArticle(n){
   </article>`;
 }
 
+let journalRefreshGeneration=0;
 async function loadCryptoNews(){
+  const generation=++journalRefreshGeneration;
   const grid=document.getElementById("cryptoNewsGrid");
   const summary=document.getElementById("market7Summary");
   if(!grid)return;
 
+  const sentimentBox=document.getElementById("journalSentiment");
+  if(sentimentBox)sentimentBox.innerHTML='<div class="journal-loading">Atualizando sentimento das notícias...</div>';
   grid.innerHTML='<div class="journal-loading">Atualizando Jornal CriptoPro...</div>';
   if(summary)summary.innerHTML='<div class="journal-loading">Atualizando panorama de 7 dias...</div>';
 
   try{
     const response=await fetch("/api/news/crypto?days=7",{cache:"no-store"});
     const d=await response.json().catch(()=>({}));
+    if(generation!==journalRefreshGeneration)return;
 
-    if(!response.ok || d.success===false){
+    if(!response.ok || d.success!==true){
       throw new Error(d.message||"Não foi possível consultar o Jornal CriptoPro.");
     }
 
     const articles=Array.isArray(d.articles)?d.articles:[];
+    renderJournalSentiment(d.sentiment,d.feedsOk);
     grid.innerHTML=articles.length
       ? articles.slice(0,12).map(renderJournalArticle).join("")
       : '<div class="empty-data">Nenhuma notícia encontrada nos últimos 7 dias.</div>';
@@ -3908,7 +3959,7 @@ async function loadCryptoNews(){
     if(summary){
       summary.innerHTML=marketItems.map(([label,value])=>{
         const n=Number(value);
-        const valid=Number.isFinite(n);
+        const valid=value!==null&&value!==undefined&&Number.isFinite(n);
         const cls=valid && n>=0 ? "pnl-positive" : "pnl-negative";
         const shown=valid
           ? `${n>=0?"+":""}${n.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})}%`
@@ -3925,6 +3976,8 @@ async function loadCryptoNews(){
       updated.textContent="● ATUALIZADO "+new Date(d.updatedAt||Date.now()).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
     }
   }catch(e){
+    if(generation!==journalRefreshGeneration)return;
+    renderJournalSentiment(null,null);
     grid.innerHTML=`<div class="empty-data">Jornal temporariamente indisponível. ${escapeHtml(e.message||"Tente novamente.")}</div>`;
     if(summary){
       summary.innerHTML='<div class="report-box"><span>Status</span><strong>Sem dados</strong></div>';

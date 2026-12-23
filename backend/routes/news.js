@@ -1,6 +1,8 @@
 const express = require("express");
 const {dedupeArticles,classifyArticle,summarizeSentiment}=require("../services/newsSentiment");
 
+const {articleAssetSentiment,summarizeAssetSentiment}=require("../services/newsAssetSentiment");
+
 const router = express.Router();
 
 function decodeEntities(value) {
@@ -144,7 +146,8 @@ router.get("/crypto", async (req, res) => {
       .sort((a,b)=>b.publishedAt-a.publishedAt))
       .slice(0,18);
     const sentiment=summarizeSentiment(articles);
-    articles=articles.map(article=>({...article,sentiment:classifyArticle(article)}));
+    const assetSentiment=summarizeAssetSentiment(articles);
+    articles=articles.map(article=>({...article,sentiment:classifyArticle(article),assets:articleAssetSentiment(article)}));
 
     const symbols = [
       "BTCUSDT",
@@ -176,6 +179,7 @@ router.get("/crypto", async (req, res) => {
         xrp7d: value(marketResults[3])
       },
       sentiment,
+      assetSentiment,
       articles
     });
   } catch (error) {

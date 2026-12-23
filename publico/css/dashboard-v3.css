@@ -566,3 +566,26 @@ html[data-cp-theme="dark"] .operation-item .operation-actions .sell-btn{border-c
   .journal-sentiment-counts>div{flex-direction:column;align-items:center;text-align:center;gap:4px;padding:8px 4px}
 }
 @media(max-width:520px){#cryptoNewsGrid.news-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Sentimento individual dos ativos efetivamente identificados nas manchetes */
+.journal-assets{padding:15px 17px;margin:0 0 14px;border:1px solid var(--line);border-radius:14px;background:var(--soft)}
+.journal-assets-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.journal-assets-head h3{margin:0;color:var(--ink);font-size:15px;font-weight:750}
+.journal-assets-head>span{font-size:11px;color:var(--muted)}
+.journal-asset-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.journal-asset-group{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.journal-asset-group-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 11px;font-size:12px}
+.journal-asset-group-head>span{font-size:11px;font-weight:800;font-variant-numeric:tabular-nums}
+.journal-asset-group-positive .journal-asset-group-head{color:var(--positive);background:var(--positive-bg)}
+.journal-asset-group-negative .journal-asset-group-head{color:var(--negative);background:var(--negative-bg)}
+.journal-asset-group-neutral .journal-asset-group-head{color:var(--brand-text);background:var(--brand-soft)}
+.journal-asset-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px 12px;padding:9px 11px;border-top:1px solid var(--line)}
+.journal-asset-name{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 7px;min-width:0;overflow-wrap:anywhere}
+.journal-asset-name strong{font-size:13px;color:var(--ink)}
+.journal-asset-name span{font-size:11px;color:var(--muted)}
+.journal-asset-votes{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
+.journal-asset-detail{flex-basis:100%;font-size:10px;color:var(--muted)}
+.journal-asset-empty{padding:10px 11px;color:var(--muted);font-size:11px;line-height:1.4}
+.journal-article-assets{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-top:9px}
+.journal-article-assets>span:first-child{font-size:11px;font-weight:600;color:var(--muted)}
+@media(max-width:720px){.journal-assets{padding:12px}.journal-asset-groups{grid-template-columns:minmax(0,1fr)}}

@@ -878,7 +878,7 @@ select.plan-locked{
 .robot-strategy-tab[data-strategy="avancado"]{border-color:rgba(177,105,255,.48)}
 .robot-strategy-tab[data-strategy="elite"]{border-color:rgba(255,112,112,.48)}
 </style>
-<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261223-4">
+<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261223-5">
 </head>
 
 <body>
@@ -1137,6 +1137,9 @@ select.plan-locked{
   </div>
   <div id="journalSentiment" class="journal-sentiment" aria-live="polite">
     <div class="journal-loading">Calculando o sentimento das notícias...</div>
+  </div>
+  <div id="journalAssetSentiment" class="journal-assets" aria-live="polite">
+    <div class="journal-loading">Identificando moedas nas notícias...</div>
   </div>
   <div id="market7Summary" class="market7">
     <div class="journal-loading">Carregando panorama de 7 dias...</div>
@@ -3902,6 +3905,39 @@ function renderJournalSentiment(data,feedsOk){
       <p class="journal-sentiment-note">${total} notícia(s) recente(s) sem títulos duplicados${partial} · análise automática do título e resumo. Indicador de sentimento, não previsão de preço nem sinal de compra ou venda.</p>
     </div>`;
 }
+function renderJournalAssets(data){
+  const el=document.getElementById("journalAssetSentiment");if(!el)return;
+  const assets=Array.isArray(data?.assets)?data.assets:[];
+  const count=v=>Number.isSafeInteger(Number(v))&&Number(v)>=0?Number(v):0;
+  const groupLabels=[
+    ["positive","↗ Favoráveis"],
+    ["negative","↘ Desfavoráveis"],
+    ["neutral","− Neutras / mistas"]
+  ];
+  const total=count(data?.totalArticles);
+  el.innerHTML=`<div class="journal-assets-head"><h3>Sentimento por moeda</h3><span>${assets.length} moeda(s) identificada(s) em ${total} notícia(s)</span></div>
+    ${assets.length?`<div class="journal-asset-groups">${groupLabels.map(([key,label])=>{
+      const items=assets.filter(a=>(a.label==="positive"||a.label==="negative"?a.label:"neutral")===key);
+      return `<div class="journal-asset-group journal-asset-group-${key}">
+        <div class="journal-asset-group-head"><strong>${label}</strong><span>${items.length}</span></div>
+        ${items.length?items.map(a=>`<div class="journal-asset-row">
+          <div class="journal-asset-name"><strong>${escapeHtml(a.symbol)}</strong><span>${escapeHtml(a.name)}</span></div>
+          <div class="journal-asset-votes" aria-label="${count(a.positive)} favoráveis, ${count(a.negative)} desfavoráveis, ${count(a.neutral)} neutras">
+            <span class="journal-count-positive" title="Notícias favoráveis">↗ ${count(a.positive)}</span><span class="journal-count-negative" title="Notícias desfavoráveis">↘ ${count(a.negative)}</span><span class="journal-count-neutral" title="Notícias neutras">− ${count(a.neutral)}</span>
+          </div>
+          ${count(a.total)===1?'<small class="journal-asset-detail">Apenas 1 notícia</small>':a.mixed?'<small class="journal-asset-detail">Há sinais divergentes</small>':""}
+        </div>`).join(""):'<div class="journal-asset-empty">Nenhuma moeda nesta categoria.</div>'}
+      </div>`;
+    }).join("")}</div>`:`<div class="journal-asset-empty">${data?"Nenhuma moeda identificada nas notícias recentes.":"Análise por moeda indisponível."}</div>`}
+    <p class="journal-sentiment-note">Até ${count(data?.sampleLimit)||12} notícias recentes sem títulos duplicados. Apenas ativos identificados no título/resumo; as cores indicam o impacto estimado das notícias, não uma recomendação de compra ou venda.</p>`;
+}
+function renderArticleAssets(assets){
+  if(!Array.isArray(assets)||!assets.length)return "";
+  return `<div class="journal-article-assets"><span>Moedas citadas:</span>${assets.map(a=>{
+    const label=a.label==="positive"||a.label==="negative"?a.label:"neutral";
+    return `<span class="journal-signal journal-signal-${label}" title="${escapeHtml(a.reason||"Impacto estimado")}">${escapeHtml(a.symbol)} · ${JOURNAL_LABELS[label].text}</span>`;
+  }).join("")}</div>`;
+}
 function renderJournalArticle(n){
   const source=escapeHtml(n.source||"CriptoPro");
   const title=escapeHtml(n.title||"Notícia sem título");
@@ -3913,6 +3949,7 @@ function renderJournalArticle(n){
     <div class="journal-article-top"><div class="news-source">${source}</div>${journalSentimentBadge(n.sentiment)}</div>
     <h4>${title}</h4>
     ${description?`<p>${description}</p>`:""}
+    ${renderArticleAssets(n.assets)}
     ${n.sentiment?.reason?`<div class="journal-signal-reason">Impacto estimado: ${escapeHtml(n.sentiment.reason)}</div>`:""}
     <div class="news-date">
       ${formatNewsDate(n.publishedAt)}
@@ -3929,6 +3966,8 @@ async function loadCryptoNews(){
   if(!grid)return;
 
   const sentimentBox=document.getElementById("journalSentiment");
+  const assetBox=document.getElementById("journalAssetSentiment");
+  if(assetBox)assetBox.innerHTML='<div class="journal-loading">Atualizando sentimento por moeda...</div>';
   if(sentimentBox)sentimentBox.innerHTML='<div class="journal-loading">Atualizando sentimento das notícias...</div>';
   grid.innerHTML='<div class="journal-loading">Atualizando Jornal CriptoPro...</div>';
   if(summary)summary.innerHTML='<div class="journal-loading">Atualizando panorama de 7 dias...</div>';
@@ -3944,6 +3983,7 @@ async function loadCryptoNews(){
 
     const articles=Array.isArray(d.articles)?d.articles:[];
     renderJournalSentiment(d.sentiment,d.feedsOk);
+    renderJournalAssets(d.assetSentiment);
     grid.innerHTML=articles.length
       ? articles.slice(0,12).map(renderJournalArticle).join("")
       : '<div class="empty-data">Nenhuma notícia encontrada nos últimos 7 dias.</div>';
@@ -3978,6 +4018,7 @@ async function loadCryptoNews(){
   }catch(e){
     if(generation!==journalRefreshGeneration)return;
     renderJournalSentiment(null,null);
+    renderJournalAssets(null);
     grid.innerHTML=`<div class="empty-data">Jornal temporariamente indisponível. ${escapeHtml(e.message||"Tente novamente.")}</div>`;
     if(summary){
       summary.innerHTML='<div class="report-box"><span>Status</span><strong>Sem dados</strong></div>';

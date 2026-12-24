@@ -1,0 +1,60 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const {normalizeMarkets,normalizeTicker,normalizeCandles,normalizeBook,createMarketData}=require('../backend/services/spotMarketData');
+const {validateBuy,orderPayload,normalizeStatus,createTrader}=require('../backend/services/spotMarketOrders');
+const exs=['binance','bybit','okx','kucoin','bitget'];
+const raw={
+  binance:{symbols:[{symbol:'ETHBTC',baseAsset:'ETH',quoteAsset:'BTC',status:'TRADING',isSpotTradingAllowed:true,orderTypes:['LIMIT','MARKET'],quoteOrderQtyMarketAllowed:true,quoteAssetPrecision:8,filters:[{filterType:'LOT_SIZE',stepSize:'0.001',minQty:'0.001',maxQty:'1000'},{filterType:'PRICE_FILTER',tickSize:'0.000001',minPrice:'0.000001',maxPrice:'1000'},{filterType:'MIN_NOTIONAL',minNotional:'0.0001',applyToMarket:true}]}]},
+  bybit:{list:[{symbol:'ETHBTC',baseCoin:'ETH',quoteCoin:'BTC',status:'Trading',lotSizeFilter:{basePrecision:'0.001',quotePrecision:'0.000001',minOrderQty:'0.001',minOrderAmt:'0.0001',maxLimitOrderQty:'1000'},priceFilter:{tickSize:'0.000001'}}]},
+  okx:[{instId:'ETH-BTC',baseCcy:'ETH',quoteCcy:'BTC',instType:'SPOT',state:'live',lotSz:'0.001',tickSz:'0.000001',minSz:'0.001',maxLmtSz:'1000'}],
+  kucoin:[{symbol:'ETH-BTC',baseCurrency:'ETH',quoteCurrency:'BTC',enableTrading:true,baseIncrement:'0.001',quoteIncrement:'0.000001',priceIncrement:'0.000001',minFunds:'0.0001',baseMinSize:'0.001',baseMaxSize:'1000'}],
+  bitget:[{symbol:'ETHBTC',baseCoin:'ETH',quoteCoin:'BTC',status:'online',pricePrecision:'6',quantityPrecision:'3',quotePrecision:'6',minTradeAmount:'0.001',maxTradeAmount:'1000'}]
+};
+test('all five catalog adapters preserve non-USDT pairs and per-venue exact symbols',()=>{
+  for(const ex of exs){const [m]=normalizeMarkets(ex,raw[ex]);assert.equal(m.base,'ETH');assert.equal(m.quote,'BTC');assert.equal(m.id,['okx','kucoin'].includes(ex)?'ETH-BTC':'ETHBTC');assert.equal(m.tick,'0.000001');assert.equal(m.step,'0.001');assert.equal(m.limit,true);assert.equal(m.market,true);}
+});
+test('Binance nontrading or disabled Spot markets excluded, market purchase support checked',()=>{
+ const m=raw.binance.symbols[0];assert.equal(normalizeMarkets('binance',{symbols:[{...m,status:'BREAK'},{...m,isSpotTradingAllowed:false}]}).length,0);
+ assert.equal(normalizeMarkets('binance',{symbols:[{...m,quoteOrderQtyMarketAllowed:false} ]})[0].market,false);
+});
+test('candles use real quote precision, correct KuCoin field order and reject invalid rows',()=>{
+ const regular=[['1700000120000','0.00000388','0.00000399','0.00000380','0.00000391','1234'],['1700000060000','0.00000382','0.00000390','0.00000380','0.00000388','122']];
+ for(const ex of exs){const src=ex==='kucoin'?regular.map(x=>[String(Number(x[0])/1000),x[1],x[4],x[2],x[3],x[5]]):regular;const r=normalizeCandles(ex,ex==='bybit'?{list:src}:src);assert.equal(r[0].time,1700000060);assert.equal(r[1].close,'0.00000391');assert.equal(r[1].high,'0.00000399');}
+ assert.throws(()=>normalizeCandles('binance',[[1700000000000,'1','1','2','1','3']]),/Candles/);
+});
+test('books sorted correctly, positive actual order levels only',()=>{
+ const book={asks:[['30','1'],['20','2'],['1','0']],bids:[['10','1'],['15','2']]};
+ for(const ex of exs){const b=normalizeBook(ex,ex==='bybit'?{a:book.asks,b:book.bids}:ex==='okx'?[book]:book);assert.deepEqual(b.asks.map(x=>x[0]),['20','30']);assert.equal(b.bids[0][0],'15');}
+});
+test('market and limit validation all exchanges uses native quote currency, never base spend',()=>{
+ for(const ex of exs){const m=normalizeMarkets(ex,raw[ex])[0];const market=validateBuy(m,{type:'MARKET',budget:'0.01'},'0.02','0.05');assert.equal(market.budget,'0.01');assert.equal(market.quantity,'0.2');assert.equal(market.quote,'BTC');const limit=validateBuy(m,{type:'LIMIT',price:'0.045',quantity:'0.2'},'0.02','0.05');assert.equal(limit.budget,'0.009');assert.equal(limit.quantity,'0.2');assert.throws(()=>validateBuy(m,{type:'MARKET',budget:'0.021'},'0.02','0.05'),/insuficiente/);assert.throws(()=>validateBuy(m,{type:'LIMIT',price:'0.0450001',quantity:'0.2'},'0.02','0.05'),/incremento/);assert.throws(()=>validateBuy(m,{type:'LIMIT',price:'0.045',quantity:'0.2001'},'0.02','0.05'),/incremento/);}
+});
+test('order payloads use native quote amount for MARKET and base quantity for LIMIT; no leverage',()=>{
+ const id='cpb'+'a'.repeat(28);
+ for(const ex of exs){const m=normalizeMarkets(ex,raw[ex])[0],v=validateBuy(m,{type:'MARKET',budget:'0.01'},'0.02','0.05'),[path,b]=orderPayload(ex,v,id);
+ assert.match(path,/order/i);assert.equal(b.quoteOrderQty??b.qty??b.sz??b.funds??b.size,'0.01');assert.equal(b.symbol??b.instId,m.id);if(ex==='bybit')assert.equal(b.isLeverage,0);if(ex==='okx')assert.equal(b.tdMode,'cash');const [,l]=orderPayload(ex,validateBuy(m,{type:'LIMIT',price:'0.045',quantity:'0.2'},'0.02','0.05'),id);assert.equal(l.quantity??l.qty??l.sz??l.size,'0.2');}
+});
+test('timeout or duplicate after POST is ambiguous and never retried',async()=>{
+ let calls=0;const t=createTrader('binance',{key:'test-key',secret:'test-secret'},{fetcher:async()=>{calls++;throw Error('timeout');}});
+ const v=validateBuy(normalizeMarkets('binance',raw.binance)[0],{type:'MARKET',budget:'0.01'},'0.02','0.05');
+ await assert.rejects(()=>t.place(v,'cpb'+'a'.repeat(28)),e=>e.unknown===true);assert.equal(calls,1);
+ const dup=createTrader('binance',{key:'x',secret:'y'},{fetcher:async()=>({ok:false,status:400,json:async()=>({code:-2010,msg:'Duplicate order sent.'})})});
+ await assert.rejects(()=>dup.place(v,'cpb'+'b'.repeat(28)),e=>e.unknown===true);
+});
+test('ack is not a fill, lookup validates owner-generated ID, side and exact pair',async()=>{
+ const id='cpb'+'a'.repeat(28),v=validateBuy(normalizeMarkets('binance',raw.binance)[0],{type:'MARKET',budget:'0.01'},'0.02','0.05');
+ let calls=0;const t=createTrader('binance',{key:'fake',secret:'fake'},{fetcher:async(url,options)=>{calls++;assert.equal(new URL(url).hostname,'api.binance.com');assert.equal(options.method,'POST');return {ok:true,status:200,json:async()=>({symbol:'ETHBTC',orderId:123,clientOrderId:id})};}});
+ assert.deepEqual(await t.place(v,id),{orderId:'123',state:'ACCEPTED'});assert.equal(calls,1);
+ const d={clientOrderId:id,symbol:'ETHBTC',side:'BUY',orderId:123,status:'FILLED',executedQty:'0.2',cummulativeQuoteQty:'0.01'};
+ assert.equal(normalizeStatus('binance',d,id,'ETHBTC').state,'FILLED');assert.equal(normalizeStatus('binance',{...d,side:'SELL'},id,'ETHBTC'),null);assert.equal(normalizeStatus('binance',{...d,symbol:'ETHUSDT'},id,'ETHBTC'),null);
+});
+test('public market data fetches only known hosts and valid catalog pairs, partial data does not fabricate',async()=>{
+ const urls=[];const fetcher=async url=>{const u=new URL(url);urls.push(u);assert.equal(u.hostname,'api.binance.com');const p=u.pathname;
+ const d=p.endsWith('exchangeInfo')?raw.binance:p.endsWith('ticker/24hr')?(u.searchParams.has('symbol')?{symbol:'ETHBTC',lastPrice:'0.05',priceChangePercent:'1.25'}:[{symbol:'ETHBTC',lastPrice:'0.05',priceChangePercent:'1.25'}]):p.endsWith('klines')?[[1700000000000,'0.05','0.06','0.04','0.05','1']]:p.endsWith('depth')?{asks:[['0.05','2']],bids:[['0.04','1']]}:null;
+ return {ok:d!==null,status:d!==null?200:503,json:async()=>d};};
+ const service=createMarketData({fetcher});
+ const [a,b]=await Promise.all([service.catalog('binance'),service.catalog('binance')]);assert.equal(a[0].ticker.change,1.25);assert.deepEqual(a,b);assert.equal(urls.filter(x=>x.pathname.endsWith('exchangeInfo')).length,1);
+ const snapshot=await service.snapshot('binance','ETHBTC','15m');assert.equal(snapshot.candles[0].close,'0.05');assert.equal(snapshot.trades,null);assert.equal(snapshot.book.asks[0][0],'0.05');
+ const fresh=await service.ticker('binance','ETHBTC',{fresh:true});assert.equal(fresh.last,'0.05');assert.ok(urls.some(x=>x.searchParams.get('symbol')==='ETHBTC'&&x.pathname.endsWith('ticker/24hr')));
+ await assert.rejects(()=>service.snapshot('binance','BADPAIR','15m'),/não disponível/);await assert.rejects(()=>service.snapshot('binance','ETHBTC','1x'),/Período/);
+});
+test('unknown ticker values do not get zero or green percent',()=>{const t=normalizeTicker('binance',[{symbol:'ETHBTC',lastPrice:'0.05'}]).get('ETHBTC');assert.equal(t.change,null);assert.equal(t.volume,null);});

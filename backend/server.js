@@ -624,6 +624,7 @@ app.use(["/api/binance", "/api/panel", "/api/robot"], authMiddleware);
 app.use("/api/auth", authRoutes);
 app.use("/api/binance", binanceRoutes);
 app.use("/api/panel/exchanges", require("./routes/exchanges"));
+app.use("/api/panel/spot-market", require("./routes/spotMarket"));
 app.use("/api/panel/insights", require("./routes/insights"));
 app.use("/api/panel", panelRoutes);
 app.use("/api/subscription", subscriptionRoutes);

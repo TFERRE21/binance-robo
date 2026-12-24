@@ -1,0 +1,126 @@
+'use strict';
+const crypto=require('node:crypto');
+const {HOSTS,validExchange,safe}=require('./spotMarketData');
+const {signed,createSpot}=require('./externalSpot');
+const SCALE=10n**18n;
+function decimal(v,label='Valor'){
+  const s=String(v??'').trim().replace(',','.');
+  if(!/^\d{1,30}(?:\.\d{1,18})?$/.test(s))throw safe(label+' inválido (use número decimal positivo).');
+  const [a,b='']=s.split('.');return BigInt(a)*SCALE+BigInt(b.padEnd(18,'0'));
+}
+function text(n){const f=(n%SCALE).toString().padStart(18,'0').replace(/0+$/,'');return String(n/SCALE)+(f?'.'+f:'');}
+function plainNumber(v){
+  if(!Number.isFinite(Number(v))||Number(v)<0)throw safe('Saldo Spot inválido.');
+  const s=String(v);if(!/e/i.test(s))return s;
+  const [mantissa,power]=s.toLowerCase().split('e'),[a,b='']=mantissa.split('.'),digits=a+b,pos=a.length+Number(power);
+  return pos<=0?'0.'+'0'.repeat(-pos)+digits:pos>=digits.length?digits+'0'.repeat(pos-digits.length):digits.slice(0,pos)+'.'+digits.slice(pos);
+}
+function positive(v,l){const x=decimal(v,l);if(x<=0n)throw safe(l+' deve ser maior que zero.');return x;}
+function bound(n,min,max,label){if(min&&decimal(min,label)>0n&&n<decimal(min,label))throw safe(label+' mínimo: '+min+'.');if(max&&decimal(max,label)>0n&&n>decimal(max,label))throw safe(label+' máximo: '+max+'.');}
+function step(n,t,label){if(t&&decimal(t,label)>0n&&n%decimal(t,label)!==0n)throw safe(label+' deve respeitar o incremento de '+t+'.');}
+function validateBuy(m,input,balance,ticker){
+  if(!m||!input||!['MARKET','LIMIT'].includes(input.type))throw safe('Selecione um tipo de ordem Spot válido.');
+  const last=positive(ticker,'Cotação'),free=decimal(balance,'Saldo livre');
+  const limit=input.type==='LIMIT';
+  if(limit&&!m.limit||!limit&&!m.market)throw safe('Tipo de ordem indisponível neste par.');
+  let price,qty,cost;
+  if(limit){
+    price=positive(input.price,'Preço limite');qty=positive(input.quantity,'Quantidade');
+    step(price,m.tick,'Preço');bound(price,m.minPrice,m.maxPrice,'Preço');
+    step(qty,m.step,'Quantidade');bound(qty,m.minQty,m.maxQty,'Quantidade');
+    cost=(qty*price+SCALE-1n)/SCALE;bound(cost,m.minCost,m.maxCost,'Valor da ordem');
+  }else{
+    cost=positive(input.budget,'Valor da compra');step(cost,m.quoteStep,'Valor da compra');
+    bound(cost,m.minMarketCost,m.maxMarketCost,'Valor da compra');
+    qty=cost*SCALE/last;const quantum=decimal(m.step,'Incremento');if(quantum>0n)qty-=qty%quantum;
+    // Estimate only. The venue applies its actual market quantity/notional filters at execution.
+    if(qty<=0n)throw safe('Valor abaixo de uma unidade negociável.');
+    bound(qty,m.marketMinQty||m.minQty,m.marketMaxQty,'Quantidade estimada');
+  }
+  if(cost>free)throw safe('Saldo livre de '+m.quote+' insuficiente. Nenhuma ordem enviada.');
+  return {type:input.type,side:'BUY',symbol:m.id,base:m.base,quote:m.quote,budget:text(cost),quantity:text(qty),price:limit?text(price):null,last:text(last)};
+}
+function orderPayload(ex,v,id){
+  if(!validExchange(ex)||!/^cpb[a-f0-9]{28}$/.test(id)||!v||v.side!=='BUY'||!['MARKET','LIMIT'].includes(v.type))throw safe('Ordem inválida.');
+  const l=v.type==='LIMIT',symbol=v.symbol,q=l?v.quantity:v.budget;
+  if(ex==='binance')return ['/api/v3/order',{symbol,side:'BUY',type:v.type,newClientOrderId:id,newOrderRespType:'ACK',...(l?{quantity:q,price:v.price,timeInForce:'GTC'}:{quoteOrderQty:q})}];
+  if(ex==='bybit')return ['/v5/order/create',{category:'spot',symbol,side:'Buy',orderType:l?'Limit':'Market',qty:q,isLeverage:0,orderLinkId:id,...(l?{price:v.price,timeInForce:'GTC'}:{marketUnit:'quoteCoin',slippageToleranceType:'Percent',slippageTolerance:'0.5'})}];
+  if(ex==='okx')return ['/api/v5/trade/order',{instId:symbol,tdMode:'cash',side:'buy',ordType:l?'limit':'market',sz:q,clOrdId:id,...(l?{px:v.price}:{tgtCcy:'quote_ccy',banAmend:true})}];
+  if(ex==='kucoin')return ['/api/v1/hf/orders',{symbol,side:'buy',type:l?'limit':'market',clientOid:id,...(l?{size:q,price:v.price,timeInForce:'GTC'}:{funds:q})}];
+  return ['/api/v2/spot/trade/place-order',{symbol,side:'buy',orderType:l?'limit':'market',force:'gtc',size:q,clientOid:id,...(l?{price:v.price}:{})}];
+}
+function signedBinance(creds,path,method,params,now){
+  const q=new URLSearchParams({...params,timestamp:String(now),recvWindow:'5000'}).toString();
+  const data=q+'&signature='+crypto.createHmac('sha256',creds.secret).update(q).digest('hex');
+  return {url:HOSTS.binance+path+(method==='POST'?'':'?'+data),options:{method,headers:{Accept:'application/json','X-MBX-APIKEY':creds.key,...(method==='POST'?{'Content-Type':'application/x-www-form-urlencoded'}:{})},...(method==='POST'?{body:data}:{}),redirect:'error',signal:AbortSignal.timeout(12000)}};
+}
+const unknown=()=>Object.assign(new Error('Envio sem confirmação. Consulte a ordem pelo identificador; não houve reenvio.'),{safe:true,status:502,unknown:true});
+function normalizeStatus(ex,d,id,symbol){
+  if(!d)return null;
+  let client,market,side,oid,state,filled,spent;
+  if(ex==='binance'){({clientOrderId:client,symbol:market,side,orderId:oid,status:state,executedQty:filled,cummulativeQuoteQty:spent}=d);state=({NEW:'OPEN',PARTIALLY_FILLED:'PARTIAL',FILLED:'FILLED',CANCELED:'CANCELLED',EXPIRED:'CANCELLED',EXPIRED_IN_MATCH:'CANCELLED',REJECTED:'REJECTED',PENDING_CANCEL:'OPEN'})[state];}
+  else if(ex==='bybit'){({orderLinkId:client,symbol:market,side,orderId:oid,orderStatus:state,cumExecQty:filled,cumExecValue:spent}=d);state=({New:'OPEN',PartiallyFilled:'PARTIAL',Filled:'FILLED',Cancelled:'CANCELLED',PartiallyFilledCanceled:'CANCELLED',Rejected:'REJECTED',Deactivated:'CANCELLED'})[state];}
+  else if(ex==='okx'){({clOrdId:client,instId:market,side,ordId:oid,state,accFillSz:filled}=d);spent=Number(filled)>0?String(Number(filled)*Number(d.avgPx)):filled==='0'?'0':null;state=({live:'OPEN',partially_filled:'PARTIAL',filled:'FILLED',canceled:'CANCELLED',mmp_canceled:'CANCELLED'})[state];}
+  else if(ex==='kucoin'){({clientOid:client,symbol:market,side,id:oid,dealSize:filled,dealFunds:spent}=d);state=d.active===true||d.isActive===true?(Number(filled)>0?'PARTIAL':'OPEN'):d.active===false||d.isActive===false||d.inOrderBook===false&&d.status==='done'?(d.cancelExist?'CANCELLED':'FILLED'):null;}
+  else{({clientOid:client,symbol:market,side,orderId:oid,status:state,baseVolume:filled,quoteVolume:spent}=d);state=({live:'OPEN',partially_filled:'PARTIAL',filled:'FILLED',cancelled:'CANCELLED'})[state];}
+  if(String(client)!==id||market!==symbol||String(side).toUpperCase()!=='BUY'||!oid||!state)return null;
+  const value=x=>x!==null&&x!==undefined&&x!==''&&Number.isFinite(Number(x))&&Number(x)>=0?String(x):null;
+  return {orderId:String(oid),state,filled:value(filled),spent:value(spent)};
+}
+function createTrader(ex,creds,{fetcher=fetch,now=()=>Date.now()}={}){
+  if(!validExchange(ex))throw safe('Corretora inválida.');
+  const ext=ex==='binance'?null:createSpot(ex,creds,{fetcher,now});
+  async function request(path,method,params={},mutation=false){
+    const signedReq=ex==='binance'?signedBinance(creds,path,method,params,now()):signed(ex,creds,path+(method!=='POST'&&Object.keys(params).length?'?'+new URLSearchParams(params):''),method,method==='POST'?params:undefined,now());
+    let r,d;
+    try{r=await fetcher(signedReq.url,signedReq.options);d=await r.json();}catch(_){throw mutation?unknown():safe('Consulta à corretora indisponível.',503);}
+    const code=String(ex==='binance'?d?.code??0:ex==='bybit'?d?.retCode:d?.code);
+    const good=ex==='binance'?'0':({bybit:'0',okx:'0',kucoin:'200000',bitget:'00000'})[ex];
+    if(!r.ok||code!==good){
+      // A transport timeout, duplicate identifier, matching-engine timeout or rate limit
+      // is never assumed to mean the order did not reach the exchange.
+      const definite=ex==='binance'?r.status===400&&!/duplicate|timeout|unknown/i.test(String(d?.msg||''))&&['-1013','-1100','-1102','-1111','-1121','-2010','-2015','-1021'].includes(code):r.status<500&&r.status!==408&&r.status!==429&&code!==good&&/insufficient|invalid (?:price|size|quantity)|minimum|not enough|permission|余额不足/i.test(String(d?.msg||d?.retMsg||''));
+      if(mutation&&!definite)throw unknown();
+      throw safe('A corretora recusou a solicitação (código '+(/^[A-Za-z0-9_-]{1,20}$/.test(code)?code:r.status)+'). Revise saldo, permissões e limites.',mutation?400:503);
+    }
+    return ex==='binance'?d:ex==='bybit'?d.result:d.data;
+  }
+  async function balances(m){
+    if(ext){await ext.permissions();const [base,quote]=await Promise.all([ext.free(m.base),ext.free(m.quote)]);return {base:plainNumber(base),quote:plainNumber(quote)};}
+    const d=await request('/api/v3/account','GET');
+    if(d.canTrade!==true||d.accountType&&d.accountType!=='SPOT'||Array.isArray(d.permissions)&&!d.permissions.includes('SPOT'))throw safe('API Binance sem permissão Spot para negociar.');
+    if(!Array.isArray(d.balances))throw safe('Saldo Spot não verificável.',503);
+    const read=a=>{const v=d.balances.find(x=>x.asset===a)?.free??'0';decimal(v,'Saldo Spot');return String(v);};
+    return {base:read(m.base),quote:read(m.quote)};
+  }
+  async function place(v,id){
+    const [path,body]=orderPayload(ex,v,id);
+    const d=await request(path,'POST',body,true);
+    if(ex==='okx'&&String(d?.[0]?.sCode)!=='0'){
+      if(/insufficient|invalid|minimum|not enough|permission/i.test(String(d?.[0]?.sMsg||'')))throw safe('OKX recusou a ordem. Revise saldo e limites.');
+      throw unknown();
+    }
+    const oid=ex==='okx'?d?.[0]?.ordId:d?.orderId;
+    if(!oid)throw unknown();
+    return {orderId:String(oid),state:'ACCEPTED'};
+  }
+  async function lookup(symbol,id){
+    let d;
+    if(ex==='binance')d=await request('/api/v3/order','GET',{symbol,origClientOrderId:id});
+    else if(ex==='bybit'){
+      const args={category:'spot',symbol,orderLinkId:id};d=(await request('/v5/order/realtime','GET',args))?.list?.[0];if(!d)d=(await request('/v5/order/history','GET',args))?.list?.[0];
+    }else if(ex==='okx')d=(await request('/api/v5/trade/order','GET',{instId:symbol,clOrdId:id}))?.[0];
+    else if(ex==='kucoin')d=await request('/api/v1/hf/orders/client-order/'+id,'GET',{symbol});
+    else d=(await request('/api/v2/spot/trade/orderInfo','GET',{clientOid:id}))?.[0];
+    const result=normalizeStatus(ex,d,id,symbol);if(!result)throw safe('Ordem ainda não conciliada. Confira na corretora antes de tentar novamente.',409);return result;
+  }
+  async function cancel(symbol,id){
+    if(ex==='binance')return request('/api/v3/order','DELETE',{symbol,origClientOrderId:id},true);
+    if(ex==='bybit')return request('/v5/order/cancel','POST',{category:'spot',symbol,orderLinkId:id},true);
+    if(ex==='okx'){const d=await request('/api/v5/trade/cancel-order','POST',{instId:symbol,clOrdId:id},true);if(String(d?.[0]?.sCode)!=='0')throw unknown();return d;}
+    if(ex==='kucoin')return request('/api/v1/hf/orders/client-order/'+id,'DELETE',{symbol},true);
+    return request('/api/v2/spot/trade/cancel-order','POST',{symbol,clientOid:id},true);
+  }
+  return {balances,place,lookup,cancel};
+}
+module.exports={decimal,text,validateBuy,orderPayload,normalizeStatus,createTrader};

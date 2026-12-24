@@ -878,7 +878,7 @@ select.plan-locked{
 .robot-strategy-tab[data-strategy="avancado"]{border-color:rgba(177,105,255,.48)}
 .robot-strategy-tab[data-strategy="elite"]{border-color:rgba(255,112,112,.48)}
 </style>
-<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261223-7">
+<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261224-1">
 </head>
 
 <body>
@@ -2384,7 +2384,11 @@ async function renderOperation(assets){
           <div class="operation-live-head">
             <div>
               <div class="operation-label">${escapeHtml(op.symbol)} · POSIÇÃO ABERTA</div>
-              <div class="operation-live-price" data-live-price>${spotPriceUSDT(op.currentPrice)}</div>
+              <div class="operation-live-quote">
+                <div class="operation-live-price" data-live-price>${spotPriceUSDT(op.currentPrice)}</div>
+                <span class="operation-market-variation market-variation-unavailable" data-market-variation title="Variação de mercado nas últimas 24 horas, Binance Spot"><strong data-market-pct>—</strong><small>24h</small></span>
+              </div>
+              <div class="operation-market-detail" data-market-detail>Consultando variação de mercado…</div>
             </div>
             <div class="operation-live-time" data-live-time>Atualizado agora</div>
           </div>
@@ -2429,9 +2433,60 @@ async function renderOperation(assets){
   }
 
   container.innerHTML=`<div class="operation-grid">${cards.join("")}</div>`;
+  void refreshPositionMarketVariations();
 
   // Mantém o gráfico principal sincronizado com as posições abertas.
   await refreshOpenOperationChartFromCards();
+}
+
+// 24h is the pair's market move, not the user's return from their entry.
+let positionMarketRequest=null;
+function renderPositionMarketVariation(card,ticker){
+  const badge=card.querySelector("[data-market-variation]");
+  const pct=card.querySelector("[data-market-pct]");
+  const detail=card.querySelector("[data-market-detail]");
+  if(!badge||!pct||!detail)return;
+  const valid=ticker?.status==="available"&&typeof ticker.priceChangePercent==="number"&&Number.isFinite(ticker.priceChangePercent)&&typeof ticker.priceChange==="number"&&Number.isFinite(ticker.priceChange);
+  badge.classList.remove("market-variation-positive","market-variation-negative","market-variation-neutral","market-variation-unavailable");
+  const time=new Date(ticker?.observedAt??NaN);
+  const updated=Number.isFinite(time.getTime())?" · "+time.toLocaleTimeString("pt-BR"):"";
+  if(!valid){
+    badge.classList.add("market-variation-unavailable");
+    pct.textContent="—";
+    badge.title="Variação de mercado indisponível";
+    detail.textContent="Variação 24h indisponível";
+    return;
+  }
+  const change=ticker.priceChangePercent,delta=ticker.priceChange;
+  badge.classList.add(change>0?"market-variation-positive":change<0?"market-variation-negative":"market-variation-neutral");
+  pct.textContent=(change>0?"↗ +":change<0?"↘ ":"")+change.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:3})+"%";
+  const quoteDelta=(delta>0?"+":"")+delta.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:18});
+  const symbol=String(card.getAttribute("data-operation-card")||"");
+  const quote=symbol.endsWith("USDT")?" USDT":" (moeda de cotação)";
+  detail.textContent="Variação 24h: "+quoteDelta+quote;
+  badge.title="Binance Spot · últimas 24 horas"+updated+" · não é o retorno da posição";
+}
+async function refreshPositionMarketVariations(){
+  if(!selectedAccountId||positionMarketRequest)return;
+  const account=String(selectedAccountId);
+  const cards=[...document.querySelectorAll("[data-operation-card]")];
+  const symbols=[...new Set(cards.map(c=>c.getAttribute("data-operation-card")).filter(s=>typeof s==="string"&&/^[A-Z0-9]{4,24}$/.test(s)))].slice(0,10);
+  if(!symbols.length)return;
+  const request={account};positionMarketRequest=request;
+  let tickers=[];
+  try{
+    const signal=typeof AbortSignal!=="undefined"&&typeof AbortSignal.timeout==="function"?AbortSignal.timeout(15000):undefined;
+    const data=await apiFetch("/api/panel/market/variation?symbols="+encodeURIComponent(symbols.join(",")),{cache:"no-store",signal});
+    if(data.success&&Array.isArray(data.tickers))tickers=data.tickers;
+  }catch(e){console.warn("Variação de mercado:",e);}
+  finally{if(positionMarketRequest===request)positionMarketRequest=null;}
+  if(account!==String(selectedAccountId))return;
+  // renderOperation can replace cards while the request is in flight. Apply
+  // only to current cards whose exact pair was requested.
+  for(const card of document.querySelectorAll("[data-operation-card]")){
+    const symbol=card.getAttribute("data-operation-card");
+    if(symbols.includes(symbol))renderPositionMarketVariation(card,tickers.find(t=>t?.symbol===symbol));
+  }
 }
 
 async function updateOperationRealtime(){
@@ -4648,6 +4703,8 @@ async function init(){
 
   if(operationRealtimeTimer)clearInterval(operationRealtimeTimer);
   operationRealtimeTimer=setInterval(async()=>{
+    // Market variation has its own request and never blocks account updates.
+    void refreshPositionMarketVariations();
     try{
       await updateOperationRealtime();
     }catch(e){

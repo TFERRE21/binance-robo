@@ -653,3 +653,17 @@ a.welcome-portfolio-headline{text-decoration:none;color:var(--brand-text)}
 a.welcome-portfolio-headline:hover{text-decoration:underline}
 .welcome-portfolio-note{display:block;font-size:9px;color:var(--muted);margin-top:2px}
 .welcome-portfolio-news .welcome-portfolio-empty{font-size:11px;color:var(--muted);margin:2px 0 0}
+
+/* Live market change belongs beside the pair's quote, not inside the P/L box. */
+.operation-live-head>div:first-child{min-width:0;flex:1}
+.operation-live-quote{display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px;min-width:0}
+.operation-live-quote .operation-live-price{overflow-wrap:anywhere;min-width:0}
+.operation-market-variation{display:inline-flex;align-items:baseline;gap:5px;white-space:nowrap;border:1px solid transparent;border-radius:7px;padding:3px 7px;font-size:12px;line-height:1.3;font-variant-numeric:tabular-nums}
+.operation-market-variation strong{font-weight:800}
+.operation-market-variation small{font-size:10px;font-weight:650}
+.market-variation-positive{color:var(--positive);background:var(--positive-bg)}
+.market-variation-negative{color:var(--negative);background:var(--negative-bg)}
+.market-variation-neutral,.market-variation-unavailable{color:var(--muted);background:var(--surface);border-color:var(--line)}
+.operation-market-detail{color:var(--muted);font-size:10px;line-height:1.4;margin-top:4px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.operation-live-head>.operation-live-time{flex-shrink:0;text-align:right}
+@media(max-width:430px){.operation-live-head{align-items:flex-start;flex-wrap:wrap}.operation-live-head>div:first-child{flex-basis:100%}.operation-live-head>.operation-live-time{margin-left:auto}}

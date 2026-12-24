@@ -8,6 +8,22 @@ const Binance = require("binance-api-node").default;
 
 const router = express.Router();
 
+// Read-only public market data, independent of order and position requests.
+const {parseMarketSymbols,createPositionMarketService}=require("../services/positionMarket");
+const positionMarket=createPositionMarketService();
+router.get("/market/variation",authMiddleware,async(req,res)=>{
+  const symbols=parseMarketSymbols(req.query.symbols);
+  if(!symbols)return res.status(400).json({success:false,message:"Informe de 1 a 10 pares válidos."});
+  try{
+    const tickers=await positionMarket.get(symbols);
+    res.set("Cache-Control","private, no-store");
+    return res.json({success:true,tickers,windowHours:24,source:"Binance Spot"});
+  }catch{
+    return res.status(503).json({success:false,message:"Variação de mercado indisponível."});
+  }
+});
+
+
 
 // =========================================================
 // OBTER CONTA DO USUÁRIO

@@ -44,6 +44,7 @@ app.use((req, res, next) => {
   const noCache = [
     "/",
     "/index.html",
+    "/mercado.html",
     "/login.html",
     "/offline.html",
     "/dashboard.html",

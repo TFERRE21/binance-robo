@@ -706,3 +706,12 @@ a.welcome-portfolio-headline:hover{text-decoration:underline}
   .operation-position-layout .operation-chart-wrap{height:clamp(300px,46vh,420px)}
   .operation-position-layout .operation-chart-wrap:has(#operationChartTV:empty){height:200px}
 }
+
+/* Direct Market shortcut remains accessible in the app's bottom navigation. */
+@media(max-width:720px){
+  .cp-mobile-ready #cpMobileNav{grid-template-columns:repeat(6,minmax(0,1fr))}
+  #cpMobileNav>a,#cpMobileNav>button{font-size:10px;padding-inline:2px;min-width:0}
+}
+@media(max-width:350px){
+  #cpMobileNav>a,#cpMobileNav>button{font-size:9px}
+}

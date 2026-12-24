@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const root=document.getElementById('spotMarketSection');if(!root)return;
+  if(!localStorage.getItem('token')){location.replace('/login.html');return;}
   const $=id=>document.getElementById(id),el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=String(txt);return n;};
   const show=(id,value)=>{$(id).textContent=value??'—';};
   const notice=(id,message='',error=false,ok=false)=>{const n=$(id);n.textContent=message;n.dataset.error=String(error);n.dataset.ok=String(ok);};
@@ -28,7 +29,7 @@
     const opts={method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},cache:'no-store',signal:AbortSignal.timeout(method==='GET'?20000:90000)};
     if(body!==undefined)opts.body=JSON.stringify(body);
     let r,d;try{r=await fetch(endpoints+path,opts);d=await r.json();}catch(_){throw new Error(method==='GET'?'Conexão indisponível.':'Comunicação não confirmada. Consulte Minhas compras antes de tentar novamente.');}
-    if(r.status===401){location.replace('/login.html');throw new Error('Sessão expirada.');}
+    if(r.status===401){localStorage.removeItem('token');location.replace('/login.html');throw new Error('Sessão expirada.');}
     if(r.status===403&&d.code==='PLAN_REQUIRED'){location.replace('/planos.html');throw new Error('Plano ativo necessário.');}
     if(!r.ok||!d.success){const e=new Error(d.message||'Consulta indisponível.');e.code=d.code;throw e;}return d;
   }
@@ -248,7 +249,7 @@
   function start(){if(state.started)return;state.started=true;void loadAccounts();void loadCatalog(true);}
   if(window.IntersectionObserver){new IntersectionObserver(entries=>{state.visible=entries.some(e=>e.isIntersecting);root.dataset.marketVisible=String(state.visible);if(state.visible){start();if(Date.now()-state.lastSnapshot>7000)void loadSnapshot();}},{rootMargin:'100px'}).observe(root);}
   else{state.visible=true;root.dataset.marketVisible='true';start();}
-  window.addEventListener('hashchange',()=>{if(location.hash==='#spotMarketSection')start();});if(location.hash==='#spotMarketSection')start();
+  start();
   setInterval(()=>{if(state.started&&state.visible&&!document.hidden)void loadSnapshot();if(state.preview&&Date.now()>=state.preview.expires){$('smConfirm').disabled=true;notice('smConfirmationStatus','A prévia expirou. Feche e revise a ordem novamente.',true);}},6000);
   setInterval(()=>{if(state.started&&state.visible&&!document.hidden)void loadCatalog();},15000);
 })();

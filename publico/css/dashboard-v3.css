@@ -667,3 +667,42 @@ a.welcome-portfolio-headline:hover{text-decoration:underline}
 .operation-market-detail{color:var(--muted);font-size:10px;line-height:1.4;margin-top:4px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .operation-live-head>.operation-live-time{flex-shrink:0;text-align:right}
 @media(max-width:430px){.operation-live-head{align-items:flex-start;flex-wrap:wrap}.operation-live-head>div:first-child{flex-basis:100%}.operation-live-head>.operation-live-time{margin-left:auto}}
+
+/* Position workstation: a selected position and actual market chart side by side. */
+.operation-position-head{gap:12px;flex-wrap:wrap}
+.operation-position-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.operation-position-controls label,.operation-position-count{font-size:12px;color:var(--muted)}
+.operation-position-controls #operationChartSelector{min-width:155px;max-width:100%;font-weight:700}
+.operation-position-layout{display:grid;grid-template-columns:minmax(270px,32%) minmax(0,1fr);align-items:start;gap:14px}
+.operation-position-layout>#operationContent{margin:0;padding:0;min-width:0}
+#operationContent .operation-grid{grid-template-columns:minmax(0,1fr)}
+.operation-position-layout .operation-item{min-width:0}
+.operation-position-layout .operation-chart-panel{min-width:0;margin:0;padding:15px;border:1px solid var(--line);border-radius:12px}
+.operation-position-layout .operation-chart-head{gap:10px;flex-wrap:wrap;align-items:flex-start;margin-bottom:12px}
+.operation-chart-heading{min-width:0}
+.operation-position-layout .operation-chart-title{font-size:19px;font-weight:800;letter-spacing:-.4px}
+.operation-position-layout .operation-chart-controls{justify-content:flex-start;margin:0}
+.operation-chart-fit,.operation-chart-retry{min-height:34px;font-size:11px;padding:6px 9px}
+.operation-chart-quote{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:11px;padding:0 2px}
+.operation-position-layout .operation-chart-price{text-align:left;line-height:1.25;font-size:23px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;min-width:0}
+.operation-position-layout .operation-chart-price .operation-chart-currency{display:inline;font-size:12px;margin:0;font-weight:650}
+.operation-chart-ohlc{display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 10px;font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
+.operation-chart-ohlc b{color:var(--ink);font-weight:650}
+.operation-position-layout .operation-chart-wrap{height:clamp(360px,57vh,680px);min-width:0}
+.operation-position-layout .operation-chart-wrap:has(#operationChartTV:empty){height:clamp(220px,32vh,360px)}
+.operation-chart-footer{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:9px}
+.operation-chart-footer .operation-chart-status{margin:0}
+.operation-chart-status[data-state="live"]{color:var(--positive)}
+.operation-chart-status[data-state="stale"]{color:var(--brand-text)}
+.operation-chart-legend{display:flex;gap:8px 15px;align-items:center;flex-wrap:wrap;font-size:10px;color:var(--muted);margin-top:9px;padding-top:9px;border-top:1px solid var(--line)}
+.operation-chart-legend span{display:inline-flex;align-items:center;gap:5px}
+.operation-chart-legend i{display:inline-block;width:13px;height:3px;border-radius:3px}
+.operation-chart-entry-dot{background:#15966c}.operation-chart-current-dot{background:#d6a31c}.operation-chart-sell-dot{background:#c74d60}.operation-chart-trigger-dot{background:#ad6ed8}
+@media(max-width:1120px){.operation-position-layout{grid-template-columns:minmax(245px,35%) minmax(0,1fr)}}
+@media(max-width:760px){
+  .operation-position-layout{grid-template-columns:minmax(0,1fr)}
+  .operation-position-controls{justify-content:flex-start}
+  .operation-position-layout .operation-chart-panel{padding:11px}
+  .operation-position-layout .operation-chart-wrap{height:clamp(300px,46vh,420px)}
+  .operation-position-layout .operation-chart-wrap:has(#operationChartTV:empty){height:200px}
+}

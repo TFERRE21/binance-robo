@@ -11,6 +11,17 @@ const router = express.Router();
 // Read-only public market data, independent of order and position requests.
 const {parseMarketSymbols,createPositionMarketService}=require("../services/positionMarket");
 const positionMarket=createPositionMarketService();
+const {validateCandleQuery,createPositionCandlesService}=require("../services/positionCandles");
+const positionCandles=createPositionCandlesService();
+router.get("/market/candles",authMiddleware,async(req,res)=>{
+  const query=validateCandleQuery(req.query.symbol,req.query.interval);
+  if(!query)return res.status(400).json({success:false,message:"Par ou intervalo inválido."});
+  const data=await positionCandles.get(query.symbol,query.interval);
+  if(!data)return res.status(503).json({success:false,message:"Candles Binance indisponíveis."});
+  res.set("Cache-Control","private, no-store");
+  return res.json({success:true,...data});
+});
+
 router.get("/market/variation",authMiddleware,async(req,res)=>{
   const symbols=parseMarketSymbols(req.query.symbols);
   if(!symbols)return res.status(400).json({success:false,message:"Informe de 1 a 10 pares válidos."});
@@ -194,6 +205,9 @@ async function obterFiltros(
 
     quoteAsset:
       mercado.quoteAsset,
+
+    priceTickSize:
+      mercado.filters.find(filter=>filter.filterType==="PRICE_FILTER")?.tickSize || null,
 
     stepSize:
       numero(
@@ -1195,6 +1209,9 @@ router.get(
           pnlUSDT,
 
           pnlPercentual,
+
+          priceTickSize:
+            filtros.priceTickSize,
 
           minQty:
             filtros.minQty,

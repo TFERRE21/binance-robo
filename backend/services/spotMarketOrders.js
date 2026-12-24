@@ -87,8 +87,8 @@ function createTrader(ex,creds,{fetcher=fetch,now=()=>Date.now()}={}){
   }
   async function balances(m){
     if(ext){await ext.permissions();const [base,quote]=await Promise.all([ext.free(m.base),ext.free(m.quote)]);return {base:plainNumber(base),quote:plainNumber(quote)};}
-    const d=await request('/api/v3/account','GET');
-    if(d.canTrade!==true||d.accountType&&d.accountType!=='SPOT'||Array.isArray(d.permissions)&&!d.permissions.includes('SPOT'))throw safe('API Binance sem permissão Spot para negociar.');
+    const [d,permissions]=await Promise.all([request('/api/v3/account','GET'),request('/sapi/v1/account/apiRestrictions','GET')]);
+    if(d.canTrade!==true||d.accountType&&d.accountType!=='SPOT'||permissions.enableSpotAndMarginTrading!==true)throw safe('API Binance sem permissão Spot para negociar.');
     if(!Array.isArray(d.balances))throw safe('Saldo Spot não verificável.',503);
     const read=a=>{const v=d.balances.find(x=>x.asset===a)?.free??'0';decimal(v,'Saldo Spot');return String(v);};
     return {base:read(m.base),quote:read(m.quote)};

@@ -17,10 +17,10 @@
   }catch(_){location.replace('/login.html');}
 })();
 </script>
-<link rel="stylesheet" href="/css/spot-market.css?v=20261224-2">
+<link rel="stylesheet" href="/css/spot-market.css?v=20261224-3">
 <script defer src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="/js/market-page.js?v=20261224-1"></script>
-<script defer src="/js/spot-market.js?v=20261224-2"></script>
+<script defer src="/js/spot-market.js?v=20261224-3"></script>
 </head>
 <body class="market-page">
 <header class="sm-page-header">
@@ -50,37 +50,46 @@
   </div>
   <div class="sm-status" id="smAccountNotice" role="status"></div>
   <div class="sm-tape" id="smTape" aria-label="Cotações do mercado"><div class="sm-tape-meta"><span class="sm-tape-dot" id="smTapeDot"></span><strong id="smTapeSource">Binance Spot</strong><small id="smTapeTime">Aguardando dados</small></div><div class="sm-tape-window" id="smTapeWindow"><div class="sm-tape-track" id="smTapeTrack"><div class="sm-tape-group" id="smTapeGroup"></div><div class="sm-tape-group" id="smTapeRepeat" aria-hidden="true"></div></div></div><button class="sm-tape-pause" id="smTapePause" type="button" aria-label="Pausar cotações" aria-pressed="false">Ⅱ</button></div>
+  <div class="sm-overview">
+    <article class="sm-card sm-movers"><div class="sm-card-head"><h3>Maiores altas · 24h</h3><button type="button" id="smAllUp" class="sm-text-button">Ver todas</button></div><div id="smTopUp">Consultando...</div></article>
+    <article class="sm-card sm-movers"><div class="sm-card-head"><h3>Maiores baixas · 24h</h3><button type="button" id="smAllDown" class="sm-text-button">Ver todas</button></div><div id="smTopDown">Consultando...</div></article>
+    <article class="sm-card sm-news"><div class="sm-card-head"><h3>Termômetro das notícias</h3><a href="/index.html#dashboardNews">Jornal ↗</a></div><div class="sm-news-core"><div class="sm-gauge"><div class="sm-gauge-arc"></div><i id="smNewsNeedle" hidden></i><strong id="smNewsScore">—</strong></div><div><b id="smNewsLabel">Consultando notícias...</b><div id="smNewsCounts" class="sm-muted"></div><div id="smNewsAsset" class="sm-news-asset">—</div></div></div><small id="smNewsTime" class="sm-muted">Sentimento informativo, não sinal de operação.</small></article>
+  </div>
+  <div id="smFxStatus" class="sm-fx-status" role="status">Consultando conversão em reais...</div>
   <div class="sm-market-grid">
     <aside class="sm-card sm-pair-panel">
       <div class="sm-card-head"><h3>Explorar pares</h3><span id="smCount" class="sm-muted">—</span></div>
-      <input id="smSearch" type="search" placeholder="Buscar moeda ou par" aria-label="Buscar moeda ou par" autocomplete="off" maxlength="60">
-      <div class="sm-filter-row"><select id="smQuote" aria-label="Moeda de cotação"><option value="">Todas as cotações</option></select><select id="smSort" aria-label="Ordenar pares"><option value="name">Nome</option><option value="up">Maiores altas</option><option value="down">Maiores quedas</option></select></div>
-      <label class="sm-fav-filter"><input type="checkbox" id="smOnlyFav"> Somente favoritos</label>
-      <div class="sm-pair-label"><span>Par / cotação</span><span>Último preço · 24h</span></div>
+      <input id="smSearch" type="search" placeholder="Buscar Bitcoin, ETH, PEPE..." aria-label="Buscar moeda ou par" autocomplete="off" maxlength="60">
+      <div class="sm-filter-row"><select id="smQuote" aria-label="Moeda de cotação"><option value="USDT" selected>USDT</option><option value="">Todas as cotações</option></select><select id="smSort" aria-label="Ordenar pares"><option value="cap" selected>Capitalização</option><option value="volume">Volume 24h</option><option value="name">Nome</option><option value="up">Maiores altas</option><option value="down">Maiores quedas</option></select></div>
+      <label class="sm-fav-filter"><input type="checkbox" id="smOnlyFav" autocomplete="off"> Somente favoritos</label>
+      <p id="smCapStatus" class="sm-muted">Consultando capitalização global...</p><div class="sm-pair-label"><span>Par / cotação</span><span>Último preço · 24h</span></div>
       <div id="smPairs" class="sm-pairs" aria-label="Pares disponíveis"><p class="sm-empty">Carregando pares da corretora...</p></div>
       <div class="sm-pages"><button class="sm-btn" id="smPrev" type="button" disabled>Anterior</button><span id="smPage">—</span><button class="sm-btn" id="smNext" type="button" disabled>Próxima</button></div>
     </aside>
     <div class="sm-main-column">
       <article class="sm-card sm-chart-card">
         <div class="sm-pair-header">
-          <div><div class="sm-pair-title"><h3 id="smPairTitle">Selecione um par</h3><button type="button" class="sm-star" id="smFavorite" disabled aria-label="Adicionar aos favoritos">☆</button></div><div class="sm-current"><strong id="smLast">—</strong><span id="smCurrentQuote"></span><span id="smChange" class="sm-change">—</span></div></div>
-          <div class="sm-stats"><div><span>Máxima 24h</span><b id="smHigh">—</b></div><div><span>Mínima 24h</span><b id="smLow">—</b></div><div><span>Volume 24h</span><b id="smVolume">—</b></div></div>
+          <div><div class="sm-pair-title"><h3 id="smPairTitle">Selecione um par</h3><button type="button" class="sm-star" id="smFavorite" disabled aria-label="Adicionar aos favoritos">☆</button></div><div class="sm-current"><strong id="smLast">—</strong><span id="smCurrentQuote"></span><span id="smChange" class="sm-change">—</span></div><div id="smLastBrl" class="sm-brl sm-brl-main">—</div></div>
+          <div class="sm-stats"><div><span>Máxima 24h</span><b id="smHigh">—</b><small id="smHighBrl" class="sm-brl">—</small></div><div><span>Mínima 24h</span><b id="smLow">—</b><small id="smLowBrl" class="sm-brl">—</small></div><div><span>Volume 24h</span><b id="smVolume">—</b><small id="smVolumeBrl" class="sm-brl">—</small></div></div>
         </div>
         <div class="sm-chart-tools"><div id="smPeriods" class="sm-periods" aria-label="Período do gráfico"><button type="button" data-period="1m">1m</button><button type="button" data-period="3m">3m</button><button type="button" data-period="5m">5m</button><button type="button" data-period="15m" aria-pressed="true">15m</button><button type="button" data-period="30m">30m</button><button type="button" data-period="1h">1h</button><button type="button" data-period="4h">4h</button><button type="button" data-period="1d">1D</button></div><button type="button" class="sm-btn" id="smFit">Ajustar zoom</button></div>
+        <div class="sm-indicator-bar"><label><input type="checkbox" id="smMaToggle" checked> Médias móveis</label><span id="smMa7">MA7 —</span><span id="smMa25">MA25 —</span><span id="smMa99">MA99 —</span><button type="button" id="smAnalyze" class="sm-btn sm-ai-btn" disabled>✦ Analisar com IA</button></div>
         <div id="smOhlc" class="sm-ohlc">Abertura — · Máxima — · Mínima — · Fechamento —</div>
-        <div class="sm-chart-holder"><div id="smChart"></div><div id="smChartEmpty" class="sm-chart-empty">Selecione um par para exibir candles reais.</div></div>
+        <div id="smOhlcBrl" class="sm-muted sm-ohlc">—</div><div class="sm-chart-holder"><div id="smChart"></div><div id="smChartEmpty" class="sm-chart-empty">Selecione um par para exibir candles reais.</div></div>
+        <div id="smAnalysis" class="sm-analysis" hidden><div class="sm-card-head"><h3 id="smAnalysisTitle">Análise técnica</h3><button class="sm-btn" type="button" id="smClearAnalysis">Limpar</button></div><p id="smAnalysisStatus" class="sm-muted" role="status"></p><div id="smAnalysisMetrics" class="sm-analysis-grid"></div><p id="smAnalysisText"></p><p class="sm-risk">Cenário hipotético, sem garantia de execução ou lucro. Não é recomendação financeira; nenhuma ordem é enviada.</p></div>
         <div class="sm-chart-foot"><span id="smChartStatus" role="status">Sem cotação</span><span>Candles e volume · horário local</span></div>
       </article>
       <article class="sm-card sm-buy-card">
         <div class="sm-card-head"><div><h3>Comprar <span id="smBuyAsset">Spot</span></h3><p id="smTradeAccount" class="sm-muted">Selecione uma conta cadastrada.</p></div><span class="sm-safe-label">Ordem real</span></div>
-        <div class="sm-balance"><div><span>Disponível para comprar</span><strong id="smQuoteBalance">—</strong></div><div><span>Saldo do ativo</span><strong id="smBaseBalance">—</strong></div><button type="button" class="sm-btn" id="smBalanceRefresh">Atualizar saldo</button></div>
+        <div class="sm-balance"><div><span>Disponível para comprar</span><strong id="smQuoteBalance">—</strong><small id="smQuoteBalanceBrl" class="sm-brl">—</small></div><div><span>Saldo do ativo</span><strong id="smBaseBalance">—</strong><small id="smBaseBalanceBrl" class="sm-brl">—</small></div><button type="button" class="sm-btn" id="smBalanceRefresh">Atualizar saldo</button></div>
         <div class="sm-types" role="group" aria-label="Tipo de compra"><button type="button" data-type="MARKET" aria-pressed="true">A mercado</button><button type="button" data-type="LIMIT" aria-pressed="false">Preço limite</button></div>
         <form id="smBuyForm" autocomplete="off">
-          <div id="smMarketFields"><label>Valor da compra <span class="sm-unit" data-quote></span><input id="smBudget" inputmode="decimal" placeholder="0,00" maxlength="40"></label><div id="smPercentages" class="sm-percentages"><button type="button" data-pct="25">25%</button><button type="button" data-pct="50">50%</button><button type="button" data-pct="75">75%</button><button type="button" data-pct="100">100%</button></div></div>
-          <div id="smLimitFields" class="sm-limit-fields" hidden><label>Preço limite <span class="sm-unit" data-quote></span><input id="smPrice" inputmode="decimal" placeholder="Preço por unidade" maxlength="40"></label><label>Quantidade <span class="sm-unit" data-base></span><input id="smQuantity" inputmode="decimal" placeholder="Quantidade" maxlength="40"></label></div>
-          <div class="sm-order-estimate"><span id="smEstimateLabel">Quantidade estimada</span><b id="smEstimate">—</b></div>
+          <div id="smMarketFields"><label>Valor da compra <span class="sm-unit" data-quote></span><input id="smBudget" inputmode="decimal" placeholder="0,00" maxlength="40"><small id="smBudgetBrl" class="sm-brl">—</small></label><div id="smPercentages" class="sm-percentages"><button type="button" data-pct="25">25%</button><button type="button" data-pct="50">50%</button><button type="button" data-pct="75">75%</button><button type="button" data-pct="100">100%</button></div></div>
+          <div id="smLimitFields" class="sm-limit-fields" hidden><label>Preço limite <span class="sm-unit" data-quote></span><input id="smPrice" inputmode="decimal" placeholder="Preço por unidade" maxlength="40"><small id="smPriceBrl" class="sm-brl">—</small></label><label>Quantidade <span class="sm-unit" data-base></span><input id="smQuantity" inputmode="decimal" placeholder="Quantidade" maxlength="40"><small id="smQuantityBrl" class="sm-brl">—</small></label></div>
+          <div class="sm-order-estimate"><span id="smEstimateLabel">Quantidade estimada</span><div class="sm-money-stack"><b id="smEstimate">—</b><small id="smEstimateBrl" class="sm-brl">—</small></div></div>
           <p id="smMarketRules" class="sm-muted">Os limites e incrementos são definidos pela corretora.</p>
           <div class="sm-status" id="smBuyStatus" role="status"></div>
+          <div class="sm-api-help" id="smApiHelp" hidden><b>Habilitar negociação Spot</b><p id="smApiHelpText">Revise as permissões da sua API na corretora. Mantenha saques desativados e restrinja o IP de acesso.</p><div><a id="smApiLink" class="sm-btn sm-api-link" target="_blank" rel="noopener noreferrer" href="https://www.binance.com/pt-BR/my/settings/api-management">Abrir gerenciamento de API ↗</a><button type="button" class="sm-btn" id="smApiRecheck">Já ativei · Verificar</button></div></div>
           <button type="submit" class="sm-buy-button" id="smPreview" disabled>Revisar compra real</button>
           <p class="sm-risk">Mercado: preço e quantidade executada podem variar. Limite: pode não executar. Taxas cobradas pela corretora. Nenhuma ordem é enviada sem confirmação.</p>
           <p class="sm-muted">As vendas e proteções existentes continuam em Posições abertas. Posições gerenciadas por robôs exigem regularização antes de novas compras manuais nesta conta.</p>
@@ -92,7 +101,7 @@
         <div class="sm-card-head"><h3>Livro de ofertas</h3><span class="sm-muted" id="smBookStatus">—</span></div>
         <div class="sm-book-head"><span>Preço</span><span>Quantidade</span></div>
         <div id="smAsks" class="sm-book-rows"><p class="sm-empty">Sem dados</p></div>
-        <div class="sm-book-mid"><strong id="smSpreadPrice">—</strong><span id="smSpread">Spread —</span></div>
+        <div class="sm-book-mid"><div><strong id="smSpreadPrice">—</strong><small id="smSpreadPriceBrl" class="sm-brl">—</small></div><span id="smSpread">Spread —</span></div>
         <div id="smBids" class="sm-book-rows"><p class="sm-empty">Sem dados</p></div>
         <div class="sm-book-legend"><span class="sm-red">● Vendas</span><span class="sm-green">● Compras</span></div>
       </article>

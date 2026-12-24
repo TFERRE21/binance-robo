@@ -7,6 +7,10 @@ const {getUserAccess,canOperate}=require('../services/accessPolicy');
 const {EXCHANGES,validExchange,validSymbol,createMarketData,safe}=require('../services/spotMarketData');
 const {validateBuy,createTrader}=require('../services/spotMarketOrders');
 const marketData=createMarketData();
+const assetInfo=require('../services/marketAssetInfo').createMarketAssetInfo();
+const {buildRates}=require('../services/marketBrl');
+const {calculate,createExplainer}=require('../services/marketTechnicalAnalysis');
+const explain=createExplainer(),analysisLimits=new Map();
 const idPattern=/^[1-9]\d{0,17}$/,orderPattern=/^cpb[a-f0-9]{28}$/;
 const u=req=>String(req.user.id||req.user.userId);
 const id=x=>typeof x==='string'&&idPattern.test(x);
@@ -77,6 +81,16 @@ router.get('/accounts',route(async(req,res)=>{
   res.json({success:true,exchanges:Object.entries(EXCHANGES).map(([id,name])=>({id,name,tradeEnabled:realEnabled(id)})),externalAvailable,accounts:[...native.map(a=>({id:String(a.id),name:a.name,exchange:'binance'})),...other.map(a=>({id:String(a.id),name:a.name,exchange:a.exchange}))]});
 }));
 router.get('/pairs',route(async(req,res)=>{const ex=req.query.exchange;if(!validExchange(ex))throw safe('Corretora inválida.');res.json({success:true,pairs:await marketData.catalog(ex)});}));
+router.get('/assets',route(async(req,res)=>{const ex=req.query.exchange;if(!validExchange(ex))throw safe('Corretora inválida.');res.json({success:true,...await assetInfo.getAssets(await marketData.catalog(ex))});}));
+router.get('/rates',route(async(req,res)=>{const ex=req.query.exchange;if(!validExchange(ex))throw safe('Corretora inválida.');const primary=await marketData.catalog(ex),binance=ex==='binance'?[]:await marketData.catalog('binance').catch(()=>[]);res.json({success:true,rates:buildRates(primary,binance,ex),updatedAt:Date.now()});}));
+router.post('/analysis',route(async(req,res)=>{
+  const {exchange,symbol,interval}=req.body||{};checkPair(exchange,symbol);
+  const user=u(req),now=Date.now();if((analysisLimits.get(user)||0)>now)throw safe('Aguarde 30 segundos para outra análise.',429);
+  if(analysisLimits.size>=5000){for(const [k,v] of analysisLimits)if(v<=now)analysisLimits.delete(k);if(analysisLimits.size>=5000)throw safe('Muitas análises simultâneas.',429);}
+  analysisLimits.set(user,now+30000);
+  const [m,s]=await Promise.all([marketData.market(exchange,symbol),marketData.snapshot(exchange,symbol,interval)]);
+  const a=calculate(s.candles,interval,m.tick);res.json({success:true,analysis:a,explanation:await explain(exchange,symbol,a)});
+}));
 router.get('/snapshot',route(async(req,res)=>{const {exchange,symbol,interval}=req.query;checkPair(exchange,symbol);res.json({success:true,...await marketData.snapshot(exchange,symbol,interval)});}));
 router.get('/balances',route(async(req,res)=>{
   const {exchange,symbol,accountId}=req.query;checkPair(exchange,symbol);

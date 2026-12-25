@@ -6,10 +6,10 @@
 <title>Grid Spot | CriptoPro</title>
 <link rel="icon" href="/icons/criptopro-192.png">
 <link rel="stylesheet" href="/css/spot-market.css?v=20261224-3">
-<link rel="stylesheet" href="/css/grid-spot.css?v=20261225-5">
+<link rel="stylesheet" href="/css/grid-spot.css?v=20261225-6">
 <script defer src="/js/market-page.js?v=20261224-1"></script>
-<script defer src="/js/grid-preview.js?v=20261225-5"></script>
-<script defer src="/js/grid-spot.js?v=20261225-5"></script>
+<script defer src="/js/grid-preview.js?v=20261225-6"></script>
+<script defer src="/js/grid-spot.js?v=20261225-6"></script>
 </head>
 <body class="market-page">
 <header class="sm-page-header">
@@ -115,6 +115,10 @@
         <p class="sm-muted">0 desativa a proteção correspondente. As saídas simuladas não garantem o limite de perda.</p>
       </details>
       <div id="gsHistorySettings" hidden><label>Período do histórico<select id="gsInterval"><option value="15m">15 min · até 45 h</option><option value="1h" selected>1 h · até 7,5 dias</option><option value="4h">4 h · até 30 dias</option><option value="1d">1 dia · até 180 dias</option></select></label><p class="sm-muted">O teste usa o fechamento dos candles. A faixa percentual é calculada sobre o primeiro fechamento.</p></div>
+      <div id="gsRealAccess" class="gs-real-access" hidden>
+        <strong>Liberação da conta</strong><p id="gsRealAccessNote">A conta precisa ser liberada para operar com dinheiro real.</p>
+        <button type="button" id="gsEnableReal" class="sm-btn" disabled>Liberar modo real nesta conta</button>
+      </div>
       <button type="submit" id="gsStart" class="sm-buy-button gs-primary" disabled>Iniciar simulação</button>
       <button type="button" id="gsBacktest" class="sm-buy-button gs-primary" hidden disabled>Testar no histórico</button>
       <div id="gsRunHint" class="gs-run-hint" role="status"></div>

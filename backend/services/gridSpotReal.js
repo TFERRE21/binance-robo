@@ -9,6 +9,19 @@ const {validateBuy}=require('./spotMarketOrders');
 const {createMarketData,safe}=require('./spotMarketData'),market=createMarketData();
 const ACTIVE=['RUNNING','STOPPING','REVIEW'];
 const enabled=()=>process.env.GRID_SPOT_REAL_ENABLED==='true';
+// An explicit server setting is authoritative. With no setting, only the configured
+// administrator may opt in an account they own; never enable all users implicitly.
+function canSelfEnable(userId,env=process.env){
+  const admin=String(env.ADMIN_USER_ID||'').trim(),setting=String(env.GRID_SPOT_REAL_ENABLED||'').trim();
+  return setting===''&&!!admin&&String(userId)===admin;
+}
+async function enabledForAccount(userId,accountId,a,q=db){
+  if(enabled())return true;
+  if(!canSelfEnable(userId))return false;
+  await ensure();
+  const grant=(await q.query('SELECT fingerprint FROM grid_spot_real_access WHERE user_id=$1 AND account_id=$2',[userId,accountId])).rows[0];
+  return !!grant&&grant.fingerprint===a.fingerprint;
+}
 let schema,working=false;
 function ensure(){
   if(!schema)schema=db.query(`CREATE TABLE IF NOT EXISTS grid_spot_real_sessions(
@@ -18,7 +31,11 @@ function ensure(){
   );
   CREATE UNIQUE INDEX IF NOT EXISTS grid_spot_real_active ON grid_spot_real_sessions(user_id)
     WHERE status IN ('RUNNING','STOPPING','REVIEW');
-  CREATE INDEX IF NOT EXISTS grid_spot_real_account ON grid_spot_real_sessions(user_id,account_id,status);`).catch(e=>{schema=null;throw e;});
+  CREATE INDEX IF NOT EXISTS grid_spot_real_account ON grid_spot_real_sessions(user_id,account_id,status);
+  CREATE TABLE IF NOT EXISTS grid_spot_real_access(
+    user_id BIGINT NOT NULL,account_id BIGINT NOT NULL,fingerprint TEXT NOT NULL,
+    enabled_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),PRIMARY KEY(user_id,account_id)
+  );`).catch(e=>{schema=null;throw e;});
   return schema;
 }
 async function hasActive(userId,accountId,q=db){
@@ -126,10 +143,27 @@ async function accountStatus(userId,accountId){
   const a=await account(db,userId,accountId);const [info,permissions]=await Promise.all([a.client.accountInfo(),a.permissions().catch(()=>null)]);
   if(!Array.isArray(info.balances))throw safe('Saldo Spot não pôde ser confirmado.',502);
   const free=String(info.balances.find(b=>b.asset==='USDT')?.free??'0');dec(free);
-  return {name:a.name,free,canTrade:info.canTrade===true&&permissions?.enableSpotAndMarginTrading===true,permissionsKnown:permissions!==null,enabled:enabled(),updatedAt:Date.now()};
+  const allowed=await enabledForAccount(userId,accountId,a);
+  return {name:a.name,free,canTrade:info.canTrade===true&&permissions?.enableSpotAndMarginTrading===true,permissionsKnown:permissions!==null,enabled:allowed,canEnableReal:!allowed&&canSelfEnable(userId),updatedAt:Date.now()};
+}
+async function enableAccount(userId,body,{getAccount=account,runLocked=locked,ensureSchema=ensure}={}){
+  if(!canSelfEnable(userId))throw safe('Liberação restrita ao administrador e à configuração do servidor.',403);
+  const accountId=String(body.accountId||'');
+  if(!/^\d{1,10}$/.test(accountId)||body.confirmation!=='LIBERAR GRID REAL')throw safe('Confirme a liberação para a conta Binance selecionada.');
+  await ensureSchema();
+  return runLocked(userId,async q=>{
+    const a=await getAccount(q,userId,accountId);
+    // Read-only preflight: no orders, no wallet movement, no credential exposure.
+    const [info,permissions]=await Promise.all([a.client.accountInfo(),a.permissions()]);
+    if(info.canTrade!==true||permissions?.enableSpotAndMarginTrading!==true)throw safe('A API precisa ter permissão de negociação Spot.');
+    if(!Array.isArray(info.balances))throw safe('Saldo Spot não pôde ser confirmado.',502);
+    const free=String(info.balances.find(b=>b.asset==='USDT')?.free??'0');dec(free);
+    await q.query('INSERT INTO grid_spot_real_access(user_id,account_id,fingerprint) VALUES($1,$2,$3) ON CONFLICT(user_id,account_id) DO UPDATE SET fingerprint=EXCLUDED.fingerprint,enabled_at=NOW()',[userId,accountId,a.fingerprint]);
+    return {name:a.name,enabled:true,canEnableReal:false,canTrade:true,permissionsKnown:true,free,updatedAt:Date.now()};
+  });
 }
 async function start(userId,body){
-  if(!enabled())throw safe('Grid real ainda não liberado no servidor. Solicite ativação após teste.',403);
+  if(!enabled()&&!canSelfEnable(userId))throw safe('Grid real ainda não liberado no servidor. Solicite ativação após teste.',403);
   await ensure();const c=realConfig(body);
   if(!canOperate(await getUserAccess(userId)))throw safe('Plano ativo ou teste válido necessário.',403);
   return locked(userId,async q=>{
@@ -137,7 +171,9 @@ async function start(userId,body){
     if(active.rowCount)throw safe('Encerre a estratégia real anterior, inclusive ordens sem confirmação.',409);
     const r=await q.query("SELECT EXISTS(SELECT 1 FROM robot_configs WHERE user_id=$1 AND account_id=$2 AND running) OR EXISTS(SELECT 1 FROM robot_operations WHERE user_id=$1 AND account_id=$2 AND status='OPEN') AS busy",[userId,c.accountId]);
     if(r.rows[0].busy||require('./robotEngine').hasRunningAccount(userId,c.accountId))throw safe('Use uma conta sem robôs ativos ou posições gerenciadas por robô.',409);
-    const a=await account(q,userId,c.accountId),[info,orders,p,t,permissions]=await Promise.all([a.client.accountInfo(),a.client.openOrders(),market.market('binance',c.symbol),market.ticker('binance',c.symbol,{fresh:true}),a.permissions()]);
+    const a=await account(q,userId,c.accountId);
+    if(!await enabledForAccount(userId,c.accountId,a,q))throw safe('Libere o modo real para esta conta Binance antes de iniciar.',403);
+    const [info,orders,p,t,permissions]=await Promise.all([a.client.accountInfo(),a.client.openOrders(),market.market('binance',c.symbol),market.ticker('binance',c.symbol,{fresh:true}),a.permissions()]);
     if(info.canTrade!==true||permissions.enableSpotAndMarginTrading!==true||n(info.balances.find(b=>b.asset==='USDT')?.free||0)<c.capital)throw safe('Saldo USDT livre insuficiente ou API sem permissão Spot.');
     if(orders.length)throw safe('Use uma conta sem ordens abertas antes de iniciar o grid real.',409);
     const s=plan(c,p,n(t.last),Date.now()),id=crypto.randomUUID();s.accountName=a.name;s.fingerprint=a.fingerprint;mark(s,n(t.last),Date.now());
@@ -154,10 +190,10 @@ async function stop(userId,id,confirmation){
     return view(row);
   });
 }
-async function poll(q,row,{getAccount=account,marketData=market,access=getUserAccess,isEnabled=enabled,persist=write}={}){
+async function poll(q,row,{getAccount=account,marketData=market,access=getUserAccess,isEnabled=enabledForAccount,persist=write}={}){
   const s=row.state,symbol=s.config.symbol,a=await getAccount(q,row.user_id,row.account_id);
   if(a.fingerprint!==s.fingerprint)throw safe('Credencial alterada. Confira as ordens na conta Binance original.');
-  if(s.status==='RUNNING'&&(!isEnabled()||!canOperate(await access(row.user_id)))){s.status='STOPPING';s.note='Acesso encerrado. Cancelando somente ordens do grid.';await persist(q,row,s);}
+  if(s.status==='RUNNING'&&(!await isEnabled(row.user_id,row.account_id,a,q)||!canOperate(await access(row.user_id)))){s.status='STOPPING';s.note='Acesso encerrado. Cancelando somente ordens do grid.';await persist(q,row,s);}
   // Reconcile known and uncertain orders before any new order. Never repeat an uncertain POST.
   for(const slot of s.slots.filter(x=>x.order)){
     let order=await a.client.getOrder({symbol,...(slot.order.id?{orderId:slot.order.id}:{origClientOrderId:slot.order.clientId})});
@@ -215,4 +251,4 @@ async function tick(){
   }catch(_){console.warn('[GRID REAL] Aguardando banco de dados.');}finally{working=false;}
 }
 function run(){tick();return setInterval(tick,15000).unref();}
-module.exports={enabled,ensure,hasActive,realConfig,plan,summarizeTrades,settle,mark,verified,poll,list,start,stop,run,accountStatus};
+module.exports={enabled,canSelfEnable,enabledForAccount,enableAccount,ensure,hasActive,realConfig,plan,summarizeTrades,settle,mark,verified,poll,list,start,stop,run,accountStatus};

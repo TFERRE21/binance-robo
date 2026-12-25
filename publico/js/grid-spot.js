@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id),fmt=(v,d=2)=>Number.isFinite(v)?v.toLoca
 const API='/api/panel/grid-spot';
 const priceFmt=v=>Number.isFinite(v)?fmt(v,Math.abs(v)>=1?2:Math.min(12,Math.max(2,Math.ceil(-Math.log10(Math.abs(v)||1))+3))):'—',priceUsd=v=>Number.isFinite(v)?priceFmt(v)+' USDT':'—';
 const baseOf=s=>String(s||'BTCUSDT').slice(0,-4),pairLabel=s=>baseOf(s)+'/USDT';
-let pair='BTCUSDT',pairs=[],accounts=[],quoteGeneration=0,catalogReady=false,realEnabled=false,accountBalance=null,accountGeneration=0,balanceLoading=false,catalogAt=0,catalogLoading=false,catalogError=false,pairSignature='',highlightsSignature='';
+let pair='BTCUSDT',pairs=[],accounts=[],quoteGeneration=0,catalogReady=false,canEnableReal=false,accountBalance=null,accountGeneration=0,balanceLoading=false,catalogAt=0,catalogLoading=false,catalogError=false,pairSignature='',highlightsSignature='';
 let fx=null,quote=null,sessions=[],selected=null,backtest=null,series='market',busy=false,refreshing=false,runMode='live';
 let marketInterval='1h',candles=[],candlesAt=null,marketLoading=false,marketError=false,marketGeneration=0,model=null,chartInfo=null;
 const labels={RUNNING:'Em execução',STOPPED:'Encerrado manualmente',STOP_LOSS:'Stop loss atingido',TAKE_PROFIT:'Meta atingida',TRAILING_STOP:'Proteção de recuo atingida',ACCESS_EXPIRED:'Acesso encerrado',BACKTEST_END:'Histórico concluído',STOPPING:'Cancelando ordens',REVIEW:'Requer conferência na Binance',INITIAL:'Compra inicial',GRID:'Grid'};
@@ -47,7 +47,11 @@ function preview(){
 }
 function setButtons(){
  const real=runMode==='real',running=sessions.some(s=>real?s.config.mode==='real'&&['RUNNING','STOPPING','REVIEW'].includes(s.status):s.config.mode!=='real'&&s.status==='RUNNING'),stale=!quote||Date.now()-quote.time>60000;
- const noReal=real&&(!realEnabled||balanceLoading||fitCapital()===null||!accountBalance?.canTrade||Number(accountBalance?.free)<Number($('gsCapital').value)||Number($('gsGrids').value)>20);
+ const unlocked=accountBalance?.enabled===true,needsActivation=real&&!unlocked&&canEnableReal&&!!$('gsAccount').value;
+ const noReal=real&&(!unlocked||balanceLoading||fitCapital()===null||!accountBalance?.canTrade||Number(accountBalance?.free)<Number($('gsCapital').value)||Number($('gsGrids').value)>20);
+ $('gsRealAccess').hidden=!needsActivation;
+ $('gsEnableReal').disabled=busy||refreshing||balanceLoading||fitCapital()===null||accountBalance?.canTrade!==true||accountBalance?.canEnableReal!==true;
+ put('gsRealAccessNote',balanceLoading?'Consultando permissões da API...':!accountBalance?'Não foi possível confirmar o saldo e as permissões da API.':!accountBalance.canTrade?'Habilite a permissão de negociação Spot da API Binance.':'Libere apenas '+accountBalance.name+'. Nenhuma ordem é enviada nesta etapa.');
  $('gsStart').disabled=busy||refreshing||!catalogReady||stale||running||!!model?.error||!!model?.outside||noReal;
  $('gsBacktest').disabled=busy||refreshing||!catalogReady||!!model?.error;
  $('gsGridMinus').disabled=Number($('gsGrids').value)<=2;
@@ -57,7 +61,7 @@ function setButtons(){
  const s=current(),actual=s?.config.mode==='real';
  $('gsStopBot').hidden=!!backtest||!(actual?['RUNNING','STOPPING','REVIEW'].includes(s.status):s?.status==='RUNNING');$('gsStopBot').disabled=busy||refreshing||s?.status==='STOPPING';
  put('gsStopBot',actual?'Encerrar / cancelar ordens':'Encerrar');
- put('gsRunHint',real&&!realEnabled?'Modo real aguarda ativação pelo administrador do servidor.':real&&!accountBalance?.canTrade?'Selecione uma API com permissão Spot.':real&&Number(accountBalance?.free)<Number($('gsCapital').value)?'Saldo USDT livre insuficiente.':runMode!=='history'&&running?'Já existe uma estratégia ativa neste modo. Encerre antes de iniciar outra.':runMode!=='history'&&stale?'Uma cotação recente é necessária.':'');
+ put('gsRunHint',real&&balanceLoading?'Consultando saldo e permissões da Binance.':real&&!accountBalance?'Saldo e permissões da conta ainda não confirmados.':real&&!unlocked?(needsActivation?'Libere o modo real na conta selecionada acima.':'Modo real bloqueado pela configuração do servidor.'):real&&!accountBalance?.canTrade?'API sem permissão Spot confirmada.':real&&fitCapital()===null?'Confirme o saldo livre atualizado.':real&&Number(accountBalance?.free)<Number($('gsCapital').value)?'Saldo USDT livre insuficiente.':runMode!=='history'&&running?'Já existe uma estratégia ativa neste modo. Encerre antes de iniciar outra.':runMode!=='history'&&stale?'Uma cotação recente é necessária.':'');
 }
 function setMode(mode){
  if(busy)return;runMode=mode;const real=mode==='real';setPressed('[data-run-mode]',b=>b.dataset.runMode===mode);
@@ -274,7 +278,7 @@ async function loadPairs(){
  finally{catalogLoading=false;}
 }
 async function loadAccounts(){
- try{const d=await req('/accounts');accounts=d.accounts||[];realEnabled=d.realEnabled===true;const a=$('gsAccount'),preferred=localStorage.getItem('selected_binance_account')||'';
+ try{const d=await req('/accounts');accounts=d.accounts||[];canEnableReal=d.canEnableReal===true;const a=$('gsAccount'),preferred=localStorage.getItem('selected_binance_account')||'';
   a.replaceChildren(...(accounts.length?accounts.map(x=>new Option(x.name,String(x.id))):[new Option('Nenhuma conta ativa','')]));
   a.value=accounts.some(x=>String(x.id)===preferred)?preferred:String(accounts[0]?.id||'');
   accountChanged();
@@ -293,6 +297,15 @@ async function loadAccountBalance(){
  }catch(e){if(generation===accountGeneration){accountBalance=null;put('gsRealBalance',e.message);}}
  if(generation===accountGeneration){balanceLoading=false;filterPairs();setButtons();}
 }
+$('gsEnableReal').addEventListener('click',()=>{
+ if($('gsEnableReal').disabled||runMode!=='real'||!accountBalance)return;
+ const id=$('gsAccount').value,name=accountBalance.name;
+ if(!confirm('LIBERAR GRID REAL apenas na conta '+name+'? Esta etapa verifica as permissões e não envia ordens. A operação real só começa após outra confirmação. Confirma?'))return;
+ action(async()=>{const d=await req('/real-access',{accountId:id,confirmation:'LIBERAR GRID REAL'});
+  if($('gsAccount').value!==id)return;
+  accountBalance={...d,receivedAt:Date.now()};preview();message('Modo real liberado para '+d.name+'. Confira os parâmetros e confirme o início separadamente.');
+ });
+});
 $('gsAccount').addEventListener('change',accountChanged);
 $('gsPairSearch').addEventListener('input',filterPairs);
 $('gsOnlyAffordable').addEventListener('change',filterPairs);

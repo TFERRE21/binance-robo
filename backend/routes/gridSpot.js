@@ -12,8 +12,9 @@ router.use((req,res,next)=>{
   next();
 });
 router.get('/sessions',route(async(req,res)=>res.json({success:true,sessions:[...await store.list(user(req)),...await real.list(user(req))].sort((a,b)=>b.startedAt-a.startedAt)})));
-router.get('/accounts',route(async(req,res)=>{const {rows}=await require('../services/db').query('SELECT id,name FROM binance_accounts WHERE user_id=$1 AND active=true ORDER BY id',[user(req)]);res.json({success:true,accounts:rows,realEnabled:real.enabled()});}));
+router.get('/accounts',route(async(req,res)=>{const {rows}=await require('../services/db').query('SELECT id,name FROM binance_accounts WHERE user_id=$1 AND active=true ORDER BY id',[user(req)]);res.json({success:true,accounts:rows,realEnabled:real.enabled(),canEnableReal:real.canSelfEnable(user(req))});}));
 router.get('/account-status',route(async(req,res)=>{if(!/^\d{1,10}$/.test(String(req.query.accountId||'')))throw require('../services/spotMarketData').safe('Selecione uma conta Binance.');res.json({success:true,...await real.accountStatus(user(req),req.query.accountId)});}));
+router.post('/real-access',route(async(req,res)=>res.json({success:true,...await real.enableAccount(user(req),req.body)})));
 router.get('/pairs',route(async(_req,res)=>res.json({success:true,pairs:await store.pairs()})));
 router.get('/candles',route(async(req,res)=>res.json({success:true,...await store.candles(grid.symbol(req.query.symbol),req.query.interval)})));
 router.get('/quote',route(async(req,res)=>{const [quote,brl]=await Promise.all([store.quote(grid.symbol(req.query.symbol)),store.fx()]);res.json({success:true,quote,brl});}));

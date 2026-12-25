@@ -1,7 +1,8 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 // Tests inject all IO, never load a production database connection.
-require.cache[require.resolve('../backend/services/db')]={exports:{query(){throw Error('Unexpected database request');}}};
+const dbMock={query(){throw Error('Unexpected database request');}};
+require.cache[require.resolve('../backend/services/db')]={exports:dbMock};
 const real=require('../backend/services/gridSpotReal'),paper=require('../backend/services/gridSpot');
 const body={mode:'real',confirmation:'INICIAR GRID REAL',symbol:'ETHUSDT',accountId:'47',capital:200,down:10,up:10,grids:4,fee:.1,stop:0,target:0,trail:0,trailStart:0};
 const pair={id:'ETHUSDT',base:'ETH',quote:'USDT',tick:'0.01',step:'0.001',minQty:'0.001',maxQty:'100000',minCost:'5',maxCost:'1000000',minPrice:'0.01',maxPrice:'10000000',limit:true};
@@ -82,4 +83,47 @@ test('every compatible fixture passes the real plan with the same capital; small
   if(fit.status==='eligible')assert.doesNotThrow(()=>real.plan(real.realConfig(settings),m,Number(m.price),Date.now()),JSON.stringify({m:m.id,capital,grids}));
  }
  assert.equal(affordability({...body,grids:4},markets[3],72.60).status,'insufficient');
+});
+
+test('real access remains opt-in, administrator-only and tied to the account credentials',async()=>{
+ const env={ADMIN_USER_ID:'7'};
+ assert.equal(real.canSelfEnable(7,env),true);assert.equal(real.canSelfEnable(8,env),false);
+ assert.equal(real.canSelfEnable(7,{...env,GRID_SPOT_REAL_ENABLED:'false'}),false);
+ assert.equal(real.canSelfEnable(7,{...env,GRID_SPOT_REAL_ENABLED:'true'}),false);
+ assert.equal(real.canSelfEnable(7,{}),false);
+ const previous={ADMIN_USER_ID:process.env.ADMIN_USER_ID,GRID_SPOT_REAL_ENABLED:process.env.GRID_SPOT_REAL_ENABLED},original=dbMock.query;
+ try{
+  process.env.ADMIN_USER_ID='7';delete process.env.GRID_SPOT_REAL_ENABLED;
+  dbMock.query=async sql=>{assert.match(sql,/CREATE TABLE IF NOT EXISTS grid_spot_real_access/);return {rows:[]};};
+  const grants=new Map(),q={query:async(sql,args)=>{
+   if(sql.startsWith('INSERT INTO grid_spot_real_access')){grants.set(args[0]+':'+args[1],args[2]);return {rows:[]};}
+   assert.match(sql,/SELECT fingerprint/);const fingerprint=grants.get(args[0]+':'+args[1]);return {rows:fingerprint?[{fingerprint}]:[]};
+  }};
+  let calls=0;
+  const account={name:'Teste',fingerprint:'finger',client:{accountInfo:async()=>({canTrade:true,balances:[{asset:'USDT',free:'95'}]})},permissions:async()=>({enableSpotAndMarginTrading:true})};
+  const d={ensureSchema:async()=>{},runLocked:async(u,fn)=>{assert.equal(u,7);return fn(q);},getAccount:async(_q,u,a)=>{calls++;assert.equal(u,7);if(a!=='47')throw Error('conta não pertence ao usuário');return account;}};
+  const data={accountId:'47',confirmation:'LIBERAR GRID REAL'};
+  assert.equal(await real.enabledForAccount(7,'47',account,q),false);
+  await assert.rejects(real.enableAccount(8,data,d),/restrita/);assert.equal(calls,0);
+  await assert.rejects(real.enableAccount(7,{...data,confirmation:'no'},d),/Confirme/);assert.equal(calls,0);
+  await assert.rejects(real.enableAccount(7,{...data,accountId:'48'},d),/não pertence/);
+  await assert.rejects(real.enableAccount(7,data,{...d,getAccount:async()=>({...account,permissions:async()=>({enableSpotAndMarginTrading:false})})}),/permissão/);
+  assert.equal(grants.size,0);
+  const result=await real.enableAccount(7,data,d);assert.equal(result.enabled,true);assert.equal(result.free,'95');assert.equal(result.fingerprint,undefined);
+  assert.equal(await real.enabledForAccount(7,'47',account,q),true);
+  assert.equal(await real.enabledForAccount(7,'48',account,q),false);
+  assert.equal(await real.enabledForAccount(7,'47',{...account,fingerprint:'changed'},q),false);
+  assert.equal(await real.enabledForAccount(8,'47',account,q),false);
+  process.env.GRID_SPOT_REAL_ENABLED='false';
+  assert.equal(await real.enabledForAccount(7,'47',account,q),false);await assert.rejects(real.enableAccount(7,data,d),/restrita/);
+  process.env.GRID_SPOT_REAL_ENABLED='true';assert.equal(await real.enabledForAccount(8,'48',account,q),true);
+ }finally{
+  dbMock.query=original;
+  for(const [key,value] of Object.entries(previous))if(value===undefined)delete process.env[key];else process.env[key]=value;
+ }
+});
+test('server-side revocation stops a real session without placing new orders',async()=>{
+ const row=make(),records=[];let submitted=0;
+ await real.poll(null,row,{...deps({order:async()=>{submitted++;throw Error('unexpected order');}},records),isEnabled:async()=>false});
+ assert.equal(submitted,0);assert.equal(row.state.status,'STOPPED');
 });

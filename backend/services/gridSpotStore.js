@@ -22,7 +22,8 @@ async function pair(symbol){
   return p;
 }
 async function pairs(){
-  return (await market.catalog('binance')).filter(p=>p.quote==='USDT').map(p=>({symbol:p.id,base:p.base,quote:p.quote,change:p.ticker?.change??null}));
+  return (await market.catalog('binance')).filter(p=>p.quote==='USDT').map(p=>({symbol:p.id,base:p.base,quote:p.quote,change:p.ticker?.change??null,price:p.ticker?.last??null,
+    limit:p.limit,tick:p.tick,step:p.step,minQty:p.minQty,maxQty:p.maxQty,minPrice:p.minPrice,maxPrice:p.maxPrice,minCost:p.minCost,maxCost:p.maxCost}));
 }
 async function candles(symbol,interval){
   await pair(symbol);const bars=await market.candles('binance',symbol,interval);

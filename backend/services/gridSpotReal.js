@@ -123,8 +123,10 @@ async function list(userId){
   await ensure();return (await db.query('SELECT id,state FROM grid_spot_real_sessions WHERE user_id=$1 ORDER BY created_at DESC LIMIT 10',[userId])).rows.map(view);
 }
 async function accountStatus(userId,accountId){
-  const a=await account(db,userId,accountId);const [info,permissions]=await Promise.all([a.client.accountInfo(),a.permissions()]);
-  return {name:a.name,free:info.balances.find(b=>b.asset==='USDT')?.free||'0',canTrade:info.canTrade===true&&permissions.enableSpotAndMarginTrading===true,enabled:enabled()};
+  const a=await account(db,userId,accountId);const [info,permissions]=await Promise.all([a.client.accountInfo(),a.permissions().catch(()=>null)]);
+  if(!Array.isArray(info.balances))throw safe('Saldo Spot não pôde ser confirmado.',502);
+  const free=String(info.balances.find(b=>b.asset==='USDT')?.free??'0');dec(free);
+  return {name:a.name,free,canTrade:info.canTrade===true&&permissions?.enableSpotAndMarginTrading===true,permissionsKnown:permissions!==null,enabled:enabled(),updatedAt:Date.now()};
 }
 async function start(userId,body){
   if(!enabled())throw safe('Grid real ainda não liberado no servidor. Solicite ativação após teste.',403);

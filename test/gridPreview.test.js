@@ -76,8 +76,9 @@ test('UI controls update the preview, load selected market data and submit paper
   fetch:async(url,options)=>{const body=options.body?JSON.parse(options.body):null;calls.push({url,body});let data;
    if(url.includes('/quote?')){const symbol=new URL(url,'https://example.test').searchParams.get('symbol');data={quote:{symbol,price:symbol==='ETHUSDT'?2500:50000,time:Date.now(),change:1.2},brl:5.5};}
    else if(url.endsWith('/pairs'))data={pairs:[{symbol:'BTCUSDT',base:'BTC',price:'50000',change:1.2,limit:true,tick:'0.01',step:'0.00001',minQty:'0.00001',minCost:'5'},{symbol:'ETHUSDT',base:'ETH',price:'2500',change:4.5,limit:true,tick:'0.01',step:'0.0001',minQty:'0.0001',minCost:'5'},{symbol:'PEPEUSDT',base:'PEPE',price:'0.000005',change:8,limit:true,tick:'0.00000001',step:'1',minQty:'1',minCost:'100'}]};
-   else if(url.endsWith('/accounts'))data={accounts:[{id:'9',name:'Sergio'}],realEnabled:false};
-   else if(url.includes('/account-status?'))data={name:'Sergio',free:'72.609999',canTrade:true,enabled:false};
+   else if(url.endsWith('/accounts'))data={accounts:[{id:'9',name:'Sergio'},{id:'10',name:'Outra'}],realEnabled:false,canEnableReal:true};
+   else if(url.includes('/account-status?'))data={name:url.includes('accountId=10')?'Outra':'Sergio',free:'72.609999',canTrade:true,enabled:false,canEnableReal:true};
+   else if(url.endsWith('/real-access'))data={name:'Sergio',free:'72.609999',canTrade:true,enabled:true,canEnableReal:false};
    else if(url.endsWith('/sessions'))data={sessions:[]};
    else if(url.includes('/candles?'))data={rows:[[Date.now()-3600000,'50000','51000','49000','50500','1']]};
    else if(url.endsWith('/backtest'))data={state:model,from:model.startedAt,to:model.lastTime,observations:1};
@@ -115,5 +116,13 @@ test('UI controls update the preview, load selected market data and submit paper
  assert.equal(get('gsStart').disabled,true);assert.equal(get('gsStopBot').hidden,false);
  assert.match(get('gsAccountStatus').textContent,/Sergio/);
  get('gsPair').value='ETHUSDT';get('gsPair').events.change();await flush();assert.equal(get('gsPairTitle').textContent,'ETH/USDT');assert.match(get('gsPrice').textContent,/2\.500/);assert.ok(calls.some(x=>x.url.includes('candles?symbol=ETHUSDT')));
- click('[data-run-mode]','runMode','real');await flush();assert.equal(get('gsStart').disabled,true);assert.match(get('gsRunHint').textContent,/ativação/);
+ click('[data-run-mode]','runMode','real');await flush();assert.equal(get('gsStart').disabled,true);assert.match(get('gsRunHint').textContent,/Libere o modo real/);
+ assert.equal(get('gsRealAccess').hidden,false);assert.equal(get('gsEnableReal').disabled,false);
+ get('gsUseBalance').events.click();get('gsGrids').value='4';get('gsForm').events.input({target:{id:'gsGrids',value:'4'}});
+ get('gsEnableReal').events.click();await flush();
+ const activation=calls.find(x=>x.url.endsWith('/real-access'));assert.deepEqual(activation.body,{accountId:'9',confirmation:'LIBERAR GRID REAL'});
+ assert.equal(get('gsRealAccess').hidden,true);assert.equal(get('gsStart').disabled,false);
+ assert.equal(calls.filter(x=>x.url.endsWith('/start')).length,1,'Activation does not submit any real orders');
+ get('gsAccount').value='10';get('gsAccount').events.change();await flush();
+ assert.equal(get('gsStart').disabled,true);assert.equal(get('gsRealAccess').hidden,false);assert.match(get('gsRealAccessNote').textContent,/Outra/);
 });

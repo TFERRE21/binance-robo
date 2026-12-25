@@ -122,6 +122,6 @@ function createMarketData({fetcher=fetch,now=()=>Date.now()}={}){
     return normalizeTrades(ex,await request(ex,...paths[ex]));
   });}
   async function snapshot(ex,id,interval){await market(ex,id);if(!Object.hasOwn(INTERVALS,interval))throw safe('Período inválido.');const parts=await Promise.allSettled([ticker(ex,id),candles(ex,id,interval),book(ex,id),trades(ex,id)]);const [t,c,b,tr]=parts.map(x=>x.status==='fulfilled'?x.value:null);if(!t&&!c&&!b&&!tr)throw safe('Mercado temporariamente indisponível.',503);return {ticker:t,candles:c,book:b,trades:tr,updatedAt:now()};}
-  return {catalog,market,ticker,snapshot};
+  return {catalog,market,ticker,candles,snapshot};
 }
 module.exports={EXCHANGES,HOSTS,INTERVALS,validExchange,validSymbol,safe,normalizeMarkets,normalizeTicker,normalizeCandles,normalizeBook,normalizeTrades,createMarketData};

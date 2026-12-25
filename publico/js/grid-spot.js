@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id),fmt=(v,d=2)=>Number.isFinite(v)?v.toLoca
 const API='/api/panel/grid-spot';
 const priceFmt=v=>Number.isFinite(v)?fmt(v,Math.abs(v)>=1?2:Math.min(12,Math.max(2,Math.ceil(-Math.log10(Math.abs(v)||1))+3))):'—',priceUsd=v=>Number.isFinite(v)?priceFmt(v)+' USDT':'—';
 const baseOf=s=>String(s||'BTCUSDT').slice(0,-4),pairLabel=s=>baseOf(s)+'/USDT';
-let pair='BTCUSDT',pairs=[],accounts=[],quoteGeneration=0,catalogReady=false,realEnabled=false,accountBalance=null,accountGeneration=0,balanceLoading=false,catalogAt=0,catalogLoading=false,pairSignature='';
+let pair='BTCUSDT',pairs=[],accounts=[],quoteGeneration=0,catalogReady=false,realEnabled=false,accountBalance=null,accountGeneration=0,balanceLoading=false,catalogAt=0,catalogLoading=false,catalogError=false,pairSignature='',highlightsSignature='';
 let fx=null,quote=null,sessions=[],selected=null,backtest=null,series='market',busy=false,refreshing=false,runMode='live';
 let marketInterval='1h',candles=[],candlesAt=null,marketLoading=false,marketError=false,marketGeneration=0,model=null,chartInfo=null;
 const labels={RUNNING:'Em execução',STOPPED:'Encerrado manualmente',STOP_LOSS:'Stop loss atingido',TAKE_PROFIT:'Meta atingida',TRAILING_STOP:'Proteção de recuo atingida',ACCESS_EXPIRED:'Acesso encerrado',BACKTEST_END:'Histórico concluído',STOPPING:'Cancelando ordens',REVIEW:'Requer conferência na Binance',INITIAL:'Compra inicial',GRID:'Grid'};
@@ -52,6 +52,7 @@ function setButtons(){
  $('gsBacktest').disabled=busy||refreshing||!catalogReady||!!model?.error;
  $('gsGridMinus').disabled=Number($('gsGrids').value)<=2;
  $('gsGridPlus').disabled=Number($('gsGrids').value)>=(real?20:100);
+ for(const card of $('gsHighlights').children)if(card.dataset.symbol)card.disabled=busy;
  $('gsAccount').disabled=busy;$('gsPair').disabled=busy||!catalogReady;$('gsPairSearch').disabled=busy;
  const s=current(),actual=s?.config.mode==='real';
  $('gsStopBot').hidden=!!backtest||!(actual?['RUNNING','STOPPING','REVIEW'].includes(s.status):s?.status==='RUNNING');$('gsStopBot').disabled=busy||refreshing||s?.status==='STOPPING';
@@ -210,9 +211,28 @@ function renderWallet(){
  $('gsUseBalance').disabled=busy||balanceLoading||free===null||free<10;
  if(accountBalance)put('gsRealBalance',accountBalance.name+' · USDT livre: '+usd(Number(accountBalance.free))+' · '+brl(Number(accountBalance.free)));
 }
+function renderHighlights(classified=[],only=false,recent=false){
+ const list=recent?GridPreview.topGainers(classified,only):[];
+ const status=!catalogReady?(catalogError?'Catálogo indisponível':'Consultando mercado...'):!recent?'Cotações indisponíveis ou desatualizadas':(only?'Compatíveis com seu saldo':'Todos os pares')+' · '+new Date(catalogAt).toLocaleTimeString('pt-BR');
+ if($('gsHighlightsStatus').textContent!==status)put('gsHighlightsStatus',status);
+ const empty=!catalogReady?(catalogError?'Não foi possível consultar as moedas. Aguardando nova tentativa.':'Aguardando catálogo Spot...'):!recent?'Aguardando atualização das cotações.':only?'Nenhuma alta com compatibilidade confirmada nesta configuração.':'Nenhum par com alta de preço disponível.';
+ const signature=JSON.stringify([empty,fx,pair,list.map(({p,fit})=>[p.symbol,p.price,p.change,fit.status,fit.reason])]);
+ if(signature===highlightsSignature)return;
+ highlightsSignature=signature;const row=$('gsHighlights');
+ if(!list.length){const msg=document.createElement('p');msg.className='gs-highlights-empty';msg.textContent=empty;row.replaceChildren(msg);return;}
+ row.replaceChildren(...list.map(({p,fit})=>{
+  const card=document.createElement('button');card.type='button';card.className='gs-highlight-card';card.dataset.symbol=p.symbol;card.dataset.fit=fit.status;
+  card.setAttribute('aria-pressed',String(p.symbol===pair));card.disabled=busy;card.title=fit.reason;
+  const name=document.createElement('strong');name.className='gs-highlight-name';name.textContent=pairLabel(p.symbol);
+  const gain=document.createElement('strong');gain.className='gs-highlight-gain';gain.textContent='+'+pct(p.change);
+  const price=document.createElement('span');price.className='gs-highlight-price';price.textContent=priceUsd(Number(p.price))+' · '+brl(Number(p.price));
+  const badge=document.createElement('span');badge.className='gs-highlight-fit';badge.textContent=fit.status==='eligible'?'✓ Cabe no saldo':fit.status==='insufficient'?'Fora dos limites':'Não verificado';
+  card.append(name,gain,price,badge);card.addEventListener('click',()=>{if(busy)return;$('gsPairSearch').value='';choosePair(p.symbol);});return card;
+ }));
+}
 function filterPairs(){
  renderWallet();
- if(!catalogReady)return;
+ if(!catalogReady){renderHighlights();return;}
  const c=config(),capital=fitCapital(),recent=Date.now()-catalogAt<120000,term=$('gsPairSearch').value.trim().toLocaleUpperCase().replace('/',''),only=$('gsOnlyAffordable').checked===true;
  // Absolute price limits belong to one asset; the other pairs are neutral until percentage mode is used.
  const classified=pairs.map(p=>{
@@ -220,6 +240,7 @@ function filterPairs(){
   const fit=!recent?{status:'unknown',reason:'Catálogo precisa de atualização.'}:c.rangeMode==='price'&&!selected?{status:'unknown',reason:'Use faixa percentual para comparar outros pares.'}:GridPreview.affordability(c,p,capital,price);
   return {p,fit};
  });
+ renderHighlights(classified,only,recent);
  const rank={eligible:0,insufficient:1,unknown:2};
  classified.sort((a,b)=>rank[a.fit.status]-rank[b.fit.status]||a.p.base.localeCompare(b.p.base));
  const eligible=classified.filter(x=>x.fit.status==='eligible').length,unknown=classified.filter(x=>x.fit.status==='unknown').length,selected=classified.find(x=>x.p.symbol===pair);
@@ -245,11 +266,11 @@ async function loadPairs(){
  if(catalogLoading)return;catalogLoading=true;
  try{const d=await req('/pairs');const next=d.pairs.sort((a,b)=>a.base.localeCompare(b.base));if(!next.length)throw Error('Catálogo vazio.');
   const initial=!catalogReady,changed=!next.some(p=>p.symbol===pair);
-  pairs=next;catalogAt=Date.now();
+  pairs=next;catalogAt=Date.now();catalogError=false;
   if(changed){pair=pairs[0].symbol;quote=null;candles=[];candlesAt=null;quoteGeneration++;marketGeneration++;marketLoading=false;for(const id of ['gsRangeLow','gsRangeHigh'])$(id).value='';for(const id of ['gsStopPrice','gsTargetPrice'])$(id).value='0';}
   catalogReady=true;filterPairs();displayPair();
   if(initial||changed){await refreshQuote();loadMarket();}
- }catch(_){if(!catalogReady){put('gsPairCount','Catálogo indisponível. Atualize a página.');preview();}else{catalogAt=0;filterPairs();}}
+ }catch(_){catalogError=true;if(!catalogReady){put('gsPairCount','Catálogo indisponível. Atualize a página.');preview();}else{catalogAt=0;filterPairs();}}
  finally{catalogLoading=false;}
 }
 async function loadAccounts(){
@@ -276,13 +297,15 @@ $('gsAccount').addEventListener('change',accountChanged);
 $('gsPairSearch').addEventListener('input',filterPairs);
 $('gsOnlyAffordable').addEventListener('change',filterPairs);
 $('gsUseBalance').addEventListener('click',()=>{if(busy||balanceLoading||!accountBalance||Date.now()-accountBalance.receivedAt>120000)return;const cap=GridPreview.capitalFor(accountBalance.free,1000000);if(cap!==null&&cap>=10){$('gsCapital').value=cap.toFixed(2);preview();}});
-$('gsPair').addEventListener('change',()=>{
- const next=$('gsPair').value;if(busy||!pairs.some(p=>p.symbol===next)||next===pair)return;
+function choosePair(next){
+ if(busy||!pairs.some(p=>p.symbol===next))return;
+ if(next===pair){setSeries('market');filterPairs();return;}
  pair=next;quoteGeneration++;marketGeneration++;quote=null;candles=[];candlesAt=null;marketLoading=false;marketError=false;
  for(const id of ['gsRangeLow','gsRangeHigh'])$(id).value='';
  for(const id of ['gsStopPrice','gsTargetPrice'])$(id).value='0';
  displayPair();renderQuote(null);setSeries('market');preview();refreshQuote();
-});
+}
+$('gsPair').addEventListener('change',()=>choosePair($('gsPair').value));
 async function action(fn){
  if(busy||refreshing)return;busy=true;setButtons();message('Processando…');try{await fn();}catch(e){message(e.message,true);}finally{busy=false;setButtons();render();}
 }

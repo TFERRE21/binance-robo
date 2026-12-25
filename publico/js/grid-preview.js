@@ -90,5 +90,9 @@
     }
     return [...result.values()].sort((a,b)=>a.time-b.time).slice(-96);
   }
-  return {estimate,normalizeCandles,capitalFor,affordability};
+  function topGainers(classified,onlyCompatible=false){
+    return classified.filter(({p,fit})=>Number.isFinite(p.change)&&p.change>0&&Number.isFinite(Number(p.price))&&Number(p.price)>0&&(!onlyCompatible||fit.status==='eligible'))
+      .sort((a,b)=>b.p.change-a.p.change||a.p.base.localeCompare(b.p.base)).slice(0,6);
+  }
+  return {estimate,normalizeCandles,capitalFor,affordability,topGainers};
 });

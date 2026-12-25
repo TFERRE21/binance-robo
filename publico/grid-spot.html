@@ -6,10 +6,10 @@
 <title>Grid Spot | CriptoPro</title>
 <link rel="icon" href="/icons/criptopro-192.png">
 <link rel="stylesheet" href="/css/spot-market.css?v=20261224-3">
-<link rel="stylesheet" href="/css/grid-spot.css?v=20261225-4">
+<link rel="stylesheet" href="/css/grid-spot.css?v=20261225-5">
 <script defer src="/js/market-page.js?v=20261224-1"></script>
-<script defer src="/js/grid-preview.js?v=20261225-4"></script>
-<script defer src="/js/grid-spot.js?v=20261225-4"></script>
+<script defer src="/js/grid-preview.js?v=20261225-5"></script>
+<script defer src="/js/grid-spot.js?v=20261225-5"></script>
 </head>
 <body class="market-page">
 <header class="sm-page-header">
@@ -23,6 +23,13 @@
   <div><h1>Grid Spot</h1><p>Configure e acompanhe sua estratégia no mercado Spot.</p></div>
   <div class="gs-heading-right"><span id="gsModeBadge" class="gs-paper"><span></span> SIMULAÇÃO</span><span id="gsConnection" class="sm-live" role="status">Consultando cotação...</span></div>
 </header>
+<section class="gs-highlights" aria-labelledby="gsHighlightsTitle">
+  <div class="gs-highlights-head">
+    <div><h2 id="gsHighlightsTitle">Maiores altas de preço · 24h</h2><p>Variação na Binance, não lucro realizado do grid.</p></div>
+    <small id="gsHighlightsStatus" role="status">Consultando mercado...</small>
+  </div>
+  <div class="gs-highlights-grid" id="gsHighlights" aria-label="Pares com maior valorização"><p class="gs-highlights-empty">Carregando moedas...</p></div>
+</section>
 <div class="gs-layout">
   <div class="gs-main">
     <article class="sm-card gs-market-card">

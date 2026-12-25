@@ -45,6 +45,19 @@ router.get("/status", authMiddleware, async (req,res) => {
   }
 });
 
+router.get("/capital-preview",authMiddleware,async(req,res)=>{
+  try{
+    const accountId=accountIdFrom(req);
+    if(!accountId)return res.status(400).json({success:false,message:"Conta Binance não informada."});
+    const preview=await robotEngine.getCapitalPreview(req.user.id,accountId,robotIdFrom(req));
+    res.set("Cache-Control","private, no-store");
+    return res.json({success:true,...preview});
+  }catch(error){
+    console.error("ROBOT CAPITAL PREVIEW:",error.message);
+    return res.status(400).json({success:false,message:"Não foi possível consultar o saldo Spot e as reservas."});
+  }
+});
+
 router.post("/config", authMiddleware, async (req,res) => {
   try {
     const accountId = accountIdFrom(req);

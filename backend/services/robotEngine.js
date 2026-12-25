@@ -1,4 +1,5 @@
 const Binance = require('binance-api-node').default;
+const capitalAllocation = require('../../publico/js/robot-capital');
 const db = require('../services/db');
 const { getUserAccess, canOperate, validSubscriptionSql, paidSubscriptionSql } = require('./accessPolicy');
 const cryptoService = require('../services/cryptoService');
@@ -470,7 +471,7 @@ async function saveConfig(userId,accountId,c,robotId=1){
     throw new Error(`A estratÃ©gia ${strategyInfo(c.strategyVersion).name} nÃ£o estÃ¡ liberada no plano ${planRules.name}.`);
   }
 
-  if(Number(c.maxOperations)>planRules.maxOperations){
+  if(!Number.isInteger(Number(c.maxOperations))||Number(c.maxOperations)<1||Number(c.maxOperations)>planRules.maxOperations){
     throw new Error(`Seu plano ${planRules.name} permite no mÃ¡ximo ${planRules.maxOperations} operaÃ§Ã£o(Ãµes) simultÃ¢nea(s).`);
   }
 
@@ -1073,17 +1074,41 @@ function quickOperationLimit(setups,planMax,reservedUsdt){
 
 async function quickReservedUsdt(client,userId,accountId,excludeRobotId=null){
   const r=await db.query(
-    `SELECT quick_reserved_brl FROM robot_configs
-     WHERE user_id=$1 AND account_id=$2 AND LOWER(strategy_version)='rapido'
-       AND quick_reserved_brl>0
-       AND ($3::int IS NULL OR robot_id<>$3)`,
+    `SELECT c.quick_reserved_brl,
+      COALESCE((SELECT SUM(o.buy_price*o.quantity) FROM robot_operations o
+        WHERE o.user_id=c.user_id AND o.account_id=c.account_id AND o.robot_id=c.robot_id
+          AND o.status='OPEN'),0) AS invested_usdt
+     FROM robot_configs c
+     WHERE c.user_id=$1 AND c.account_id=$2 AND LOWER(c.strategy_version)='rapido'
+       AND c.running=true AND c.quick_reserved_brl>0
+       AND ($3::int IS NULL OR c.robot_id<>$3)`,
     [userId,accountId,excludeRobotId]
   );
   if(!r.rows.length)return 0;
-  const totalBrl=r.rows.reduce((sum,row)=>sum+num(row.quick_reserved_brl),0);
-  if(totalBrl<=0)return 0;
   const rate=await usdtBrlRate(client);
-  return rate>0?totalBrl/rate:0;
+  return r.rows.reduce((sum,row)=>sum+Math.max(0,num(row.quick_reserved_brl)/rate-num(row.invested_usdt)),0);
+}
+
+async function capitalInputs(userId,account,robotId,client,info){
+  const balances=capitalAllocation.spotBalances(info.balances);
+  const r=await db.query(
+    `SELECT COUNT(*)::int AS count, COALESCE(SUM(buy_price*quantity),0) AS exposure
+     FROM robot_operations WHERE user_id=$1 AND account_id=$2 AND robot_id=$3 AND status='OPEN'`,
+    [userId,account.id,robotId]
+  );
+  return {...balances,openCount:num(r.rows[0]?.count),openExposure:num(r.rows[0]?.exposure),
+    reservedOtherUsdt:await quickReservedUsdt(client,userId,account.id,robotId)};
+}
+
+async function getCapitalPreview(userId,accountId,robotId=1){
+  await ensureSchema();
+  const account=await getAccount(userId,accountId);
+  if(!account?.active)throw new Error('Conta Binance não encontrada ou inativa.');
+  const client=clientFor(account);
+  const inputs=await capitalInputs(userId,account,robotId,client,await client.accountInfo());
+  let brlRate=null;
+  try{brlRate=await usdtBrlRate(client);}catch(_){}
+  return {...inputs,brlRate,updatedAt:new Date().toISOString()};
 }
 
 async function hasOperationalAccess(userId){
@@ -1102,74 +1127,26 @@ async function buy(userId,account,config,symbol,robotId=1){
   const step=num(lot?.stepSize),tick=num(pf?.tickSize),minNot=num(nf?.minNotional);
 
   const ac=await client.accountInfo();
-  // Binance pode retornar ativos com prefixo LD (ex.: LDUSDT).
-  // O painel jÃ¡ normaliza esses ativos; o motor tambÃ©m precisa fazer isso
-  // para nÃ£o enxergar saldo disponÃ­vel como zero.
-  const usdt=freeBalance(ac,'USDT');
-  const reservedOtherRobots=await quickReservedUsdt(client,userId,account.id,robotId);
-  const operationalUsdt=Math.max(0,usdt-reservedOtherRobots);
-  const usdtRaw=(ac.balances||[])
-    .filter(b=>String(b?.asset||'').toUpperCase()==='USDT')
-    .map(b=>({asset:b.asset,free:num(b.free),locked:num(b.locked)}));
-
-  const ldUsdt=(ac.balances||[])
-    .filter(b=>String(b?.asset||'').toUpperCase()==='LDUSDT')
-    .map(b=>({asset:b.asset,free:num(b.free),locked:num(b.locked)}));
+  const inputs=await capitalInputs(userId,account,robotId,client,ac);
+  const isQuick=String(config.strategy_version||'').toLowerCase()==='rapido';
+  const capitalLimit=isQuick?num(config.quick_reserved_brl)/await usdtBrlRate(client):null;
+  const precision=Number.isInteger(si.quoteAssetPrecision)?si.quoteAssetPrecision:8;
+  const allocation=capitalAllocation.allocate({...inputs,capitalLimit,precision,
+    operations:Number(config.max_operations),entryPercent:num(config.entry_percent)});
+  const {freeUsdt:usdt,eligibleUsdt:operationalUsdt,nextOrder:value}=allocation;
   const price=num((await client.prices({symbol}))[symbol]);
-
   robotLog(userId,account.id,robotId,
-    `SALDO PARA ENTRADA | USDT disponÃ­vel=${usdt.toFixed(8)} | detalhes=${JSON.stringify(usdtRaw)}`
-  );
-
-  if(!(usdt>0)){
-    const ld=num(ldUsdt.reduce((sum,b)=>sum+num(b.free),0));
-    if(ld>0){
-      throw new Error(
-        `USDT Spot disponÃ­vel Ã© zero | encontrado LDUSDT=${ld.toFixed(8)} | LDUSDT nÃ£o Ã© USDT Spot negociÃ¡vel neste endpoint. Transfira/resgate o saldo para USDT Spot antes da entrada.`
-      );
-    }
-    throw new Error(`Saldo USDT Spot disponÃ­vel Ã© zero | saldos encontrados=${JSON.stringify(usdtRaw)}`);
-  }
-  if(!(price>0))throw new Error('PreÃ§o atual invÃ¡lido');
-
-  /*
-   * COMPRA MARKET COM quoteOrderQty:
-   *
-   * Antes enviÃ¡vamos quantity = valor/preÃ§o. Entre a leitura do preÃ§o
-   * e a execuÃ§Ã£o, o preÃ§o podia subir e a Binance rejeitava a ordem com
-   * "insufficient balance", mesmo havendo USDT disponÃ­vel.
-   *
-   * quoteOrderQty limita diretamente quanto USDT serÃ¡ gasto na compra.
-   * Assim a variaÃ§Ã£o do preÃ§o nÃ£o faz o custo ultrapassar o saldo.
-   */
-  let value;
-  if(String(config.strategy_version||'').toLowerCase()==='rapido'){
-    const openNow=await openCount(userId,account.id,robotId);
-    const rate=await usdtBrlRate(client);
-    const reservedBrl=num(config.quick_reserved_brl);
-    const configuredUsdt=rate>0?reservedBrl/rate:0;
-    const quickOps=Math.max(1,Number(config._quickOperationCount)||1);
-    const availableUsdt=Math.max(0,Math.min(configuredUsdt,operationalUsdt));
-    const budgetUsdt=Number(config._quickBudgetUsdt)>0
-      ? Math.min(availableUsdt,Number(config._quickBudgetUsdt))
-      : availableUsdt;
-    const entryPercent=Math.min(100,Math.max(0.01,num(config.entry_percent)||99));
-
-    // O nÃºmero de operaÃ§Ãµes jÃ¡ foi decidido pelo capital e pela qualidade.
-    // Agora distribuÃ­mos o valor realmente disponÃ­vel entre as operaÃ§Ãµes escolhidas.
-    const perOperationUsdt=budgetUsdt/quickOps;
-    value=Number((perOperationUsdt*(entryPercent/100)).toFixed(8));
-
-    robotLog(userId,account.id,robotId,
-      `ORÃAMENTO RÃPIDO | configuradoâUS$ ${configuredUsdt.toFixed(8)} | disponÃ­velâUS$ ${availableUsdt.toFixed(8)} | orÃ§amento usadoâUS$ ${budgetUsdt.toFixed(8)} | divisÃ£o=${quickOps} operaÃ§Ã£o(Ãµes) | parcelaâUS$ ${perOperationUsdt.toFixed(8)} | entrada=${entryPercent.toFixed(2)}% | compraâUS$ ${value.toFixed(8)} | abertas=${openNow}/${quickOps} | mÃ­nimo por operaÃ§Ã£o=US$ ${QUICK_MIN_USDT.toFixed(2)} | saldo livre nÃ£o reservado nÃ£o serÃ¡ usado`
-    );
-  }else{
-    value=Number((operationalUsdt*(num(config.entry_percent)/100)).toFixed(8));
-  }
+    `SALDO SPOT | USDT livre=${usdt.toFixed(8)} | USDT bloqueado=${inputs.lockedUsdt.toFixed(8)} | LDUSDT=${inputs.ldUsdt.toFixed(8)} | reserva de outros robôs=${inputs.reservedOtherUsdt.toFixed(8)} | disponível para este robô=${operationalUsdt.toFixed(8)}`);
+  robotLog(userId,account.id,robotId,
+    `DIVISÃO DE CAPITAL | capital=${allocation.capital.toFixed(4)} USDT | orçamento total=${allocation.budget.toFixed(4)} | reserva=${allocation.retained.toFixed(4)} | parcela=${allocation.perOperation.toFixed(4)} | próxima compra=${value.toFixed(8)} | abertas=${inputs.openCount}/${allocation.operations}`);
+  if(!(usdt>0))throw new Error(`Sem USDT Spot livre para comprar. LDUSDT=${inputs.ldUsdt.toFixed(8)}; outros ativos e saldo bloqueado não são USDT negociável. Converta/resgate ou transfira para Spot.`);
+  if(!(operationalUsdt>0))throw new Error(`USDT Spot está reservado para outros robôs ativos: ${inputs.reservedOtherUsdt.toFixed(4)} USDT; libere a reserva ou adicione USDT livre.`);
+  if(!(price>0))throw new Error('Preço atual inválido');
+  if(!(value>0))throw new Error('Sem capital disponível após considerar posições já abertas e a reserva de taxas.');
+  if(value<minNot)throw new Error(`Saldo insuficiente por operação: parcela disponível=${value.toFixed(8)} USDT; mínimo Binance=${minNot} USDT. Reduza a quantidade de operações ou disponibilize mais USDT Spot.`);
 
   const estimatedQty=roundDown(value/price,step);
 
-  if(!(value>0))throw new Error(`Valor calculado invÃ¡lido | saldo operacional USDT=${operationalUsdt.toFixed(4)} | saldo total=${usdt.toFixed(4)} | entrada=${num(config.entry_percent)}%`);
   // US$ 6 Ã© o piso de capital da estratÃ©gia, nÃ£o um valor fixo
   // obrigatÃ³rio de cada ordem. O filtro real da ordem continua sendo o
   // minNotional/LOT_SIZE da Binance.
@@ -1189,9 +1166,9 @@ async function buy(userId,account,config,symbol,robotId=1){
   });
   await sleep(1200);
 
-  let executedQty=num(order.executedQty)||qty;
+  let executedQty=num(order.executedQty);
   let buyValue=num(order.cummulativeQuoteQty)||0;
-  let buyPrice=buyValue>0?buyValue/executedQty:price;
+  let buyPrice=buyValue>0&&executedQty>0?buyValue/executedQty:price;
 
   if(Array.isArray(order.fills)&&order.fills.length){
     let q=0,v=0;
@@ -1202,7 +1179,7 @@ async function buy(userId,account,config,symbol,robotId=1){
   const ac2=await client.accountInfo();
   const asset=symbol.replace(/USDT$/,'');
   const free=freeBalance(ac2,asset);
-  qty=roundDown(Math.min(executedQty,free||executedQty),step);
+  const qty=roundDown(Math.min(executedQty,free||executedQty),step);
   if(qty<=0)throw new Error('Saldo do ativo nÃ£o encontrado apÃ³s compra');
 
   const takeProfit = num(config._quickTakeProfit) > 0 ? num(config._quickTakeProfit) : num(config.take_profit);
@@ -1245,7 +1222,26 @@ async function buy(userId,account,config,symbol,robotId=1){
 }
 
 async function executeApprovedSetups(userId,account,config,setups,robotId=1){
-  const planLimit=Math.max(1,Number(config.max_operations)||1);
+  const lock=await db.connect();
+  const key='robot-start:'+userId;
+  let acquired=false;
+  try{
+    acquired=(await lock.query('SELECT pg_try_advisory_lock(hashtext($1)) AS yes',[key])).rows[0].yes;
+    if(!acquired){
+      robotLog(userId,account.id,robotId,'ENTRADAS ADIADAS | outra operação está sendo processada nesta conta.');
+      return {executed:0,failed:0,retryableBalance:true,decidedOperations:0,quickBudgetUsdt:0};
+    }
+    return await executeApprovedSetupsLocked(userId,account,config,setups,robotId);
+  }finally{
+    if(acquired)await lock.query('SELECT pg_advisory_unlock(hashtext($1))',[key]).catch(()=>{});
+    lock.release();
+  }
+}
+async function executeApprovedSetupsLocked(userId,account,config,setups,robotId){
+  const rules=await getUserPlanRules(userId);
+  const planLimit=Math.min(Number(rules?.maxOperations)||0,Math.max(1,Number(config.max_operations)||1));
+  if(planLimit<=0)return {executed:0,failed:0,retryableBalance:false,decidedOperations:0,quickBudgetUsdt:0};
+  config={...config,max_operations:planLimit};
   const isQuick=String(config.strategy_version||'').toLowerCase()==='rapido';
   let quickBudgetUsdt=0;
   let decidedLimit=planLimit;
@@ -1255,8 +1251,8 @@ async function executeApprovedSetups(userId,account,config,setups,robotId=1){
     const rate=await usdtBrlRate(client);
     const configuredUsdt=rate>0?num(config.quick_reserved_brl)/rate:0;
     const accountInfo=await client.accountInfo();
-    const freeUsdt=freeBalance(accountInfo,'USDT');
-    quickBudgetUsdt=Math.min(configuredUsdt,freeUsdt);
+    const inputs=await capitalInputs(userId,account,robotId,client,accountInfo);
+    quickBudgetUsdt=Math.min(configuredUsdt,Math.max(0,inputs.freeUsdt-inputs.reservedOtherUsdt)+inputs.openExposure);
     decidedLimit=Math.min(planLimit,quickOperationLimit(setups,planLimit,quickBudgetUsdt));
   }
 
@@ -1944,7 +1940,7 @@ async function start(userId,accountId,robotId=1){
     throw new Error(`A estratÃ©gia ${strategyInfo(c.strategy_version).name} nÃ£o estÃ¡ liberada no plano ${planRules.name}.`);
   }
 
-  if(Number(c.max_operations)>planRules.maxOperations){
+  if(!Number.isInteger(Number(c.max_operations))||Number(c.max_operations)<1||Number(c.max_operations)>planRules.maxOperations){
     throw new Error(`Seu plano ${planRules.name} permite no mÃ¡ximo ${planRules.maxOperations} operaÃ§Ã£o(Ãµes) simultÃ¢nea(s).`);
   }
 
@@ -2217,4 +2213,4 @@ async function listRobots(userId,accountId){
 }
 
 
-module.exports={ensureSchema,getConfig,saveConfig,start,stop,getStatus,resumeRunning,listRobots,getNotificationSummary,formatNotificationSummary,strategies:{analyze,marketFilter,top20,strategyInfo,strategyForRobot,strategyLevel,getUserPlanRules,quickTakeProfit,quickOperationLimit,intervalToMs,isStable,isLeveraged,BLOCKED}};
+module.exports={ensureSchema,getConfig,saveConfig,start,stop,getStatus,getCapitalPreview,resumeRunning,listRobots,getNotificationSummary,formatNotificationSummary,strategies:{analyze,marketFilter,top20,strategyInfo,strategyForRobot,strategyLevel,getUserPlanRules,quickTakeProfit,quickOperationLimit,intervalToMs,isStable,isLeveraged,BLOCKED}};

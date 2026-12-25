@@ -986,16 +986,16 @@ select.plan-locked{
   </div>
 
   <div class="stat">
-    <div class="stat-label" id="availableLabel">Saldo disponível</div>
+    <div class="stat-label" id="availableLabel">USDT Spot livre</div>
     <div class="stat-value" id="availableUSDT">US$ 0,00</div>
     <div class="stat-value-brl" id="availableBRL">R$ 0,00</div>
-    <div class="stat-sub" id="availableSub">Livre para utilização</div>
+    <div class="stat-sub" id="availableSub">Somente USDT negociável; outros ativos não são saldo de compra.</div>
   </div>
 
   <div class="stat">
-    <div class="stat-label" id="operationsLabel">Operações simultâneas</div>
-    <div class="stat-value" id="operationCount">0/3</div>
-    <div class="stat-sub" id="operationsSub">Limite do Premium</div>
+    <div class="stat-label" id="operationsLabel">Operações dos robôs</div>
+    <div class="stat-value" id="operationCount">—</div>
+    <div class="stat-sub" id="operationsSub">Limite por robô: 3</div>
   </div>
 </section>
 <section class="robot-control-card" id="robotControlCard">
@@ -1541,12 +1541,17 @@ select.plan-locked{
       <div class="field"><label>Stop Loss ativo</label><select id="stopLossActive"><option value="true" selected>Sim — proteger posição</option><option value="false">Não</option></select></div>
     </div>
     <div class="grid2">
-      <div class="field"><label>% de entrada</label><input id="entryPercent" type="number" min="1" max="100" step="0.1" value="90"><div class="field-help">Percentual do saldo destinado à entrada.</div></div>
+      <div class="field"><label>% do capital para entradas</label><input id="entryPercent" type="number" min="0.01" max="100" step="0.01" value="90" oninput="updateRobotCapitalPreview()"><div class="field-help">Orçamento total dividido entre as operações escolhidas; pelo menos 1% fica reservado para taxas.</div></div>
       <div class="field"><label>Take Profit (%)</label><input id="takeProfit" type="number" min="0.1" max="100" step="0.1" value="3.5"><div class="field-help">Percentual desejado para saída com lucro.</div></div>
     </div>
     <div class="grid2">
       <div class="field"><label>Stop Loss (%)</label><input id="stopLoss" type="number" min="0" max="100" step="0.1" value="2.5"><div class="field-help">Limite percentual de perda. Digite <strong>0%</strong> para operar sem Stop Loss.</div></div>
-      <div class="field"><label>Operações simultâneas</label><select id="maxOperations"><option value="1">1 operação</option><option value="2">2 operações</option><option value="3">3 operações</option></select><div class="field-help">Máximo permitido pelo Premium: 3.</div></div>
+      <div class="field"><label>Operações simultâneas</label><select id="maxOperations" onchange="updateRobotCapitalPreview()"><option value="1">1 operação</option><option value="2">2 operações</option><option value="3">3 operações</option></select><div class="field-help">Máximo permitido pelo Premium: 3.</div></div>
+    </div>
+    <div id="robotCapitalPreview" class="robot-capital-preview" aria-live="polite" style="border:1px solid var(--border,#dfe4ea);border-radius:12px;padding:14px;margin:0 0 16px;background:var(--card,#fff)">
+      <strong>Distribuição do capital</strong>
+      <div id="robotCapitalPreviewBody" class="field-help">Consultando USDT Spot livre e reservas...</div>
+      <button type="button" class="btn" style="margin-top:8px" onclick="refreshRobotCapitalPreview()">Atualizar saldo</button>
     </div>
     <div class="grid2">
       <div class="field"><label>Intervalo da busca de entradas</label><select id="interval"><option value="1h" selected>1 hora</option><option value="1h30">1 hora e 30 minutos</option><option value="2h">2 horas</option><option value="2h30">2 horas e 30 minutos</option></select></div>
@@ -1562,6 +1567,7 @@ select.plan-locked{
 </div>
 </div>
 
+<script src="/js/robot-capital.js?v=20261225-1"></script>
 <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <script>
 const token=localStorage.getItem("token");
@@ -1839,7 +1845,7 @@ function applyPlanFeatures(planCode){
   if(planLimitsEl) planLimitsEl.textContent=`${currentPlanRules.accounts} conta${currentPlanRules.accounts===1?"":"s"} Binance · ${currentPlanRules.operations} operaç${currentPlanRules.operations===1?"ão":"ões"} simultânea${currentPlanRules.operations===1?"":"s"}`;
 
   const operationsSubEl=document.getElementById("operationsSub");
-  if(operationsSubEl) operationsSubEl.textContent=`Limite do ${currentPlanRules.name}`;
+  if(operationsSubEl) operationsSubEl.textContent=`Limite por robô: ${currentPlanRules.operations}`;
 
   const resourcesTitleEl=document.getElementById("resourcesTitle");
   if(resourcesTitleEl) resourcesTitleEl.textContent=`Recursos do ${currentPlanRules.name}`;
@@ -1928,7 +1934,7 @@ async function loadSubscription(){
     const operations=currentPlanRules.operations;
     const accountsLimit=currentPlanRules.accounts;
     document.getElementById("limitOperations").textContent=operations;
-    document.getElementById("operationCount").textContent="0/"+operations;
+    document.getElementById("operationCount").textContent="—";
     document.getElementById("limitAccounts").textContent="0/"+accountsLimit;
     document.getElementById("limitRobots").textContent="0/"+currentPlanRules.robots;
     if(data.expires_at){
@@ -2214,6 +2220,7 @@ async function loadSelectedAccount(){
     const candidates=assets.filter(a=>{
       const assetName=String(a.asset||"").toUpperCase();
       return !a.priceUnavailable &&
+        !assetName.startsWith("LD") &&
         Number(a.valorUSDT||0)>0 &&
         !["USDT","USDC","FDUSD","TUSD","BUSD"].includes(assetName);
     });
@@ -2284,11 +2291,15 @@ async function loadSelectedAccount(){
       Number(summary.disponivelUSDT||0)
     );
 
-    const operationLimit=
-      document.getElementById("limitOperations")?.textContent||"3";
-
-    document.getElementById("operationCount").textContent=
-      positions+"/"+operationLimit;
+    const freeSpot=Number(summary.usdtSpotLivre??summary.disponivelUSDT??0);
+    const ld=Number(summary.ldUsdt||0), locked=Number(summary.usdtSpotBloqueado||0);
+    const other=Math.max(0,Number(summary.patrimonioUSDT||0)-freeSpot);
+    document.getElementById("availableSub").textContent=
+      "USDT negociável: "+freeSpot.toLocaleString("pt-BR",{maximumFractionDigits:8})+
+      " USDT · outros ativos/bloqueado: "+moneyUSDT(other)+
+      (ld>0?" · LDUSDT: "+ld.toLocaleString("pt-BR",{maximumFractionDigits:8})+" (não negociável na Spot)":"")+
+      (locked>0?" · USDT bloqueado: "+moneyUSDT(locked):"");
+    document.getElementById("operationCount").textContent="—";
 
     const accountName=data.account?.name||"Binance";
 
@@ -2340,8 +2351,8 @@ async function loadSelectedAccount(){
     if(newsAccount===String(selectedAccountId))resetPortfolioNews(newsAccount,"unavailable");
     window.currentPnlPercent=0;
     updateCurrencyDisplays(0,0,0);
-    document.getElementById("operationCount").textContent=
-      "0/"+(document.getElementById("limitOperations")?.textContent||3);
+    document.getElementById("operationCount").textContent="—";
+    document.getElementById("availableSub").textContent="Carregue uma conta para consultar USDT Spot livre.";
   }finally{
     if(btn){
       btn.disabled=false;
@@ -3480,6 +3491,9 @@ async function loadRobotInstances(){
     const robots=Array.isArray(d.robots)?d.robots:[];
     robotSlotsAccountId=accountId;
     renderRobotSlots(robots);
+    const openTotal=robots.reduce((total,robot)=>total+Number(robot.performance?.openOperations||0),0);
+    document.getElementById("operationCount").textContent=String(openTotal);
+    document.getElementById("operationsSub").textContent="Total de posições abertas dos robôs · limite por robô: "+Number(currentPlanRules.operations||1);
     renderQuickRobotPanel(d);
     renderRobotLive(selectedRobotData());
     return d;
@@ -3529,6 +3543,45 @@ function renderRobotSlotsFromSingle(d){
   renderRobotSlots(existing);
 }
 
+let robotCapitalPreview=null, robotCapitalRequest=0;
+function updateRobotCapitalPreview(){
+  const body=document.getElementById("robotCapitalPreviewBody");
+  if(!body||!robotCapitalPreview)return;
+  const p=robotCapitalPreview;
+  const a=RobotCapital.allocate({...p,operations:Number(document.getElementById("maxOperations").value),
+    entryPercent:Number(document.getElementById("entryPercent").value)});
+  const fmt=v=>Number(v).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:8})+" USDT";
+  const brl=v=>p.brlRate>0?" · ≈ "+moneyBRL(v*p.brlRate):"";
+  const row=(label,value)=>'<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><span>'+label+'</span><strong>'+value+'</strong></div>';
+  body.innerHTML='<div style="display:grid;gap:8px;margin-top:10px">'+
+    row("USDT Spot livre",fmt(a.freeUsdt)+brl(a.freeUsdt))+
+    row("Reservado a outros robôs ativos",fmt(a.reservedOtherUsdt))+
+    row("Capital já aplicado neste robô",fmt(a.openExposure))+
+    row("Orçamento total das entradas",fmt(a.budget)+brl(a.budget))+
+    row("Reserva mínima para taxas (1%)",fmt(a.feeReserve))+
+    row("Saldo total preservado",fmt(a.retained))+
+    row("Valor estimado por operação ("+a.operations+")",fmt(a.perOperation)+brl(a.perOperation))+
+    row("Próxima entrada · "+a.openCount+"/"+a.operations+" abertas",fmt(a.nextOrder)+brl(a.nextOrder))+
+    (p.ldUsdt>0?'<div>LDUSDT: '+fmt(p.ldUsdt)+' em ativo diferente de USDT Spot. Resgate/transfira antes de negociar.</div>':'')+
+    (a.nextOrder===0?'<div>Sem capital livre para nova entrada ou limite de posições atingido.</div>':'')+
+    '<small>Estimativa; a ordem depende do sinal, saldo atualizado e mínimo do par da Binance. Outros ativos não são vendidos automaticamente.</small></div>';
+}
+async function refreshRobotCapitalPreview(){
+  const body=document.getElementById("robotCapitalPreviewBody");
+  const accountId=String(selectedAccountId),robotId=activeRobotId,request=++robotCapitalRequest;
+  robotCapitalPreview=null;
+  if(body)body.textContent="Consultando USDT Spot livre e reservas...";
+  try{
+    const d=await apiFetch("/api/robot/capital-preview?account="+encodeURIComponent(accountId)+"&robotId="+robotId);
+    if(request!==robotCapitalRequest||accountId!==String(selectedAccountId)||robotId!==activeRobotId)return;
+    if(!d?.success)throw new Error(d?.message||"Saldo indisponível.");
+    robotCapitalPreview=d;
+    updateRobotCapitalPreview();
+  }catch(e){
+    if(request===robotCapitalRequest&&accountId===String(selectedAccountId)&&robotId===activeRobotId&&body)body.textContent="Não foi possível consultar o saldo real. Atualize e tente novamente.";
+  }
+}
+
 async function openRobot(robotId=1){
   if(!robotControlsReady()){alert("Carregue a conta Binance antes de configurar o robô.");return;}
   activeRobotId=Number(robotId)||1;
@@ -3572,9 +3625,10 @@ async function openRobot(robotId=1){
   const msg=document.getElementById("robotMessage");
   if(msg){msg.className="message";msg.textContent="";}
   document.getElementById("robotModal").classList.add("open");
+  refreshRobotCapitalPreview();
 }
 
-function closeRobot(){document.getElementById("robotModal").classList.remove("open")}
+function closeRobot(){robotCapitalRequest++;robotCapitalPreview=null;document.getElementById("robotModal").classList.remove("open")}
 
 async function saveRobot(){
   const c={
@@ -3594,7 +3648,7 @@ async function saveRobot(){
   if(!Number.isFinite(c.takeProfit)||c.takeProfit<=0){showMessage(msg,"Informe um Take Profit válido.","error");return;}
   if(!Number.isFinite(c.stopLoss)||c.stopLoss<0){showMessage(msg,"O Stop Loss deve ser 0 ou maior.","error");return;}
   if(c.stopLoss===0)c.stopLossActive=false;
-  if(c.maxOperations<1||c.maxOperations>Number(rules.operations||1)){showMessage(msg,`Seu plano permite até ${rules.operations||1} operação(ões).`,"error");return;}
+  if(!Number.isInteger(c.maxOperations)||c.maxOperations<1||c.maxOperations>Number(rules.operations||1)){showMessage(msg,`Seu plano permite até ${rules.operations||1} operação(ões).`,"error");return;}
   if(!Number.isFinite(c.maxCoins)||c.maxCoins<1||c.maxCoins>Number(rules.maxCoins||20)){showMessage(msg,`Seu plano permite analisar até ${rules.maxCoins||20} moedas.`,"error");return;}
 
   const saveBtn=document.getElementById("saveRobotBtn");
@@ -3711,9 +3765,9 @@ function changeLanguage(){
   document.getElementById("manageApiBtn").textContent=en?"Manage APIs":"Gerenciar APIs";
   document.getElementById("patrimonyLabel").textContent=en?"Patrimony":"Patrimônio";
   document.getElementById("pnlLabel").textContent=en?"Open P/L":"P/L aberto";
-  document.getElementById("availableLabel").textContent=en?"Available balance":"Saldo disponível";
-  document.getElementById("operationsLabel").textContent=en?"Simultaneous operations":"Operações simultâneas";
-  document.getElementById("operationsSub").textContent=en?`Limit of ${currentPlanRules.name}`:`Limite do ${currentPlanRules.name}`;
+  document.getElementById("availableLabel").textContent=en?"Free Spot USDT":"USDT Spot livre";
+  document.getElementById("operationsLabel").textContent=en?"Robot positions":"Operações dos robôs";
+  document.getElementById("operationsSub").textContent=en?`Limit per robot: ${currentPlanRules.operations}`:`Limite por robô: ${currentPlanRules.operations}`;
   document.getElementById("resourcesTitle").textContent=en?`${currentPlanRules.name} Resources`:`Recursos do ${currentPlanRules.name}`;
   document.getElementById("controlsTitle").textContent=en?`${currentPlanRules.name} Controls`:`Controles ${currentPlanRules.name}`;
   document.getElementById("learnActionTitle").textContent=en?"Learn how to register API":"Aprenda a cadastrar API";

@@ -21,6 +21,7 @@ function publicReason(e){
   if(code===-2015||code===-2014)return 'API sem permissão de negociação Spot ou IP não autorizado.';
   if(status===429||status===418||code===-1003)return 'Limite de consultas da Binance. Aguarde e consulte novamente.';
   if(code===-1021)return 'Relógio do servidor fora da sincronização da Binance.';
+  if(code===-1022)return 'Assinatura da requisição recusada pela Binance (código -1022). Consulte novamente os saldos; não houve confirmação de conversão.';
   if(Number.isFinite(code)&&code<0)return 'Binance recusou a operação (código '+code+').';
   return 'Binance não confirmou a solicitação.';
 }
@@ -153,7 +154,13 @@ async function executeOne({old,accountInfo,prices,protectedAssets,post,get,clien
   try{
     const a=await post(ACCEPT,{quoteId:String(q.quoteId)});
     if(a?.orderStatus==='FAIL')return {asset:old.asset,status:'REJECTED',reason:'A Binance informou falha na conversão.'};
-  }catch(_){/* Reconcile by quote ID even if acceptance response was lost. */}
+  }catch(e){
+    // Authentication/timestamp rejection happens before the conversion is accepted.
+    // Do not mark a definite rejection as pending or retry a mutating call.
+    if([-1022,-1021,-2014,-2015].includes(Number(e?.binanceCode??e?.code))&&definitivelyRejected(e))
+      return {asset:old.asset,status:'REJECTED',reason:publicReason(e)};
+    /* Reconcile by quote ID if acceptance response was ambiguous. */
+  }
   try{
     const status=await get(STATUS,{quoteId:String(q.quoteId)});
     return convertStatus(status,old,q)||{asset:old.asset,status:'UNKNOWN',reason:'Conversão em processamento ou sem confirmação. Confira o histórico.',quoteId:String(q.quoteId)};

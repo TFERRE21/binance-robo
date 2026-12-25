@@ -7,6 +7,7 @@ const cryptoService = require("../services/cryptoService");
 const Binance = require("binance-api-node").default;
 
 const router = express.Router();
+const {spotBalances}=require("../../publico/js/robot-capital");
 
 // Read-only public market data, independent of order and position requests.
 const {parseMarketSymbols,createPositionMarketService}=require("../services/positionMarket");
@@ -582,7 +583,8 @@ router.get(
         await client.prices();
 
       let patrimonioUSDT = 0;
-      let disponivelUSDT = 0;
+      let valorAtivosLivresUSDT = 0;
+      const spot=spotBalances(info.balances);
       let bloqueadoUSDT = 0;
 
       const ativos = [];
@@ -609,20 +611,15 @@ router.get(
         }
 
 
-        const asset =
-          String(
-            balance.asset || ""
-          ).replace(
-            /^LD/,
-            ""
-          );
+        const asset = String(balance.asset || "").toUpperCase();
+        const pricingAsset = asset.replace(/^LD/, "");
 
 
         let precoUSDT = 0;
 
 
         if (
-          asset === "USDT"
+          pricingAsset === "USDT"
         ) {
 
           precoUSDT = 1;
@@ -632,7 +629,7 @@ router.get(
           precoUSDT =
             numero(
               prices[
-                `${asset}USDT`
+                `${pricingAsset}USDT`
               ]
             );
 
@@ -650,7 +647,7 @@ router.get(
           const btcPrice =
             numero(
               prices[
-                `${asset}BTC`
+                `${pricingAsset}BTC`
               ]
             );
 
@@ -718,7 +715,7 @@ router.get(
         patrimonioUSDT +=
           valorTotal;
 
-        disponivelUSDT +=
+        valorAtivosLivresUSDT +=
           valorFree;
 
         bloqueadoUSDT +=
@@ -776,7 +773,11 @@ router.get(
 
           patrimonioUSDT,
 
-          disponivelUSDT,
+          disponivelUSDT: spot.freeUsdt,
+          usdtSpotLivre: spot.freeUsdt,
+          usdtSpotBloqueado: spot.lockedUsdt,
+          ldUsdt: spot.ldUsdt,
+          valorAtivosLivresUSDT,
 
           bloqueadoUSDT,
 

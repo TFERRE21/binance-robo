@@ -30,6 +30,55 @@
     return {lower,upper,step,perGrid:capitalValid&&countValid?c.capital/c.grids:null,minYield,maxYield,outside,error,slots,
       marker:rangeValid&&Number.isFinite(price)&&price>0?Math.max(0,Math.min(100,(price-lower)/(upper-lower)*100)):null};
   }
+  // Classifies capital compatibility only, never expected market returns or trading permission.
+  // Keep the real engine's reserves: 2% capital, >=1% buy fee buffer, 2% base
+  // reduction in the estimated sale. Integer increments avoid false positives on minimums.
+  const SCALE=10n**18n;
+  function decimal(value){
+    const v=String(value);
+    if(!/^\d+(?:\.\d{1,18})?$/.test(v))throw Error('Filtro de negociação indisponível.');
+    const [a,b='']=v.split('.');return BigInt(a)*SCALE+BigInt(b.padEnd(18,'0'));
+  }
+  function quantize(value,increment){
+    if(!Number.isFinite(value)||value<=0||increment<=0n)throw Error('Quantidade ou preço não negociável.');
+    const v=decimal(value.toFixed(18));return v-v%increment;
+  }
+  const asNumber=v=>Number(String(v/SCALE)+'.'+String(v%SCALE).padStart(18,'0'));
+  const result=(status,reason)=>({status,reason});
+  function capitalFor(free,requested){
+    if(free===null||free===undefined||free===''||!Number.isFinite(Number(free))||Number(free)<0)return null;
+    if(!Number.isFinite(requested)||requested<0)return null;
+    try{const freeCents=decimal(String(free))/(SCALE/100n);
+      return Math.min(Number(freeCents)/100,requested,1000000);
+    }catch(_){return null;}
+  }
+  function affordability(c,p,capital,price=Number(p?.price)){
+    if(!p||capital===null||!Number.isFinite(capital))return result('unknown','Saldo ou dados de mercado não confirmados.');
+    if(capital<10)return result('insufficient','Capital disponível abaixo do mínimo de 10 USDT do grid.');
+    if(!Number.isInteger(c.grids)||c.grids<2||c.grids>20)return result('insufficient','Grid real aceita de 2 a 20 níveis.');
+    if(p.limit===false)return result('insufficient','Par sem ordens limite Spot.');
+    if(p.limit!==true||!Number.isFinite(price)||price<=0||!p.tick||!p.step||p.minQty==null||p.minCost==null)return result('unknown','Cotação ou filtros Binance não confirmados.');
+    const e=estimate({...c,capital,stopPrice:0,targetPrice:0,trail:0},price);
+    if(e.error||e.outside||e.slots.length!==c.grids)return result('insufficient',e.error||'Faixa de preços incompatível com a cotação.');
+    try{
+      const tick=decimal(p.tick),step=decimal(p.step),minQty=decimal(p.minQty),maxQty=decimal(p.maxQty||'0'),minPrice=decimal(p.minPrice||'0'),maxPrice=decimal(p.maxPrice||'0'),minCost=decimal(p.minCost),maxCost=decimal(p.maxCost||'0'),fee=c.fee/100;
+      const cap=capital*.98/c.grids;
+      const bounds=(x,min,max)=>x>=min&&(!max||x<=max);
+      for(const slot of e.slots){
+        const low=quantize(slot.low,tick),high=quantize(slot.high,tick);
+        if(low<=0n||high<=low||asNumber(high)/asNumber(low)<=(1+fee)/(1-fee))return result('insufficient','Espaçamento insuficiente após arredondamento de preços.');
+        const buy=quantize(cap/asNumber(low)/(1+Math.max(fee,.01)),step);
+        if(buy<=0n)return result('insufficient','Capital por grid abaixo da quantidade mínima.');
+        const sell=quantize(asNumber(buy)*.98,step);
+        if(sell<=0n)return result('insufficient','Capital por grid abaixo da quantidade mínima.');
+        if(!bounds(low,minPrice,maxPrice)||!bounds(high,minPrice,maxPrice))return result('insufficient','Faixa fora dos limites de preço da Binance.');
+        if(!bounds(buy,minQty,maxQty)||!bounds(sell,minQty,maxQty))return result('insufficient','Quantidade por grid fora dos limites da Binance.');
+        const buyCost=(buy*low+SCALE-1n)/SCALE,sellCost=sell*high/SCALE;
+        if(!bounds(buyCost,minCost,maxCost)||!bounds(sellCost,minCost,maxCost))return result('insufficient','Valor por ordem fora dos limites Binance (mínimo '+asNumber(minCost)+' USDT).');
+      }
+      return result('eligible','Capital compatível com os limites estimados de compra e venda.');
+    }catch(_){return result('unknown','Não foi possível validar todos os incrementos e filtros.');}
+  }
   function normalizeCandles(rows){
     if(!Array.isArray(rows))return [];
     const result=new Map();
@@ -41,5 +90,5 @@
     }
     return [...result.values()].sort((a,b)=>a.time-b.time).slice(-96);
   }
-  return {estimate,normalizeCandles};
+  return {estimate,normalizeCandles,capitalFor,affordability};
 });

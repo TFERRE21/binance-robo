@@ -6,10 +6,10 @@
 <title>Grid Spot | CriptoPro</title>
 <link rel="icon" href="/icons/criptopro-192.png">
 <link rel="stylesheet" href="/css/spot-market.css?v=20261224-3">
-<link rel="stylesheet" href="/css/grid-spot.css?v=20261225-3">
+<link rel="stylesheet" href="/css/grid-spot.css?v=20261225-4">
 <script defer src="/js/market-page.js?v=20261224-1"></script>
-<script defer src="/js/grid-preview.js?v=20261225-3"></script>
-<script defer src="/js/grid-spot.js?v=20261225-3"></script>
+<script defer src="/js/grid-preview.js?v=20261225-4"></script>
+<script defer src="/js/grid-spot.js?v=20261225-4"></script>
 </head>
 <body class="market-page">
 <header class="sm-page-header">
@@ -76,9 +76,14 @@
     <div class="gs-pair-picker gs-field">
       <label for="gsAccount">Conta Binance</label><select id="gsAccount" aria-label="Conta Binance"><option value="">Consultando contas...</option></select>
       <small id="gsAccountStatus" class="sm-muted" role="status"></small>
+      <div class="gs-wallet"><div><small>Saldo livre na Binance</small><strong id="gsWalletBalance" aria-live="polite">—</strong><small id="gsWalletBrl">—</small></div><button type="button" id="gsUseBalance" disabled>Usar saldo</button></div>
       <label for="gsPairSearch">Pesquisar moeda</label><input id="gsPairSearch" placeholder="Ex.: BTC, ETH, SOL, PEPE" autocomplete="off" type="search">
       <label for="gsPair">Par de negociação</label><select id="gsPair" aria-label="Par Spot USDT" disabled><option value="BTCUSDT">BTC/USDT</option></select>
+      <label class="gs-fit-filter"><input type="checkbox" id="gsOnlyAffordable"> Mostrar só os compatíveis</label>
       <small id="gsPairCount" class="sm-muted" role="status">Carregando pares Spot...</small>
+      <div id="gsFitSummary" class="gs-fit-summary" role="status">Aguardando saldo e condições do mercado.</div>
+      <small id="gsPairFit" class="gs-fit-detail" role="status"></small>
+      <small class="sm-muted">Verde: cabe no capital avaliado. Não indica tendência de alta ou recomendação de compra.</small>
     </div>
     <div class="gs-mode" role="group" aria-label="Modo de negociação"><button type="button" data-run-mode="live" aria-pressed="true">Simulação</button><button type="button" data-run-mode="real" aria-pressed="false">Real</button><button type="button" data-run-mode="history" aria-pressed="false">Backtest</button></div>
     <form id="gsForm">

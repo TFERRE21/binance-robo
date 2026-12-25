@@ -47,3 +47,39 @@ test('inconsistent exchange fills fail closed',()=>{
  const order={orderId:'7',side:'BUY',executedQty:'1',cummulativeQuoteQty:'100'};
  assert.throws(()=>real.summarizeTrades(order,[{orderId:'7',qty:'0.5',quoteQty:'50',commission:'0',commissionAsset:'ETH',isBuyer:true}],'ETH'),/incompleto/);
 });
+
+
+test('balance compatibility compares real grid limits, not the asset unit price or percentage change',()=>{
+ const {capitalFor,affordability}=require('../publico/js/grid-preview');
+ const market={...pair,price:'100',change:-5};
+ const c={...body,grids:4,fee:.1};
+ assert.equal(capitalFor('20.00999999',1000),20);
+ assert.equal(capitalFor('80.01999999',40),40);
+ assert.equal(capitalFor(null,40),null);
+ assert.equal(capitalFor('7.99999999',40),7.99);
+ assert.equal(affordability(c,market,200).status,'eligible');
+ assert.equal(affordability(c,{...market,change:99},200).status,'eligible');
+ assert.equal(affordability(c,market,20).status,'insufficient');
+ assert.equal(affordability({...c,grids:20},market,20).status,'insufficient');
+ assert.equal(affordability(c,{...market,price:null},200).status,'unknown');
+ assert.equal(affordability(c,{...market,minCost:null},200).status,'unknown');
+ assert.equal(affordability(c,market,7.99).status,'insufficient');
+ assert.equal(affordability(c,market,null).status,'unknown');
+ assert.equal(affordability({...c,rangeMode:'price',rangeLow:120,rangeHigh:140},market,200).status,'insufficient');
+ assert.equal(affordability(c,{...market,limit:false},200).status,'insufficient');
+});
+test('every compatible fixture passes the real plan with the same capital; smallest price does not imply cheapest grid',()=>{
+ const {affordability}=require('../publico/js/grid-preview');
+ const markets=[
+   {...pair,price:'100',minCost:'5'},
+   {...pair,id:'BTCUSDT',base:'BTC',price:'50000',step:'0.00001',minQty:'0.00001'},
+   {...pair,id:'PEPEUSDT',base:'PEPE',price:'0.000005',tick:'0.000000001',step:'1',minQty:'1',maxQty:'10000000000',minPrice:'0.000000001'},
+   {...pair,id:'EXPUSDT',base:'EXP',price:'0.000005',tick:'0.000000001',step:'1',minQty:'1',maxQty:'10000000000',minPrice:'0.000000001',minCost:'100'}
+ ];
+ for(const m of markets)for(const capital of [10,20,40,50,72.60,100,500,1000])for(const grids of [2,4,8,20]){
+  const settings={...body,symbol:m.id,capital,grids,fee:.1};
+  const fit=affordability(settings,m,capital);
+  if(fit.status==='eligible')assert.doesNotThrow(()=>real.plan(real.realConfig(settings),m,Number(m.price),Date.now()),JSON.stringify({m:m.id,capital,grids}));
+ }
+ assert.equal(affordability({...body,grids:4},markets[3],72.60).status,'insufficient');
+});

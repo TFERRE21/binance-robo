@@ -2217,4 +2217,8 @@ async function listRobots(userId,accountId){
 }
 
 
-module.exports={ensureSchema,getConfig,saveConfig,start,stop,getStatus,resumeRunning,listRobots,getNotificationSummary,formatNotificationSummary,strategies:{analyze,marketFilter,top20,strategyInfo,strategyForRobot,strategyLevel,getUserPlanRules,quickTakeProfit,quickOperationLimit,intervalToMs,isStable,isLeveraged,BLOCKED}};
+function hasRunningAccount(userId,accountId){
+  const prefix=String(userId)+':'+String(accountId)+':';
+  return [...runners.keys()].some(key=>key.startsWith(prefix));
+}
+module.exports={hasRunningAccount,ensureSchema,getConfig,saveConfig,start,stop,getStatus,resumeRunning,listRobots,getNotificationSummary,formatNotificationSummary,strategies:{analyze,marketFilter,top20,strategyInfo,strategyForRobot,strategyLevel,getUserPlanRules,quickTakeProfit,quickOperationLimit,intervalToMs,isStable,isLeveraged,BLOCKED}};

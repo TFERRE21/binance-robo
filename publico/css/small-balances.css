@@ -1,0 +1,25 @@
+/* Dashboard dust consolidation, both themes; no global layout changes. */
+#smallBalancesCard [hidden]{display:none!important}
+#smallBalancesCard .sb-wrap{padding:14px 18px 18px}
+#smallBalancesCard .sb-intro h3{font-size:16px;margin:0 0 6px}
+#smallBalancesCard .sb-intro p,.sb-note{font-size:12px;line-height:1.55;opacity:.77;margin:0 0 13px}
+#smallBalancesCard .sb-controls{display:flex;flex-wrap:wrap;gap:8px}
+#smallBalancesCard .sb-primary:not(:disabled){background:#087d5b;color:#fff;border-color:#087d5b}
+#smallBalancesCard .sb-result{font-size:13px;line-height:1.55;margin:12px 0}
+#smallBalancesCard .sb-result[data-error=true],#smallBalancesCard .sb-pending{color:#c15c39}
+#smallBalancesCard .sb-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:14px 0}
+#smallBalancesCard .sb-metrics>div{border:1px solid #a1a9b037;border-radius:10px;padding:12px;display:grid;gap:5px;min-width:0}
+#smallBalancesCard .sb-metrics span,#smallBalancesCard .sb-metrics small,#smallBalancesCard .sb-table small{display:block;font-size:11px;opacity:.72;overflow-wrap:anywhere}
+#smallBalancesCard .sb-metrics strong{font-size:clamp(15px,1.35vw,21px);overflow-wrap:anywhere}
+#smallBalancesCard .sb-table-wrap{overflow:auto;border:1px solid #a1a9b037;border-radius:10px}
+#smallBalancesCard .sb-table{width:100%;border-collapse:collapse;text-align:left;min-width:490px}
+#smallBalancesCard .sb-table th{font-size:11px;text-transform:uppercase;opacity:.75;letter-spacing:.2px;background:#a1a9b014}
+#smallBalancesCard .sb-table td,#smallBalancesCard .sb-table th{padding:11px 12px;border-bottom:1px solid #a1a9b037;font-size:12px}
+#smallBalancesCard .sb-table input{accent-color:#087d5b;min-width:17px;min-height:17px}
+#smallBalancesCard .sb-table td:first-child,#smallBalancesCard .sb-table th:first-child{width:40px}
+#smallBalancesCard .sb-unavailable{margin-top:12px;border:1px solid #a1a9b037;border-radius:9px;padding:10px;font-size:12px}
+#smallBalancesCard .sb-unavailable summary{cursor:pointer;font-weight:700}
+#smallBalancesCard .sb-unavailable div>div,#smallBalancesCard .sb-line{padding:8px 0;border-bottom:1px solid #a1a9b037}
+#smallBalancesCard .sb-unavailable small{display:block;opacity:.72;margin-top:4px}
+#smallBalancesCard .sb-note{margin:12px 0 0}
+@media(max-width:700px){#smallBalancesCard .sb-wrap{padding:12px}#smallBalancesCard .sb-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#smallBalancesCard .sb-controls>button{flex:1 1 auto}#smallBalancesCard .sb-table td,#smallBalancesCard .sb-table th{padding:8px 9px}}

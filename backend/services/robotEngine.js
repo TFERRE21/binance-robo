@@ -2001,6 +2001,7 @@ async function start(userId,accountId,robotId=1){
   try{
     await quotaClient.query('BEGIN');
     await quotaClient.query('SELECT pg_advisory_xact_lock(hashtext($1))',['robot-start:'+userId]);
+    if(await require('./gridSpotReal').hasActive(userId,accountId,quotaClient))throw new Error('Encerre o Grid Spot real desta API antes de ligar outro robô.');
     const runningRobots=await getRunningRobotCount(userId,quotaClient);
     if(!oldRunner && runningRobots>=planRules.maxRobots){
       throw new Error(`Limite de robôs atingido: seu plano ${planRules.name} permite até ${planRules.maxRobots} robô(s) ativo(s), incluindo outras corretoras.`);

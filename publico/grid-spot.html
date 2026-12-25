@@ -6,10 +6,10 @@
 <title>Grid Spot | CriptoPro</title>
 <link rel="icon" href="/icons/criptopro-192.png">
 <link rel="stylesheet" href="/css/spot-market.css?v=20261224-3">
-<link rel="stylesheet" href="/css/grid-spot.css?v=20261225-2">
+<link rel="stylesheet" href="/css/grid-spot.css?v=20261225-3">
 <script defer src="/js/market-page.js?v=20261224-1"></script>
-<script defer src="/js/grid-preview.js?v=20261225-2"></script>
-<script defer src="/js/grid-spot.js?v=20261225-2"></script>
+<script defer src="/js/grid-preview.js?v=20261225-3"></script>
+<script defer src="/js/grid-spot.js?v=20261225-3"></script>
 </head>
 <body class="market-page">
 <header class="sm-page-header">
@@ -20,14 +20,14 @@
 <main class="sm-page-content gs-container">
 <section class="cp-market gs-workspace">
 <header class="gs-heading">
-  <div><h1>Grid Spot</h1><p>Configure, acompanhe e teste sua estratégia de Bitcoin.</p></div>
-  <div class="gs-heading-right"><span class="gs-paper"><span></span> SIMULAÇÃO</span><span id="gsConnection" class="sm-live" role="status">Consultando cotação...</span></div>
+  <div><h1>Grid Spot</h1><p>Configure e acompanhe sua estratégia no mercado Spot.</p></div>
+  <div class="gs-heading-right"><span id="gsModeBadge" class="gs-paper"><span></span> SIMULAÇÃO</span><span id="gsConnection" class="sm-live" role="status">Consultando cotação...</span></div>
 </header>
 <div class="gs-layout">
   <div class="gs-main">
     <article class="sm-card gs-market-card">
       <div class="gs-quote">
-        <div class="gs-asset"><span class="gs-coin" aria-hidden="true">₿</span><div><strong>BTC/USDT</strong><span>Bitcoin · Binance Spot</span></div></div>
+        <div class="gs-asset"><span class="gs-coin" id="gsCoin" aria-hidden="true">₿</span><div><strong id="gsPairTitle">BTC/USDT</strong><span id="gsPairSubtitle">Binance Spot</span></div></div>
         <div class="gs-current-price"><strong id="gsPrice">—</strong><small id="gsPriceBrl">—</small></div>
         <div class="gs-market-change"><span>Variação 24h</span><strong id="gsChange">—</strong></div>
       </div>
@@ -46,7 +46,7 @@
         </div>
       </div>
       <div class="gs-chart-stage">
-        <canvas id="gsChart" aria-label="Gráfico de candles BTC/USDT e prévia dos níveis do grid" role="img"></canvas>
+        <canvas id="gsChart" aria-label="Gráfico de candles do par selecionado e prévia dos níveis do grid" role="img"></canvas>
         <div id="gsChartEmpty" class="gs-chart-empty" role="status">Carregando candles da Binance...</div>
         <div id="gsChartHover" class="gs-chart-hover" hidden></div>
       </div>
@@ -59,30 +59,38 @@
     </article>
     <article class="sm-card gs-performance">
       <div class="gs-session-head">
-        <div><h3 id="gsResultTitle">Minhas simulações</h3><p id="gsPeriod" class="sm-muted">Inicie uma simulação ou teste o histórico.</p></div>
+        <div><h3 id="gsResultTitle">Minhas simulações</h3><p id="gsPeriod" class="sm-muted">Inicie uma estratégia ou teste o histórico.</p></div>
         <div class="gs-actions"><select id="gsSessions" aria-label="Selecionar sessão"><option value="">Nenhuma sessão</option></select><button type="button" id="gsStopBot" class="sm-btn gs-stop-btn" hidden>Encerrar</button><button type="button" id="gsReturn" class="sm-btn" hidden>Voltar a sessões</button></div>
       </div>
-      <div id="gsSessionEmpty" class="gs-session-empty"><strong>Nenhuma simulação selecionada</strong><span>Configure a estratégia ao lado para acompanhar os resultados.</span></div>
-      <div id="gsSessionStats" hidden>
-        <div class="gs-metrics gs-primary-metrics"><div><span>ROI total</span><strong id="gsRoi">—</strong></div><div><span>Lucro / prejuízo total</span><strong id="gsPnl">—</strong><small id="gsPnlBrl">—</small></div><div><span>Patrimônio virtual líquido</span><strong id="gsEquity">—</strong><small id="gsEquityBrl">—</small></div></div>
+      <div id="gsSessionEmpty" class="gs-session-empty"><strong>Nenhuma estratégia selecionada</strong><span>Configure a estratégia ao lado para acompanhar os resultados.</span></div>
+      <div id="gsSessionStats" hidden><p id="gsSessionNote" class="sm-muted"></p>
+        <div class="gs-metrics gs-primary-metrics"><div><span>ROI total</span><strong id="gsRoi">—</strong></div><div><span>Lucro / prejuízo total</span><strong id="gsPnl">—</strong><small id="gsPnlBrl">—</small></div><div><span id="gsEquityLabel">Patrimônio virtual líquido</span><strong id="gsEquity">—</strong><small id="gsEquityBrl">—</small></div></div>
         <div class="gs-metrics gs-compact-metrics"><div><span>Lucro de ciclos</span><strong id="gsGridProfit">—</strong><small id="gsGridProfitBrl">—</small></div><div><span>Lucro realizado</span><strong id="gsRealized">—</strong><small id="gsRealizedBrl">—</small></div><div><span>Queda máxima</span><strong id="gsMdd">—</strong></div><div><span>Compras / vendas</span><strong id="gsTrades">—</strong></div></div>
-        <details class="gs-session-details"><summary>Detalhes da estratégia</summary><div class="gs-summary"><div><span>Faixa de preço</span><b id="gsRange">—</b></div><div><span>Saldo virtual USDT</span><b id="gsCash">—</b></div><div><span>Saldo virtual BTC</span><b id="gsBase">—</b></div><div><span>Taxas simuladas</span><b id="gsFees">—</b></div><div><span>Comparação: manter BTC</span><b id="gsHold">—</b></div></div></details>
+        <details class="gs-session-details"><summary>Detalhes da estratégia</summary><div class="gs-summary"><div><span>Faixa de preço</span><b id="gsRange">—</b></div><div><span id="gsCashLabel">Saldo virtual USDT</span><b id="gsCash">—</b></div><div><span id="gsBaseLabel">Saldo virtual da moeda</span><b id="gsBase">—</b></div><div><span id="gsFeesLabel">Taxas simuladas</span><b id="gsFees">—</b></div><div><span id="gsHoldLabel">Comparação: manter moeda</span><b id="gsHold">—</b></div></div></details>
       </div>
     </article>
     <article class="sm-card gs-level-card"><div class="gs-card-title"><div><h3>Níveis do grid</h3><p id="gsGridNote" class="sm-muted">Prévia da configuração atual.</p></div><span id="gsLevelCount" class="gs-count">—</span></div><div class="gs-levels" id="gsLevels"><p class="sm-muted">Aguardando cotação.</p></div></article>
   </div>
   <article class="sm-card gs-settings">
-    <div class="gs-config-header"><div><h2>Configurar grid</h2><p>Aritmético · BTC/USDT</p></div><span class="gs-config-icon" aria-hidden="true">▦</span></div>
-    <div class="gs-mode" role="group" aria-label="Tipo de simulação"><button type="button" data-run-mode="live" aria-pressed="true">Ao vivo</button><button type="button" data-run-mode="history" aria-pressed="false">Backtest</button></div>
+    <div class="gs-config-header"><div><h2>Configurar grid</h2><p id="gsConfigPair">Aritmético · BTC/USDT</p></div><span class="gs-config-icon" aria-hidden="true">▦</span></div>
+    <div class="gs-pair-picker gs-field">
+      <label for="gsAccount">Conta Binance</label><select id="gsAccount" aria-label="Conta Binance"><option value="">Consultando contas...</option></select>
+      <small id="gsAccountStatus" class="sm-muted" role="status"></small>
+      <label for="gsPairSearch">Pesquisar moeda</label><input id="gsPairSearch" placeholder="Ex.: BTC, ETH, SOL, PEPE" autocomplete="off" type="search">
+      <label for="gsPair">Par de negociação</label><select id="gsPair" aria-label="Par Spot USDT" disabled><option value="BTCUSDT">BTC/USDT</option></select>
+      <small id="gsPairCount" class="sm-muted" role="status">Carregando pares Spot...</small>
+    </div>
+    <div class="gs-mode" role="group" aria-label="Modo de negociação"><button type="button" data-run-mode="live" aria-pressed="true">Simulação</button><button type="button" data-run-mode="real" aria-pressed="false">Real</button><button type="button" data-run-mode="history" aria-pressed="false">Backtest</button></div>
     <form id="gsForm">
-      <div class="gs-field"><label for="gsCapital">Investimento virtual</label><div class="gs-input-wrap gs-capital-input"><input type="number" id="gsCapital" min="10" max="1000000" step="0.01" value="500" required><span>USDT</span></div><div class="gs-field-foot"><small id="gsCapitalBrl">—</small><small>Somente simulação</small></div><div class="gs-choices" role="group" aria-label="Valores virtuais de exemplo"><button type="button" data-capital="100">100</button><button type="button" data-capital="250">250</button><button type="button" data-capital="500" aria-pressed="true">500</button><button type="button" data-capital="1000">1.000</button></div></div>
+      <div id="gsRealInfo" class="gs-real-info" hidden><strong>Operação real · Binance Spot</strong><p id="gsRealBalance">Selecione a conta para consultar USDT livre.</p><p>Compra por ordem limite abaixo do preço; venda da quantidade adquirida no nível seguinte. Reserva de 2% do capital, além da margem por ordem. Até 20 grids. Sem compra inicial a mercado nem stop/take profit automáticos nesta versão. Encerrar cancela as ordens do grid, sem vender ativos.</p><p>Use uma API exclusiva, sem outros robôs ou ordens. Não opere a mesma carteira em outro aplicativo durante o grid.</p></div>
+      <div class="gs-field"><label for="gsCapital" id="gsCapitalLabel">Investimento virtual</label><div class="gs-input-wrap gs-capital-input"><input type="number" id="gsCapital" min="10" max="1000000" step="0.01" value="500" required><span>USDT</span></div><div class="gs-field-foot"><small id="gsCapitalBrl">—</small><small id="gsCapitalHint">Somente simulação</small></div><div class="gs-choices" role="group" aria-label="Valores virtuais de exemplo"><button type="button" data-capital="100">100</button><button type="button" data-capital="250">250</button><button type="button" data-capital="500" aria-pressed="true">500</button><button type="button" data-capital="1000">1.000</button></div></div>
       <div class="gs-field">
         <div class="gs-label-row"><label for="gsRangeMode">Faixa de preço</label><select id="gsRangeMode" aria-label="Definir faixa por"><option value="percent">Percentual</option><option value="price">Preço fixo</option></select></div>
         <div class="gs-two" id="gsPercentRange"><label>Abaixo do preço (%)<div class="gs-input-wrap"><input type="number" id="gsDown" min=".5" max="50" step=".1" value="5" required><span>%</span></div><small id="gsLower">—</small></label><label>Acima do preço (%)<div class="gs-input-wrap"><input type="number" id="gsUp" min=".5" max="100" step=".1" value="5" required><span>%</span></div><small id="gsUpper">—</small></label></div>
-        <div class="gs-two" id="gsPriceRange" hidden><label>Preço mínimo<div class="gs-input-wrap"><input type="number" id="gsRangeLow" min=".01" max="100000000" step="any" disabled required><span>USDT</span></div><small id="gsRangeLowBrl">—</small></label><label>Preço máximo<div class="gs-input-wrap"><input type="number" id="gsRangeHigh" min=".01" max="100000000" step="any" disabled required><span>USDT</span></div><small id="gsRangeHighBrl">—</small></label></div>
+        <div class="gs-two" id="gsPriceRange" hidden><label>Preço mínimo<div class="gs-input-wrap"><input type="number" id="gsRangeLow" min="0.000000000001" max="100000000" step="any" disabled required><span>USDT</span></div><small id="gsRangeLowBrl">—</small></label><label>Preço máximo<div class="gs-input-wrap"><input type="number" id="gsRangeHigh" min="0.000000000001" max="100000000" step="any" disabled required><span>USDT</span></div><small id="gsRangeHighBrl">—</small></label></div>
         <div class="gs-choices" id="gsRangePresets" role="group" aria-label="Exemplos de faixa"><button type="button" data-range="3">±3%</button><button type="button" data-range="5" aria-pressed="true">±5%</button><button type="button" data-range="10">±10%</button><button type="button" data-range="20">±20%</button></div>
       </div>
-      <div class="gs-field"><div class="gs-label-row"><label for="gsGrids">Quantidade de grids</label><span class="sm-muted">2–100</span></div><div class="gs-grid-stepper"><button type="button" id="gsGridMinus" aria-label="Reduzir grids">−</button><input type="number" id="gsGrids" min="2" max="100" step="1" value="8" required><button type="button" id="gsGridPlus" aria-label="Aumentar grids">+</button></div><div class="gs-slider-row"><input type="range" min="2" max="100" step="1" value="8" id="gsGridSlider" aria-label="Quantidade de grids"><small id="gsGridValue">8 grids</small></div></div>
+      <div class="gs-field"><div class="gs-label-row"><label for="gsGrids">Quantidade de grids</label><span id="gsGridLimits" class="sm-muted">2–100</span></div><div class="gs-grid-stepper"><button type="button" id="gsGridMinus" aria-label="Reduzir grids">−</button><input type="number" id="gsGrids" min="2" max="100" step="1" value="8" required><button type="button" id="gsGridPlus" aria-label="Aumentar grids">+</button></div><div class="gs-slider-row"><input type="range" min="2" max="100" step="1" value="8" id="gsGridSlider" aria-label="Quantidade de grids"><small id="gsGridValue">8 grids</small></div></div>
       <div class="gs-preview">
         <div><span>Capital por grid</span><b id="gsPerGrid">—</b></div><div><span>Lucro estimado por ciclo após taxas</span><b id="gsYield">—</b></div>
         <small id="gsValidation" role="status"></small>
@@ -90,7 +98,7 @@
       <details class="gs-advanced" id="gsAdvanced"><summary><span>Configurações avançadas</span><small id="gsAdvancedSummary">SL 5% · TP 5% · Taxa 0,1%</small></summary>
         <label>Taxa estimada por ordem (%)<input type="number" id="gsFee" min="0" max="1" step=".01" value=".1" required></label>
         <div class="gs-two"><label>Stop loss (% capital)<input id="gsStop" type="number" min="0" max="99" step=".1" value="5" required></label><label>Take profit (% capital)<input id="gsTarget" type="number" min="0" max="500" step=".1" value="5" required></label></div>
-        <div class="gs-two"><label>Stop por preço BTC (USDT)<input id="gsStopPrice" type="number" min="0" max="100000000" step="any" value="0" required></label><label>Meta por preço BTC (USDT)<input id="gsTargetPrice" type="number" min="0" max="100000000" step="any" value="0" required></label></div>
+        <div class="gs-two"><label>Stop por preço (USDT)<input id="gsStopPrice" type="number" min="0" max="100000000" step="any" value="0" required></label><label>Meta por preço (USDT)<input id="gsTargetPrice" type="number" min="0" max="100000000" step="any" value="0" required></label></div>
         <div class="gs-two"><label>Ativar proteção após lucro (%)<input id="gsTrailStart" type="number" min="0" max="500" step=".1" value="3" required></label><label>Recuo do patrimônio máximo (%)<input id="gsTrail" type="number" min="0" max="50" step=".1" value="0" required></label></div>
         <p class="sm-muted">0 desativa a proteção correspondente. As saídas simuladas não garantem o limite de perda.</p>
       </details>
@@ -99,10 +107,10 @@
       <button type="button" id="gsBacktest" class="sm-buy-button gs-primary" hidden disabled>Testar no histórico</button>
       <div id="gsRunHint" class="gs-run-hint" role="status"></div>
       <p id="gsMessage" class="sm-status" role="status"></p>
-      <p class="gs-safe"><span aria-hidden="true">✓</span> Sem uso do saldo real ou da sua chave API.</p>
+      <p id="gsSafe" class="gs-safe"><span aria-hidden="true">✓</span> Sem uso do saldo real ou da sua chave API.</p>
     </form>
   </article>
 </div>
-<details class="sm-card sm-history gs-history"><summary><span>Histórico de operações simuladas</span><small id="gsEventCount">0 operações</small></summary><div class="sm-history-scroll"><table><thead><tr><th>Data / hora</th><th>Operação</th><th>Motivo</th><th>Preço (USDT)</th><th>Qtd. BTC</th><th>Taxa (USDT)</th><th>Resultado (USDT)</th></tr></thead><tbody id="gsEvents"><tr><td colspan="7">Nenhuma operação simulada.</td></tr></tbody></table></div></details>
-<p class="gs-disclaimer">A simulação usa dados públicos de mercado e não executa ordens reais. Resultados não garantem lucro; taxas, slippage e execução podem divergir. Valores em reais são estimativas pela cotação USDT/BRL atual.</p>
+<details class="sm-card sm-history gs-history"><summary><span>Histórico de operações</span><small id="gsEventCount">0 operações</small></summary><div class="sm-history-scroll"><table><thead><tr><th>Data / hora</th><th>Operação</th><th>Motivo</th><th>Preço (USDT)</th><th>Quantidade</th><th>Taxa (USDT)</th><th>Resultado (USDT)</th></tr></thead><tbody id="gsEvents"><tr><td colspan="7">Nenhuma operação registrada.</td></tr></tbody></table></div></details>
+<p class="gs-disclaimer">Simulação e backtest não executam ordens. O modo real usa a conta selecionada e pode gerar perdas; resultados podem divergir das estimativas. Valores em reais usam a cotação USDT/BRL atual.</p>
 </section></main></body></html>

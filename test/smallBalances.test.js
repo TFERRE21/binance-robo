@@ -113,7 +113,7 @@ test('route flow: preview never mutates, only selected asset converted, replay d
  }};
  const app=express();app.use(express.json());app.use((req,_res,next)=>{req.user={id:7};next();});
  const balances={balances:[b('XRP','0.01'),b('PEPE','1000')]};
- app.use('/small-balances',createRouter({db:{query:q.query.bind(q),connect:async()=>q},Binance:()=>({accountInfo:async()=>balances,prices:async()=>prices}),cryptoService:{decrypt:x=>x},robotEngine:{ensureSchema:async()=>{},hasRunningAccount:()=>false},signedGet:async()=>{throw Error('Unexpected get');},signedPost:async(path,key,secret,params)=>{
+ app.use('/small-balances',createRouter({db:{query:q.query.bind(q),connect:async()=>q},Binance:()=>({accountInfo:async()=>balances,prices:async()=>prices}),cryptoService:{decrypt:x=>x},robotEngine:{ensureSchema:async()=>{},hasRunningAccount:()=>false},gridHasActive:async()=>false,signedGet:async()=>{throw Error('Unexpected get');},signedPost:async(path,key,secret,params)=>{
   if(path===s.DUST_LIST)return {details};
   assert.equal(path,s.DUST_CONVERT);mutations++;assert.equal(params.asset,'XRP');assert.equal(params.targetAsset,'USDT');
   return {transferResult:[{fromAsset:'XRP',amount:'0.01',transferedAmount:'0.0196',serviceChargeAmount:'0.0004',tranId:1}]};

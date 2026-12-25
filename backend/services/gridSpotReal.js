@@ -1,0 +1,216 @@
+'use strict';
+// Buy-first arithmetic LIMIT grid. Every submitted order is journaled before network I/O.
+// No market orders, no initial purchase, no synthetic fills. Production opt-in.
+const crypto=require('node:crypto'),db=require('./db'),grid=require('./gridSpot');
+const {decrypt}=require('./cryptoService'),Binance=require('binance-api-node').default;
+const {signedGet}=require('./binanceSignedRequest');
+const {canOperate,getUserAccess}=require('./accessPolicy');
+const {validateBuy}=require('./spotMarketOrders');
+const {createMarketData,safe}=require('./spotMarketData'),market=createMarketData();
+const ACTIVE=['RUNNING','STOPPING','REVIEW'];
+const enabled=()=>process.env.GRID_SPOT_REAL_ENABLED==='true';
+let schema,working=false;
+function ensure(){
+  if(!schema)schema=db.query(`CREATE TABLE IF NOT EXISTS grid_spot_real_sessions(
+    id UUID PRIMARY KEY,user_id BIGINT NOT NULL,account_id BIGINT NOT NULL,
+    state JSONB NOT NULL,status TEXT NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS grid_spot_real_active ON grid_spot_real_sessions(user_id)
+    WHERE status IN ('RUNNING','STOPPING','REVIEW');
+  CREATE INDEX IF NOT EXISTS grid_spot_real_account ON grid_spot_real_sessions(user_id,account_id,status);`).catch(e=>{schema=null;throw e;});
+  return schema;
+}
+async function hasActive(userId,accountId,q=db){
+  await ensure();return (await q.query("SELECT 1 FROM grid_spot_real_sessions WHERE user_id=$1 AND account_id=$2 AND status=ANY($3::text[]) LIMIT 1",[userId,accountId,ACTIVE])).rowCount>0;
+}
+async function locked(userId,fn){
+  const conn=await db.connect(),key='robot-start:'+userId;let acquired=false;
+  try{acquired=(await conn.query('SELECT pg_try_advisory_lock(hashtext($1)) AS yes',[key])).rows[0].yes;
+    if(!acquired)throw safe('Conta ocupada. Aguarde e tente novamente.',409);return await fn(conn);}
+  finally{if(acquired)await conn.query('SELECT pg_advisory_unlock(hashtext($1))',[key]).catch(()=>{});conn.release();}
+}
+async function account(q,userId,id){
+  const a=(await q.query('SELECT id,name,active,api_key_encrypted,api_secret_encrypted FROM binance_accounts WHERE user_id=$1 AND id=$2',[userId,id])).rows[0];
+  if(!a?.active)throw safe('Conta Binance ativa não encontrada.',404);
+  const apiKey=decrypt(a.api_key_encrypted),apiSecret=decrypt(a.api_secret_encrypted);
+  return {name:a.name,fingerprint:crypto.createHash('sha256').update(apiKey+'\0'+apiSecret).digest('hex'),client:Binance({apiKey,apiSecret,recvWindow:10000}),permissions:()=>signedGet('/sapi/v1/account/apiRestrictions',apiKey,apiSecret,{})};
+}
+const n=x=>Number(x);
+const dec=x=>{const z=String(x);if(!/^\d+(?:\.\d{1,18})?$/.test(z))throw safe('Precisão do par indisponível.');const [a,b='']=z.split('.');return BigInt(a)*10n**18n+BigInt(b.padEnd(18,'0'));};
+const text=x=>{let f=(x%10n**18n).toString().padStart(18,'0').replace(/0+$/,'');return String(x/10n**18n)+(f?'.'+f:'');};
+const floor=(v,step)=>{if(!Number.isFinite(v)||v<=0)throw safe('Quantidade ou preço não negociável.');const x=dec(v.toFixed(18)),d=dec(step);if(d<=0n)throw safe('Incremento inválido.');return text(x-x%d);};
+function idString(v){if(typeof v==='number'&&!Number.isSafeInteger(v))throw safe('Identificador de ordem não verificável.');const s=String(v);if(!/^\d{1,20}$/.test(s))throw safe('Identificador de ordem ausente.');return s;}
+function realConfig(body){
+  if(body.mode!=='real'||body.confirmation!=='INICIAR GRID REAL'||!/^\d{1,10}$/.test(String(body.accountId||'')))throw safe('Confirme a negociação real e a conta Binance.');
+  if([body.stop,body.target,body.stopPrice,body.targetPrice,body.trail].some(x=>n(x||0)!==0))throw safe('Nesta versão real, encerramento manual cancela ordens sem vender a moeda. Proteções automáticas não estão disponíveis.');
+  const c=grid.config({...body,mode:'paper'});
+  if(c.grids>20)throw safe('Grid real: use até 20 níveis nesta versão.');
+  return {...c,mode:'real',accountId:String(body.accountId)};
+}
+function plan(c,p,price,time){
+  if(!p.limit||p.quote!=='USDT')throw safe('O par não aceita ordens limite com USDT.');
+  const base=grid.init({...c,mode:'paper'},price,time);
+  const budget=c.capital/c.grids*.98; // reserve 2% of total; never assume external balances.
+  const slots=base.slots.map((s,i)=>{
+    const low=floor(s.low,p.tick),high=floor(s.high,p.tick);
+    if(n(high)<=n(low)||n(high)/n(low)<=((1+c.fee)/(1-c.fee)))throw safe('Grades muito próximas após aplicar o incremento de preço.');
+    const quantity=floor(budget/n(low)/(1+Math.max(c.fee,.01)),p.step);
+    validateBuy(p,{type:'LIMIT',quantity,price:low},String(c.capital),floor(price,p.tick));
+    if(n(floor(n(quantity)*.98,p.step))*n(high)<n(p.minCost||0))throw safe('Capital por grid insuficiente após descontos de taxas e arredondamento.');
+    return {index:i,low:n(low),high:n(high),buyPrice:low,sellPrice:high,budget,cash:budget,qty:0,cost:0,phase:'WAIT_BUY',order:null};
+  });
+  return {config:c,status:'RUNNING',startedAt:time,lastTime:time,startPrice:price,lower:base.lower,upper:base.upper,price,
+    slots,events:[],points:[],buys:0,sells:0,tradeCount:0,cycles:0,completedGridCycles:0,realized:0,gridProfit:0,
+    fees:0,otherFees:{},cash:c.capital,base:0,equity:c.capital,roi:0,pnl:0,peak:c.capital,drawdown:0,reserve:c.capital-slots.length*budget,dust:0};
+}
+function mark(s,price,time){
+  s.price=price;s.lastTime=time;
+  s.cash=s.reserve+s.slots.reduce((a,x)=>a+x.cash,0);s.base=s.dust+s.slots.reduce((a,x)=>a+x.qty,0);
+  s.equity=s.cash+s.base*price;s.pnl=s.equity-s.config.capital;s.roi=100*s.pnl/s.config.capital;
+  s.peak=Math.max(s.peak,s.equity);s.drawdown=Math.max(s.drawdown,100*(s.peak-s.equity)/s.peak);
+  s.points.push({time,price,equity:s.equity});if(s.points.length>180)s.points.shift();
+}
+function summarizeTrades(order,trades,base){
+  const id=idString(order.orderId),match=trades.filter(t=>idString(t.orderId)===id);
+  let qty=0n,quote=0n,baseFee=0n,quoteFee=0n;const other={};
+  for(const t of match){
+    if(t.isBuyer!== (order.side==='BUY'))throw safe('Execução com lado divergente.');
+    qty+=dec(t.qty);quote+=dec(t.quoteQty);const fee=dec(t.commission);
+    if(t.commissionAsset===base)baseFee+=fee;else if(t.commissionAsset==='USDT')quoteFee+=fee;
+    else{if(!/^[\p{L}\p{N}]{1,30}$/u.test(t.commissionAsset))throw safe('Taxa sem ativo identificável.');other[t.commissionAsset]=(other[t.commissionAsset]||0)+n(text(fee));}
+  }
+  if(qty!==dec(order.executedQty)||quote!==dec(order.cummulativeQuoteQty))throw safe('Histórico de execuções incompleto; nenhuma nova ordem será enviada.');
+  return {qty:n(text(qty)),quote:n(text(quote)),baseFee:n(text(baseFee)),quoteFee:n(text(quoteFee)),other};
+}
+function settle(s,slot,order,trades){
+  const real=slot.order,side=real.side,base=s.config.symbol.slice(0,-4),f=summarizeTrades(order,trades,base);
+  if(f.qty>0){
+    if(side==='BUY'&&(f.qty<=f.baseFee||f.quote+f.quoteFee>slot.cash+1e-7))throw safe('Execução acima do capital do grid.');
+    if(side==='SELL'&&f.qty+f.baseFee>slot.qty+1e-10)throw safe('Execução acima da moeda adquirida pelo grid.');
+    for(const [asset,fee] of Object.entries(f.other))s.otherFees[asset]=(s.otherFees[asset]||0)+fee;
+    s.fees+=f.quoteFee+f.baseFee*(f.quote/f.qty);
+    let profit=null;
+    if(side==='BUY'){
+      const cost=f.quote+f.quoteFee,received=f.qty-f.baseFee;
+      if(received<=0||cost>slot.cash+1e-7)throw safe('Execução acima do capital do grid.');
+      slot.cash-=cost;slot.cost=cost;slot.qty=received;s.buys++;
+    }else{
+      const sold=f.qty+f.baseFee;
+      if(sold>slot.qty+1e-10)throw safe('Execução acima da moeda adquirida pelo grid.');
+      const basis=slot.cost*Math.min(1,sold/slot.qty);
+      profit=f.quote-f.quoteFee-basis;slot.cash+=f.quote-f.quoteFee;
+      slot.qty=Math.max(0,slot.qty-sold);slot.cost-=basis;s.sells++;s.realized+=profit;
+      if(order.status==='FILLED'){s.cycles++;s.completedGridCycles++;s.gridProfit+=profit;}
+    }
+    s.events.push({side,reason:'GRID',price:f.quote/f.qty,qty:f.qty,fee:f.quoteFee+f.baseFee*(f.quote/f.qty),otherFees:f.other,profit,time:Date.now(),orderId:idString(order.orderId)});
+    s.tradeCount++;if(s.events.length>150)s.events.shift();
+  }
+  slot.lastOrder={id:idString(order.orderId),side,status:order.status,filled:f.qty};slot.order=null;
+  if(side==='SELL'&&order.status==='FILLED'){s.dust+=slot.qty;slot.qty=0;slot.cost=0;}
+  slot.phase=slot.qty>0?'WAIT_SELL':'WAIT_BUY';
+}
+const terminal=new Set(['FILLED','CANCELED','EXPIRED','EXPIRED_IN_MATCH','REJECTED']);
+function verified(order,slot,symbol){
+  if(!order||order.symbol!==symbol||order.side!==slot.order.side||
+      (slot.order.id?String(order.orderId)!==slot.order.id:String(order.clientOrderId)!==slot.order.clientId))throw safe('Ordem não conciliada.');
+  if(order.origQty!==undefined&&dec(order.origQty)!==dec(slot.order.quantity)||order.price!==undefined&&dec(order.price)!==dec(slot.order.price))throw safe('Parâmetros da ordem divergentes.');
+  return idString(order.orderId);
+}
+async function write(q,row,s){await q.query('UPDATE grid_spot_real_sessions SET state=$2,status=$3,updated_at=NOW() WHERE id=$1',[row.id,JSON.stringify(s),s.status]);}
+function view(row){const {fingerprint,...s}=row.state;return {id:row.id,...s};}
+async function list(userId){
+  await ensure();return (await db.query('SELECT id,state FROM grid_spot_real_sessions WHERE user_id=$1 ORDER BY created_at DESC LIMIT 10',[userId])).rows.map(view);
+}
+async function accountStatus(userId,accountId){
+  const a=await account(db,userId,accountId);const [info,permissions]=await Promise.all([a.client.accountInfo(),a.permissions()]);
+  return {name:a.name,free:info.balances.find(b=>b.asset==='USDT')?.free||'0',canTrade:info.canTrade===true&&permissions.enableSpotAndMarginTrading===true,enabled:enabled()};
+}
+async function start(userId,body){
+  if(!enabled())throw safe('Grid real ainda não liberado no servidor. Solicite ativação após teste.',403);
+  await ensure();const c=realConfig(body);
+  if(!canOperate(await getUserAccess(userId)))throw safe('Plano ativo ou teste válido necessário.',403);
+  return locked(userId,async q=>{
+    const active=await q.query("SELECT 1 FROM grid_spot_real_sessions WHERE user_id=$1 AND status=ANY($2::text[])",[userId,ACTIVE]);
+    if(active.rowCount)throw safe('Encerre a estratégia real anterior, inclusive ordens sem confirmação.',409);
+    const r=await q.query("SELECT EXISTS(SELECT 1 FROM robot_configs WHERE user_id=$1 AND account_id=$2 AND running) OR EXISTS(SELECT 1 FROM robot_operations WHERE user_id=$1 AND account_id=$2 AND status='OPEN') AS busy",[userId,c.accountId]);
+    if(r.rows[0].busy||require('./robotEngine').hasRunningAccount(userId,c.accountId))throw safe('Use uma conta sem robôs ativos ou posições gerenciadas por robô.',409);
+    const a=await account(q,userId,c.accountId),[info,orders,p,t,permissions]=await Promise.all([a.client.accountInfo(),a.client.openOrders(),market.market('binance',c.symbol),market.ticker('binance',c.symbol,{fresh:true}),a.permissions()]);
+    if(info.canTrade!==true||permissions.enableSpotAndMarginTrading!==true||n(info.balances.find(b=>b.asset==='USDT')?.free||0)<c.capital)throw safe('Saldo USDT livre insuficiente ou API sem permissão Spot.');
+    if(orders.length)throw safe('Use uma conta sem ordens abertas antes de iniciar o grid real.',409);
+    const s=plan(c,p,n(t.last),Date.now()),id=crypto.randomUUID();s.accountName=a.name;s.fingerprint=a.fingerprint;mark(s,n(t.last),Date.now());
+    await q.query('INSERT INTO grid_spot_real_sessions(id,user_id,account_id,state,status) VALUES($1,$2,$3,$4,$5)',[id,userId,c.accountId,JSON.stringify(s),s.status]);
+    return view({id,state:s});
+  });
+}
+async function stop(userId,id,confirmation){
+  if(confirmation!=='ENCERRAR GRID REAL')throw safe('Confirme o cancelamento das ordens do grid.');
+  await ensure();return locked(userId,async q=>{
+    const row=(await q.query('SELECT * FROM grid_spot_real_sessions WHERE id=$1 AND user_id=$2',[id,userId])).rows[0];
+    if(!row)throw safe('Estratégia não encontrada.',404);
+    const s=row.state;if(ACTIVE.includes(s.status)){s.status='STOPPING';s.note='Cancelamento solicitado. Aguarde confirmação da Binance.';await write(q,row,s);}
+    return view(row);
+  });
+}
+async function poll(q,row,{getAccount=account,marketData=market,access=getUserAccess,isEnabled=enabled,persist=write}={}){
+  const s=row.state,symbol=s.config.symbol,a=await getAccount(q,row.user_id,row.account_id);
+  if(a.fingerprint!==s.fingerprint)throw safe('Credencial alterada. Confira as ordens na conta Binance original.');
+  if(s.status==='RUNNING'&&(!isEnabled()||!canOperate(await access(row.user_id)))){s.status='STOPPING';s.note='Acesso encerrado. Cancelando somente ordens do grid.';await persist(q,row,s);}
+  // Reconcile known and uncertain orders before any new order. Never repeat an uncertain POST.
+  for(const slot of s.slots.filter(x=>x.order)){
+    let order=await a.client.getOrder({symbol,...(slot.order.id?{orderId:slot.order.id}:{origClientOrderId:slot.order.clientId})});
+    slot.order.id=verified(order,slot,symbol);slot.order.status=order.status;slot.order.filled=order.executedQty;
+    await persist(q,row,s);
+    if(s.status==='STOPPING'&&!terminal.has(order.status)){
+      try{await a.client.cancelOrder({symbol,orderId:slot.order.id});}catch(_){}
+      order=await a.client.getOrder({symbol,orderId:slot.order.id});verified(order,slot,symbol);
+      if(!terminal.has(order.status))throw safe('Cancelamento ainda não confirmado. Confira a Binance.');
+    }
+    if(terminal.has(order.status)){
+      const trades=n(order.executedQty)>0?await a.client.myTrades({symbol,orderId:slot.order.id,limit:1000}):[];
+      // External cancellation of a grid order stops new submissions until a user reviews.
+      if(s.status==='RUNNING'&&order.status!=='FILLED'){s.status='REVIEW';s.note='Ordem cancelada, expirada ou recusada. Encerre o grid e consulte a Binance.';}
+      settle(s,slot,order,trades);
+    }else if(!['NEW','PARTIALLY_FILLED','PENDING_CANCEL'].includes(order.status))throw safe('Estado da ordem não reconhecido.');
+    await persist(q,row,s);
+  }
+  if(s.status==='STOPPING'){
+    if(s.slots.every(x=>!x.order)){mark(s,s.price,s.lastTime);s.status='STOPPED';s.endedAt=Date.now();s.note='Ordens do grid encerradas. Moedas adquiridas permanecem na Spot.';await persist(q,row,s);}return;
+  }
+  if(s.status!=='RUNNING')return;
+  const [p,t,info]=await Promise.all([marketData.market('binance',symbol),marketData.ticker('binance',symbol,{fresh:true}),a.client.accountInfo()]);
+  if(info.canTrade!==true)throw safe('Permissão Spot indisponível.');
+  const price=n(t.last);mark(s,price,Date.now());await persist(q,row,s);
+  // Submit at most one order per poll. Sells have priority and are limited to verified net purchases.
+  const slot=s.slots.find(x=>x.phase==='WAIT_SELL'&&!x.order)||[...s.slots].reverse().find(x=>x.phase==='WAIT_BUY'&&!x.order&&price>x.low);
+  if(!slot)return;
+  const sell=slot.phase==='WAIT_SELL',asset=sell?p.base:'USDT',free=info.balances.find(b=>b.asset===asset)?.free||'0';
+  const side=sell?'SELL':'BUY',limit=sell?slot.sellPrice:slot.buyPrice;
+  // Keep a small base reserve for fees and a fixed per-slot budget; never spend another slot's cash.
+  const qty=floor(sell?slot.qty*.99:Math.min(slot.cash,slot.budget)/n(limit)/(1+Math.max(s.config.fee,.01)),p.step);
+  if(sell){
+    if(!p.limit||n(qty)>n(free)||n(qty)<n(p.minQty||0)||n(p.maxQty||0)>0&&n(qty)>n(p.maxQty)||n(qty)*n(limit)<n(p.minCost||0)||n(p.maxCost||0)>0&&n(qty)*n(limit)>n(p.maxCost)||n(p.minPrice||0)>0&&n(limit)<n(p.minPrice)||n(p.maxPrice||0)>0&&n(limit)>n(p.maxPrice)||dec(limit)%dec(p.tick))throw safe('Saldo ou filtros da ordem de venda alterados. Confira manualmente.');
+  }else validateBuy(p,{type:'LIMIT',quantity:qty,price:limit},free,floor(price,p.tick));
+  const clientId='cpg'+crypto.randomBytes(15).toString('hex');
+  slot.order={clientId,side,quantity:qty,price:limit,status:'SENDING'};
+  await persist(q,row,s); // durable before POST; failure leaves an identifiable uncertain order.
+  const response=await a.client.order({symbol,side,type:'LIMIT',timeInForce:'GTC',quantity:qty,price:limit,newClientOrderId:clientId,newOrderRespType:'RESULT'});
+  slot.order.id=verified(response,slot,symbol);slot.order.status=response.status;await persist(q,row,s);
+}
+async function tick(){
+  if(working)return;working=true;
+  try{
+    await ensure();const rows=(await db.query("SELECT * FROM grid_spot_real_sessions WHERE status IN ('RUNNING','STOPPING') ORDER BY updated_at LIMIT 20")).rows;
+    for(const r of rows){
+      // REVIEW is user-action only; do not re-submit or spin on unknown orders.
+      if(r.status==='REVIEW')continue;
+      try{await locked(r.user_id,async q=>{
+        const row=(await q.query('SELECT * FROM grid_spot_real_sessions WHERE id=$1',[r.id])).rows[0];
+        if(!row||!['RUNNING','STOPPING'].includes(row.status))return;
+        try{await poll(q,row);}catch(e){row.state.status='REVIEW';row.state.note=e.safe?e.message:'Comunicação sem confirmação. Confira as ordens na Binance; não foi feito reenvio.';await write(q,row,row.state);}
+      });}catch(_){/* busy: next tick */}
+    }
+  }catch(_){console.warn('[GRID REAL] Aguardando banco de dados.');}finally{working=false;}
+}
+function run(){tick();return setInterval(tick,15000).unref();}
+module.exports={enabled,ensure,hasActive,realConfig,plan,summarizeTrades,settle,mark,verified,poll,list,start,stop,run,accountStatus};

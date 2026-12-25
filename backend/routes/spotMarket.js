@@ -57,6 +57,7 @@ async function verifyAccess(userId,ex){
 }
 async function guard(q,userId,ex,accountId){
   if(ex==='binance'){
+    if(await require('../services/gridSpotReal').hasActive(userId,accountId,q))throw safe('Encerre o Grid Spot real desta API antes de negociar manualmente.',409);
     const r=await q.query('SELECT EXISTS(SELECT 1 FROM robot_configs WHERE user_id=$1 AND account_id=$2 AND running) OR EXISTS(SELECT 1 FROM robot_operations WHERE user_id=$1 AND account_id=$2 AND status=\'OPEN\') AS busy',[userId,accountId]);
     if(r.rows[0].busy)throw safe('Pare os robôs e regularize as posições gerenciadas por robô nesta conta antes de comprar manualmente.',409);
   }else await externalRobots.mutationGuard(q,userId,accountId);

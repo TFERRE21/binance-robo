@@ -884,6 +884,10 @@ router.delete(
         req.params.id;
 
 
+      if(await require('../services/gridSpotReal').hasActive(req.user.id,accountId)){
+        return res.status(409).json({success:false,message:'Encerre o Grid Spot real antes de excluir a API.'});
+      }
+
       const result = await db.query(
 
         `DELETE FROM binance_accounts

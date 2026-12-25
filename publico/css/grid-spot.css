@@ -157,3 +157,5 @@
 @media(max-width:540px){.gs-highlights-head{align-items:flex-start}.gs-highlights-head h2{font-size:14px}.gs-highlights-head small{font-size:10px;max-width:115px}.gs-highlights-grid{grid-auto-columns:minmax(166px,48%)}}
 
 .gs-real-access{display:grid;gap:7px;padding:11px 12px;border:1px solid var(--sm-accent);background:var(--sm-subtle);border-radius:10px}.gs-real-access[hidden]{display:none}.gs-real-access strong{font-size:13px}.gs-real-access p{font-size:12px;color:var(--sm-muted);line-height:1.4;margin:0}.cp-market .gs-real-access button{font-size:12px;font-weight:750;padding:9px;border-color:var(--sm-accent);color:var(--sm-text)}
+
+.gs-robot-check{border-top:1px solid var(--sm-border);padding-top:9px;margin-top:9px;display:grid;gap:7px}.gs-robot-check p{margin:0;line-height:1.4;font-size:12px}.gs-robot-check p[data-idle=true]{color:var(--sm-green)}.gs-robot-check p[data-idle=false]{color:var(--sm-red)}.cp-market .gs-robot-check button{justify-self:start;padding:6px 10px;min-height:30px;font-size:12px;font-weight:650}

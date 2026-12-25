@@ -47,8 +47,11 @@ function preview(){
 }
 function setButtons(){
  const real=runMode==='real',running=sessions.some(s=>real?s.config.mode==='real'&&['RUNNING','STOPPING','REVIEW'].includes(s.status):s.config.mode!=='real'&&s.status==='RUNNING'),stale=!quote||Date.now()-quote.time>60000;
+ const robot=accountBalance?.robotState,robotsActive=!!(robot?.activeRobotIds?.length||robot?.engineRunning);
+ const robotMessage=balanceLoading?'Consultando situação dos robôs...':!robot?'Situação dos robôs ainda não confirmada.':robot.activeRobotIds?.length?'Robô(s) '+robot.activeRobotIds.map(id=>'#'+id).join(', ')+' ligado(s) nesta API.':robot.engineRunning?'Um motor ainda está encerrando. Aguarde alguns segundos.':'Nenhum robô ativo nesta conta.'+(robot.openPositions>0?' '+robot.openPositions+' posições registradas anteriormente serão preservadas.':'');
+ put('gsRobotState',robotMessage);$('gsRobotState').dataset.idle=robot&&!balanceLoading?String(!robotsActive):'';$('gsRefreshAccount').disabled=busy||balanceLoading||!$('gsAccount').value;
  const unlocked=accountBalance?.enabled===true,needsActivation=real&&!unlocked&&canEnableReal&&!!$('gsAccount').value;
- const noReal=real&&(!unlocked||balanceLoading||fitCapital()===null||!accountBalance?.canTrade||Number(accountBalance?.free)<Number($('gsCapital').value)||Number($('gsGrids').value)>20);
+ const noReal=real&&(!unlocked||robotsActive||balanceLoading||fitCapital()===null||!accountBalance?.canTrade||Number(accountBalance?.free)<Number($('gsCapital').value)||Number($('gsGrids').value)>20);
  $('gsRealAccess').hidden=!needsActivation;
  $('gsEnableReal').disabled=busy||refreshing||balanceLoading||fitCapital()===null||accountBalance?.canTrade!==true||accountBalance?.canEnableReal!==true;
  put('gsRealAccessNote',balanceLoading?'Consultando permissões da API...':!accountBalance?'Não foi possível confirmar o saldo e as permissões da API.':!accountBalance.canTrade?'Habilite a permissão de negociação Spot da API Binance.':'Libere apenas '+accountBalance.name+'. Nenhuma ordem é enviada nesta etapa.');
@@ -61,7 +64,7 @@ function setButtons(){
  const s=current(),actual=s?.config.mode==='real';
  $('gsStopBot').hidden=!!backtest||!(actual?['RUNNING','STOPPING','REVIEW'].includes(s.status):s?.status==='RUNNING');$('gsStopBot').disabled=busy||refreshing||s?.status==='STOPPING';
  put('gsStopBot',actual?'Encerrar / cancelar ordens':'Encerrar');
- put('gsRunHint',real&&balanceLoading?'Consultando saldo e permissões da Binance.':real&&!accountBalance?'Saldo e permissões da conta ainda não confirmados.':real&&!unlocked?(needsActivation?'Libere o modo real na conta selecionada acima.':'Modo real bloqueado pela configuração do servidor.'):real&&!accountBalance?.canTrade?'API sem permissão Spot confirmada.':real&&fitCapital()===null?'Confirme o saldo livre atualizado.':real&&Number(accountBalance?.free)<Number($('gsCapital').value)?'Saldo USDT livre insuficiente.':runMode!=='history'&&running?'Já existe uma estratégia ativa neste modo. Encerre antes de iniciar outra.':runMode!=='history'&&stale?'Uma cotação recente é necessária.':'');
+ put('gsRunHint',real&&balanceLoading?'Consultando saldo e permissões da Binance.':real&&!accountBalance?'Saldo e permissões da conta ainda não confirmados.':real&&!unlocked?(needsActivation?'Libere o modo real na conta selecionada acima.':'Modo real bloqueado pela configuração do servidor.'):real&&!accountBalance?.canTrade?'API sem permissão Spot confirmada.':real&&robotsActive?robotMessage+' Atualize a situação depois de desligar.':real&&fitCapital()===null?'Confirme o saldo livre atualizado.':real&&Number(accountBalance?.free)<Number($('gsCapital').value)?'Saldo USDT livre insuficiente.':runMode!=='history'&&running?'Já existe uma estratégia ativa neste modo. Encerre antes de iniciar outra.':runMode!=='history'&&stale?'Uma cotação recente é necessária.':'');
 }
 function setMode(mode){
  if(busy)return;runMode=mode;const real=mode==='real';setPressed('[data-run-mode]',b=>b.dataset.runMode===mode);
@@ -303,9 +306,10 @@ $('gsEnableReal').addEventListener('click',()=>{
  if(!confirm('LIBERAR GRID REAL apenas na conta '+name+'? Esta etapa verifica as permissões e não envia ordens. A operação real só começa após outra confirmação. Confirma?'))return;
  action(async()=>{const d=await req('/real-access',{accountId:id,confirmation:'LIBERAR GRID REAL'});
   if($('gsAccount').value!==id)return;
-  accountBalance={...d,receivedAt:Date.now()};preview();message('Modo real liberado para '+d.name+'. Confira os parâmetros e confirme o início separadamente.');
+  accountBalance={...accountBalance,...d,receivedAt:Date.now()};preview();message('Modo real liberado para '+d.name+'. Confira os parâmetros e confirme o início separadamente.');
  });
 });
+$('gsRefreshAccount').addEventListener('click',()=>{if(!$('gsRefreshAccount').disabled)loadAccountBalance();});
 $('gsAccount').addEventListener('change',accountChanged);
 $('gsPairSearch').addEventListener('input',filterPairs);
 $('gsOnlyAffordable').addEventListener('change',filterPairs);

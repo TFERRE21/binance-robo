@@ -127,3 +127,47 @@ test('server-side revocation stops a real session without placing new orders',as
  await real.poll(null,row,{...deps({order:async()=>{submitted++;throw Error('unexpected order');}},records),isEnabled:async()=>false});
  assert.equal(submitted,0);assert.equal(row.state.status,'STOPPED');
 });
+
+test('idle accounts are not blocked by historical positions; running configs and shutting-down engines are blocked',async()=>{
+ const accountQuery=(running_ids,open_positions)=>({query:async(sql,args)=>{
+  assert.match(sql,/running=true/);assert.match(sql,/UPPER\(status\)='OPEN'/);assert.deepEqual(args,[7,'47']);
+  return {rows:[{running_ids,open_positions}]};
+ }});
+ const idle=await real.robotUsage(accountQuery([],5),7,'47',()=>false);
+ assert.deepEqual(idle,{activeRobotIds:[],engineRunning:false,openPositions:5});assert.doesNotThrow(()=>real.assertRobotIdle(idle));
+ const configured=await real.robotUsage(accountQuery([4,5],0),7,'47',()=>false);
+ assert.throws(()=>real.assertRobotIdle(configured),/#4, #5/);
+ const shuttingDown=await real.robotUsage(accountQuery([],0),7,'47',()=>true);
+ assert.throws(()=>real.assertRobotIdle(shuttingDown),/encerrando/);
+});
+test('preserve orders on unrelated assets but block orders that use the grid base asset or cannot be verified',async()=>{
+ const catalog={XAUTUSDT:{id:'XAUTUSDT',base:'XAUT',quote:'USDT'},BTCUSDT:{id:'BTCUSDT',base:'BTC',quote:'USDT'},ETHBTC:{id:'ETHBTC',base:'ETH',quote:'BTC'},BNBETH:{id:'BNBETH',base:'BNB',quote:'ETH'}};
+ const m={market:async(_ex,s)=>{if(!catalog[s])throw Error('not found');return catalog[s];}};
+ const orders=[{symbol:'XAUTUSDT',side:'SELL',orderId:1},{symbol:'BTCUSDT',side:'BUY',orderId:2}];
+ assert.deepEqual(await real.assertNoConflictingOrders(orders,pair,m),{unrelatedOrders:2});assert.equal(orders.length,2);
+ await assert.rejects(real.assertNoConflictingOrders([{symbol:'ETHUSDT'}],pair,m),/ETHUSDT/);
+ await assert.rejects(real.assertNoConflictingOrders([{symbol:'ETHBTC'}],pair,m),/ETHBTC/);
+ await assert.rejects(real.assertNoConflictingOrders([{symbol:'BNBETH'}],pair,m),/BNBETH/);
+ await assert.rejects(real.assertNoConflictingOrders([{symbol:'UNKNOWN'}],pair,m),/identificar/);
+ await assert.rejects(real.assertNoConflictingOrders([{}],pair,m),/identificável/);
+ await assert.rejects(real.assertNoConflictingOrders(null,pair,m),/confirmar/);
+});
+test('real start accepts stopped robot positions and unrelated orders but never places or cancels an order during registration',async()=>{
+ const old=process.env.GRID_SPOT_REAL_ENABLED;process.env.GRID_SPOT_REAL_ENABLED='true';
+ try{
+  let inserts=0,externalCalls=0;
+  const q={query:async(sql,args)=>{
+   if(sql.startsWith('SELECT 1 FROM grid_spot_real_sessions'))return {rowCount:0,rows:[]};
+   assert.match(sql,/INSERT INTO grid_spot_real_sessions/);assert.equal(args[1],7);assert.equal(args[2],'47');
+   const state=JSON.parse(args[3]);assert.equal(state.base,0);assert.equal(state.buys,0);assert.equal(state.config.capital,200);inserts++;return {rowCount:1};
+  }};
+  const usage={activeRobotIds:[],engineRunning:false,openPositions:5};
+  const client={accountInfo:async()=>({canTrade:true,balances:[{asset:'USDT',free:'210',locked:'500'},{asset:'ETH',free:'25'}]}),openOrders:async()=>[{symbol:'XAUTUSDT',side:'SELL',orderId:1}],order:async()=>{throw Error('Unexpected order');},cancelOrder:async()=>{throw Error('Unexpected cancellation');}};
+  const args={ensureSchema:async()=>{},getAccess:async()=>({access_state:'PLANO_ATIVO'}),runLocked:async(_u,fn)=>fn(q),readUsage:async()=>usage,getAccount:async()=>{externalCalls++;return {client,name:'Teste',fingerprint:'finger',permissions:async()=>({enableSpotAndMarginTrading:true})};},checkEnabled:async()=>true,marketData:{market:async(_ex,s)=>s==='ETHUSDT'?pair:{id:'XAUTUSDT',base:'XAUT',quote:'USDT'},ticker:async()=>({last:'100'})}};
+  const session=await real.start(7,body,args);assert.equal(session.status,'RUNNING');assert.equal(session.base,0);assert.equal(session.fingerprint,undefined);assert.equal(inserts,1);
+  await assert.rejects(real.start(7,body,{...args,readUsage:async()=>({...usage,activeRobotIds:['5']})}),/#5/);assert.equal(externalCalls,1);
+  await assert.rejects(real.start(7,body,{...args,readUsage:async()=>({...usage,engineRunning:true})}),/encerrando/);assert.equal(externalCalls,1);
+  await assert.rejects(real.start(7,body,{...args,getAccount:async()=>({client:{...client,accountInfo:async()=>({canTrade:true,balances:[{asset:'USDT',free:'10',locked:'500'}]})},permissions:async()=>({enableSpotAndMarginTrading:true})})}),/Saldo USDT livre/);
+  assert.equal(inserts,1);
+ }finally{if(old===undefined)delete process.env.GRID_SPOT_REAL_ENABLED;else process.env.GRID_SPOT_REAL_ENABLED=old;}
+});

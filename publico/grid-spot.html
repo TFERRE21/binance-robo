@@ -6,10 +6,10 @@
 <title>Grid Spot | CriptoPro</title>
 <link rel="icon" href="/icons/criptopro-192.png">
 <link rel="stylesheet" href="/css/spot-market.css?v=20261224-3">
-<link rel="stylesheet" href="/css/grid-spot.css?v=20261225-6">
+<link rel="stylesheet" href="/css/grid-spot.css?v=20261225-7">
 <script defer src="/js/market-page.js?v=20261224-1"></script>
-<script defer src="/js/grid-preview.js?v=20261225-6"></script>
-<script defer src="/js/grid-spot.js?v=20261225-6"></script>
+<script defer src="/js/grid-preview.js?v=20261225-7"></script>
+<script defer src="/js/grid-spot.js?v=20261225-7"></script>
 </head>
 <body class="market-page">
 <header class="sm-page-header">
@@ -94,7 +94,7 @@
     </div>
     <div class="gs-mode" role="group" aria-label="Modo de negociação"><button type="button" data-run-mode="live" aria-pressed="true">Simulação</button><button type="button" data-run-mode="real" aria-pressed="false">Real</button><button type="button" data-run-mode="history" aria-pressed="false">Backtest</button></div>
     <form id="gsForm">
-      <div id="gsRealInfo" class="gs-real-info" hidden><strong>Operação real · Binance Spot</strong><p id="gsRealBalance">Selecione a conta para consultar USDT livre.</p><p>Compra por ordem limite abaixo do preço; venda da quantidade adquirida no nível seguinte. Reserva de 2% do capital, além da margem por ordem. Até 20 grids. Sem compra inicial a mercado nem stop/take profit automáticos nesta versão. Encerrar cancela as ordens do grid, sem vender ativos.</p><p>Use uma API exclusiva, sem outros robôs ou ordens. Não opere a mesma carteira em outro aplicativo durante o grid.</p></div>
+      <div id="gsRealInfo" class="gs-real-info" hidden><strong>Operação real · Binance Spot</strong><p id="gsRealBalance">Selecione a conta para consultar USDT livre.</p><p>Compra por ordem limite abaixo do preço; venda da quantidade adquirida no nível seguinte. Reserva de 2% do capital, além da margem por ordem. Até 20 grids. Sem compra inicial a mercado nem stop/take profit automáticos nesta versão. Encerrar cancela as ordens do grid, sem vender ativos.</p><p>Não mantenha outros robôs ativos nem ordens que utilizem o ativo escolhido. Posições anteriores e ordens de outros ativos são preservadas. Não opere a mesma carteira em outro aplicativo durante o grid.</p><div class="gs-robot-check"><p id="gsRobotState" role="status">Consultando situação dos robôs...</p><button type="button" id="gsRefreshAccount">Atualizar situação</button></div></div>
       <div class="gs-field"><label for="gsCapital" id="gsCapitalLabel">Investimento virtual</label><div class="gs-input-wrap gs-capital-input"><input type="number" id="gsCapital" min="10" max="1000000" step="0.01" value="500" required><span>USDT</span></div><div class="gs-field-foot"><small id="gsCapitalBrl">—</small><small id="gsCapitalHint">Somente simulação</small></div><div class="gs-choices" role="group" aria-label="Valores virtuais de exemplo"><button type="button" data-capital="100">100</button><button type="button" data-capital="250">250</button><button type="button" data-capital="500" aria-pressed="true">500</button><button type="button" data-capital="1000">1.000</button></div></div>
       <div class="gs-field">
         <div class="gs-label-row"><label for="gsRangeMode">Faixa de preço</label><select id="gsRangeMode" aria-label="Definir faixa por"><option value="percent">Percentual</option><option value="price">Preço fixo</option></select></div>

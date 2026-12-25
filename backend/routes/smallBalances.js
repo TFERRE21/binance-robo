@@ -2,7 +2,7 @@
 const express=require('express');
 const crypto=require('node:crypto');
 const dust=require('../services/smallBalances');
-module.exports=function createRouter({db,Binance,cryptoService,signedPost,signedGet,robotEngine}){
+module.exports=function createRouter({db,Binance,cryptoService,signedPost,signedGet,robotEngine,gridHasActive=require('../services/gridSpotReal').hasActive}){
   const router=express.Router();
   let schema;
   const rates=new Map();
@@ -42,7 +42,7 @@ module.exports=function createRouter({db,Binance,cryptoService,signedPost,signed
       if(typeof symbol==='string'&&symbol.endsWith('USDT')&&symbol.length>4)protectedAssets.add(symbol.slice(0,-4));
       else unknown=true;
     }
-    const running=config.rows.some(x=>x.running)||robotEngine.hasRunningAccount(userId,id);
+    const running=config.rows.some(x=>x.running)||robotEngine.hasRunningAccount(userId,id)||await gridHasActive(userId,id,q);
     return {protectedAssets,blocked:running?'Pause os robôs desta API e aguarde o encerramento do motor antes de converter.':unknown?'Há posição aberta cujo ativo não pôde ser identificado. Regularize a conta antes de converter.':null};
   }
   async function snapshot(a){

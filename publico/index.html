@@ -14,7 +14,7 @@
 <script defer src="/js/mobile-dashboard.js?v=20261216-2"></script>
 <script defer src="/js/insights.js?v=20261220-4"></script>
 <script defer src="/js/exchange-manager.js?v=20261220-5"></script>
-<script defer src="/js/manual-spot-orders.js?v=20261223-3"></script>
+<script defer src="/js/manual-spot-orders.js?v=20261225-4"></script>
 <title>CriptoPro — Automação Binance e Criptomoedas</title>
 <meta name="description" content="CriptoPro é uma plataforma de automação e gerenciamento de operações em criptomoedas, com integração à Binance e painel de controle online.">
 <meta name="google-adsense-account" content="ca-pub-6472882150880001">
@@ -2369,7 +2369,7 @@ async function renderOperation(assets,results,account){
       const sellHtml=orders.length
         ? orders.map(o=>
             `VENDA ${escapeHtml(o.orderId)} · ${escapeHtml(o.type||"")} ${Number(o.price)>0?spotPriceUSDT(o.price):""} ${Number(o.stopPrice)>0?"· Disparo/ativação: "+spotPriceUSDT(o.stopPrice):""} ${Number(o.trailingDelta)>0?"· Recuo: "+Number(o.trailingDelta)/100+"%":""} · `+
-            `${formatNumber(o.origQty)} · ${escapeHtml(o.status||"ABERTA")}${Number(o.trailingDelta)>0&&o.trailingTime!=null?(Number(o.trailingTime)>0?" · ACOMPANHANDO":" · AGUARDANDO ATIVAÇÃO"):""}${o.manualOrder&&/^\d+$/.test(String(o.orderId))?` <button type="button" class="operation-view-chart-btn cp-order-cancel" onclick="cancelManualSpotOrder('${escapeHtml(o.symbol)}','${escapeHtml(o.orderId)}')">Cancelar ordem manual</button>`:""}`
+            `${formatNumber(o.origQty)} · ${escapeHtml(o.status||"ABERTA")}${Number(o.trailingDelta)>0&&o.trailingTime!=null?(Number(o.trailingTime)>0?" · ACOMPANHANDO":" · AGUARDANDO ATIVAÇÃO"):""}${o.robotTarget&&/^\d+$/.test(String(o.positionId))?` <span> · Alvo registrado, não é ordem aberta na Binance.</span> <button type="button" class="operation-view-chart-btn cp-order-cancel" onclick="cancelPositionOrder('${escapeHtml(o.symbol)}','', '${escapeHtml(o.positionId)}')">Desativar alvo do robô</button>`:o.gridOrder?' · Gerenciada pelo Grid Spot':!o.robotTarget&&/^\d+$/.test(String(o.orderId))&&/^[A-Z0-9]{2,26}USDT$/.test(String(o.symbol))?` <button type="button" class="operation-view-chart-btn cp-order-cancel" onclick="cancelPositionOrder('${escapeHtml(o.symbol)}','${escapeHtml(o.orderId)}')">Cancelar ordem</button>`:""}`
           ).join("<br>")
         : "Nenhuma ordem SELL aberta";
 
@@ -2405,7 +2405,7 @@ async function renderOperation(assets,results,account){
           </div>
 
           <div class="operation-sell-order" data-live-orders>
-            <strong>📌 Ordem de proteção:</strong><br>${sellHtml}
+            <strong>📌 Ordens de venda e proteção:</strong><br>${sellHtml}
           </div>
 
           <div class="operation-actions" aria-label="Ações da posição">
@@ -2580,10 +2580,10 @@ async function updateOperationRealtime(){
         const sellHtml=orders.length
           ? orders.map(o=>
               `VENDA ${escapeHtml(o.orderId)} · ${escapeHtml(o.type||"")} ${Number(o.price)>0?spotPriceUSDT(o.price):""} ${Number(o.stopPrice)>0?"· Disparo/ativação: "+spotPriceUSDT(o.stopPrice):""} ${Number(o.trailingDelta)>0?"· Recuo: "+Number(o.trailingDelta)/100+"%":""} · `+
-              `${formatNumber(o.origQty)} · ${escapeHtml(o.status||"ABERTA")}${Number(o.trailingDelta)>0&&o.trailingTime!=null?(Number(o.trailingTime)>0?" · ACOMPANHANDO":" · AGUARDANDO ATIVAÇÃO"):""}${o.manualOrder&&/^\d+$/.test(String(o.orderId))?` <button type="button" class="operation-view-chart-btn cp-order-cancel" onclick="cancelManualSpotOrder('${escapeHtml(o.symbol)}','${escapeHtml(o.orderId)}')">Cancelar ordem manual</button>`:""}`
+              `${formatNumber(o.origQty)} · ${escapeHtml(o.status||"ABERTA")}${Number(o.trailingDelta)>0&&o.trailingTime!=null?(Number(o.trailingTime)>0?" · ACOMPANHANDO":" · AGUARDANDO ATIVAÇÃO"):""}${o.robotTarget&&/^\d+$/.test(String(o.positionId))?` <span> · Alvo registrado, não é ordem aberta na Binance.</span> <button type="button" class="operation-view-chart-btn cp-order-cancel" onclick="cancelPositionOrder('${escapeHtml(o.symbol)}','', '${escapeHtml(o.positionId)}')">Desativar alvo do robô</button>`:o.gridOrder?' · Gerenciada pelo Grid Spot':!o.robotTarget&&/^\d+$/.test(String(o.orderId))&&/^[A-Z0-9]{2,26}USDT$/.test(String(o.symbol))?` <button type="button" class="operation-view-chart-btn cp-order-cancel" onclick="cancelPositionOrder('${escapeHtml(o.symbol)}','${escapeHtml(o.orderId)}')">Cancelar ordem</button>`:""}`
             ).join("<br>")
           : "Nenhuma ordem SELL aberta";
-        ordersEl.innerHTML=`<strong>📌 Ordem de proteção:</strong><br>${sellHtml}`;
+        ordersEl.innerHTML=`<strong>📌 Ordens de venda e proteção:</strong><br>${sellHtml}`;
       }
 
       if(timeEl)timeEl.textContent="Atualizado "+new Date().toLocaleTimeString("pt-BR");

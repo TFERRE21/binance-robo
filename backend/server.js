@@ -658,6 +658,7 @@ app.use("/api/robot", robotRoutes);
 notificationService.ensureSchema().catch((error) => console.error("[NOTIFICATIONS] schema:", error));
 require("./services/externalRobotEngine").run();
 require("./services/gridSpotStore").run();
+require("./services/gridSpotReal").run();
 
 /*
  * CRIPTOPRO V7 - RECUPERAR ROBOS ATIVOS

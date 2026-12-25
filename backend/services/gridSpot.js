@@ -1,14 +1,19 @@
 'use strict';
 // Paper-only fixed arithmetic Spot grid. No keys, private APIs or order endpoints.
 // Prices sampled from public market data; fills are modeled, never exchange executions.
+const {validSymbol}=require('./spotMarketData');
 const fail=message=>Object.assign(new Error(message),{safe:true,status:400});
 function numeric(v,name,min,max,integer=false){
   if(typeof v!=='number'||!Number.isFinite(v)||v<min||v>max||(integer&&!Number.isInteger(v)))throw fail(name+' inválido.');
   return v;
 }
+function symbol(v='BTCUSDT'){
+  if(typeof v!=='string'||!validSymbol(v)||!v.endsWith('USDT')||v==='USDT')throw fail('Selecione um par Spot com USDT.');
+  return v;
+}
 function config(body={}){
   if(body.mode!=='paper')throw fail('Somente simulação está disponível nesta versão.');
-  const c={mode:'paper',symbol:'BTCUSDT',rangeMode:body.rangeMode==='price'?'price':'percent',capital:numeric(body.capital,'Capital virtual',10,1000000),
+  const c={mode:'paper',symbol:symbol(body.symbol),rangeMode:body.rangeMode==='price'?'price':'percent',capital:numeric(body.capital,'Capital virtual',10,1000000),
     down:numeric(body.down,'Faixa inferior (%)',0.5,50),up:numeric(body.up,'Faixa superior (%)',0.5,100),
     grids:numeric(body.grids,'Quantidade de grids',2,100,true),fee:numeric(body.fee,'Taxa por operação (%)',0,1)/100,
     stop:numeric(body.stop,'Stop loss (%)',0,99),target:numeric(body.target,'Meta de lucro (%)',0,500),
@@ -16,8 +21,8 @@ function config(body={}){
     stopPrice:numeric(body.stopPrice??0,'Preço de stop',0,100000000),targetPrice:numeric(body.targetPrice??0,'Preço de take profit',0,100000000)};
   if(c.trail>0&&c.trailStart<=0)throw fail('Defina lucro de ativação positivo para usar proteção de recuo.');
   if(c.rangeMode==='price'){
-    c.rangeLow=numeric(body.rangeLow,'Preço mínimo',.01,100000000);
-    c.rangeHigh=numeric(body.rangeHigh,'Preço máximo',.01,100000000);
+    c.rangeLow=numeric(body.rangeLow,'Preço mínimo',1e-12,100000000);
+    c.rangeHigh=numeric(body.rangeHigh,'Preço máximo',1e-12,100000000);
     if(c.rangeLow>=c.rangeHigh)throw fail('Preço mínimo deve ser menor que o máximo.');
     checkSpacing(c.rangeLow,c.rangeHigh,c.grids,c.fee);
   }else checkSpacing(100-c.down,100+c.up,c.grids,c.fee);
@@ -71,7 +76,7 @@ function init(c,price,time){
   for(let i=0;i<c.grids;i++){
     const slot={low:lower+i*step,high:lower+(i+1)*step,budget:c.capital/c.grids,qty:0,cost:0,initial:false};
     s.slots.push(slot);
-    // Virtual initial BTC inventory supports sell orders strictly above start.
+    // Virtual initial base inventory supports sell orders strictly above start.
     if(slot.high>price&&slot.low>=price-step*1e-8)buy(s,slot,price,time,true);
   }
   mark(s,price,time);return s;
@@ -115,4 +120,4 @@ function backtest(c,candles){
   if(s.status==='RUNNING'){s.status='BACKTEST_END';s.endedAt=s.lastTime;}
   return s;
 }
-module.exports={config,init,advance,stop,backtest};
+module.exports={symbol,config,init,advance,stop,backtest};

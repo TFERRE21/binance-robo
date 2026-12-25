@@ -139,16 +139,20 @@
     if(step>0n)q-=q%step;
     $("cp-spot-qty").value=represent(q);clearPreview();
   }
-  window.cancelManualSpotOrder=async function(symbol,orderId){
-    const accountId=String(selectedAccountId||"");
-    if(!accountId||!/^\d+$/.test(String(orderId)))return;
-    if(!confirm("Cancelar a ordem manual "+orderId+" de "+symbol+"? Se for OCO, a outra perna também será cancelada. A posição deixará de ter essa proteção."))return;
+  const canceling=new Set();
+  window.cancelPositionOrder=async function(symbol,orderId,positionId){
+    const accountId=String(selectedAccountId||""),target=!!positionId,key=accountId+":"+symbol+":"+(positionId||orderId);
+    if(!accountId||!/^\d+$/.test(String(positionId||orderId))||canceling.has(key))return;
+    const prompt=target?"Desativar o alvo automático de "+symbol+"? Nenhuma moeda será vendida; o stop loss não será alterado. Pare os robôs desta API primeiro.":"Cancelar a ordem de venda "+orderId+" de "+symbol+"? Uma ordem OCO pode cancelar ambas as pernas. A moeda permanecerá na carteira e poderá ficar sem proteção. Pare os robôs desta API primeiro.";
+    if(!confirm(prompt)||String(selectedAccountId)!==accountId)return;
+    canceling.add(key);
     try{
-      await apiFetch("/api/panel/manual/order-cancel",{method:"POST",body:JSON.stringify({accountId,symbol,orderId,confirmation:"CANCELAR ORDEM REAL"})});
-      alert("Cancelamento confirmado pela Binance.");
-      await updateOperationRealtime();
+      const r=await apiFetch("/api/panel/manual/order-cancel",{method:"POST",body:JSON.stringify({accountId,symbol,orderId,positionId,confirmation:target?"DESATIVAR ALVO DO ROBO":"CANCELAR ORDEM REAL"})});
+      alert(r.message||"Cancelamento confirmado.");
     }catch(e){alert(e.message);}
+    finally{canceling.delete(key);if(String(selectedAccountId)===accountId)await updateOperationRealtime().catch(()=>{});}
   };
+  window.cancelManualSpotOrder=window.cancelPositionOrder;
   window.openManualSpotOrder=async function(symbol,automatic=false){
     if(busy)return;
     make();clearPreview();

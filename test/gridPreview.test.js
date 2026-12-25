@@ -27,7 +27,7 @@ test('market candles are normalized, sorted, de-duplicated, and reject impossibl
  const b=normalizeCandles(rows);assert.deepEqual(b.map(x=>x.time),[2000,3000]);assert.equal(b[0].close,105);
  assert.equal(normalizeCandles(Array.from({length:200},(_,i)=>valid(i+1))).length,96);
 });
-test('new configuration preserves all JS IDs and keeps only paper trading API',()=>{
+test('new configuration preserves all JS IDs and uses selected pair and authenticated grid API',()=>{
  const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
  const html=read('publico/grid-spot.html'),js=read('publico/js/grid-spot.js');
  const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
@@ -35,11 +35,11 @@ test('new configuration preserves all JS IDs and keeps only paper trading API',(
  for(const [,id] of js.matchAll(/(?:\$|put|money|color)\('([^']+)'/g))assert.ok(ids.includes(id),'Missing '+id);
  assert.match(html,/id="gsAdvanced"/);assert.doesNotMatch(html,/<details[^>]+id="gsAdvanced"[^>]+open/);
  assert.match(html,/data-run-mode="history"/);assert.match(html,/data-market-interval="1h"/);
- assert.match(js,/mode:'paper'/);assert.match(js,/\/api\/panel\/market\/candles\?symbol=BTCUSDT/);
+ assert.match(js,/mode:'paper'/);assert.match(js,/\/candles\?symbol=.+encodeURIComponent\(symbol\)/);
  assert.doesNotMatch(js,/\/api\/binance|\/order\b|api_secret/);
  assert.match(html,/id="gsStart"[^>]*disabled/);
 });
-test('UI controls update the preview, load real-market data route and submit only paper configuration',async()=>{
+test('UI controls update the preview, load selected market data and submit paper configuration by default',async()=>{
  const vm=require('node:vm'),read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
  const html=read('publico/grid-spot.html'),calls=[];
  class Element{
@@ -65,11 +65,13 @@ test('UI controls update the preview, load real-market data route and submit onl
  const document={getElementById:id=>elements.get(id),querySelectorAll:selector=>buttons[selector]||[],createElement:()=>new Element(),documentElement:{},hidden:false};
  const context={document,window:{devicePixelRatio:1},localStorage:{getItem:()=> 'fake-test-token'},location:{replace(){throw Error('Unexpected login');}},
   GridPreview:{estimate,normalizeCandles},Option:function(label,value){this.label=label;this.value=value;},ResizeObserver:class{observe(){}},MutationObserver:class{observe(){}},
-  AbortSignal,Date,Intl,setInterval(){},confirm:()=>true,
+  AbortSignal,Date,Intl,URL,setInterval(){},confirm:()=>true,
   fetch:async(url,options)=>{const body=options.body?JSON.parse(options.body):null;calls.push({url,body});let data;
-   if(url.endsWith('/quote'))data={quote:{price:50000,time:Date.now(),change:1.2},brl:5.5};
+   if(url.includes('/quote?')){const symbol=new URL(url,'https://example.test').searchParams.get('symbol');data={quote:{symbol,price:symbol==='ETHUSDT'?2500:50000,time:Date.now(),change:1.2},brl:5.5};}
+   else if(url.endsWith('/pairs'))data={pairs:[{symbol:'BTCUSDT',base:'BTC'},{symbol:'ETHUSDT',base:'ETH'},{symbol:'PEPEUSDT',base:'PEPE'}]};
+   else if(url.endsWith('/accounts'))data={accounts:[{id:'9',name:'Sergio'}],realEnabled:false};
    else if(url.endsWith('/sessions'))data={sessions:[]};
-   else if(url.includes('/market/candles?'))data={rows:[[Date.now()-3600000,'50000','51000','49000','50500','1']]};
+   else if(url.includes('/candles?'))data={rows:[[Date.now()-3600000,'50000','51000','49000','50500','1']]};
    else if(url.endsWith('/backtest'))data={state:model,from:model.startedAt,to:model.lastTime,observations:1};
    else if(url.endsWith('/start'))data={session};
    else throw Error('Unexpected '+url);return {ok:true,status:200,json:async()=>({success:true,...data})};
@@ -84,8 +86,11 @@ test('UI controls update the preview, load real-market data route and submit onl
  get('gsGridSlider').value='20';get('gsForm').events.input({target:{id:'gsGridSlider',value:'20'}});assert.equal(get('gsGrids').value,'20');
  click('[data-market-interval]','marketInterval','4h');await flush();assert.ok(calls.some(x=>x.url.includes('interval=4h')));
  click('[data-run-mode]','runMode','history');assert.equal(get('gsStart').hidden,true);assert.equal(get('gsBacktest').hidden,false);
- get('gsBacktest').events.click();await flush();const backtest=calls.find(x=>x.url.endsWith('/backtest'));assert.equal(backtest.body.mode,'paper');assert.equal(backtest.body.grids,20);
+ get('gsBacktest').events.click();await flush();const backtest=calls.find(x=>x.url.endsWith('/backtest'));assert.equal(backtest.body.mode,'paper');assert.equal(backtest.body.symbol,'BTCUSDT');assert.equal(backtest.body.grids,20);
  click('[data-run-mode]','runMode','live');assert.equal(get('gsStart').hidden,false);assert.equal(get('gsBacktest').hidden,true);
  get('gsForm').events.submit({preventDefault(){}});await flush();const live=calls.find(x=>x.url.endsWith('/start'));assert.equal(live.body.mode,'paper');assert.equal(live.body.capital,1000);
  assert.equal(get('gsStart').disabled,true);assert.equal(get('gsStopBot').hidden,false);
+ assert.match(get('gsAccountStatus').textContent,/Sergio/);
+ get('gsPair').value='ETHUSDT';get('gsPair').events.change();await flush();assert.equal(get('gsPairTitle').textContent,'ETH/USDT');assert.match(get('gsPrice').textContent,/2\.500/);assert.ok(calls.some(x=>x.url.includes('candles?symbol=ETHUSDT')));
+ click('[data-run-mode]','runMode','real');await flush();assert.equal(get('gsStart').disabled,true);assert.match(get('gsRunHint').textContent,/ativação/);
 });

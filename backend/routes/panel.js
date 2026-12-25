@@ -1092,6 +1092,8 @@ router.get(
             trailingDelta: order.trailingDelta,
             trailingTime: order.trailingTime,
             manualOrder: /^(?:cp|a|b)[a-f0-9]{32}$/.test(String(order.clientOrderId||"")),
+            gridOrder: /^cpg/.test(String(order.clientOrderId||"")),
+            orderListId: order.orderListId,
 
             time:
               order.time
@@ -1135,7 +1137,8 @@ router.get(
           time:
             robotOperation?.opened_at || null,
 
-          robotTarget: true
+          robotTarget: true,
+          positionId: robotOperation?.id
         });
       }
 
@@ -1463,6 +1466,10 @@ router.post(
       }
 
 
+      if(await require("../services/gridSpotReal").hasActive(req.user.id,accountId)){
+        return res.status(409).json({success:false,message:"Encerre o Grid Spot real desta API antes de negociar manualmente."});
+      }
+
       const symbolUpper =
         String(
           symbol || ""
@@ -1642,6 +1649,10 @@ router.post(
         });
       }
 
+
+      if(await require("../services/gridSpotReal").hasActive(req.user.id,accountId)){
+        return res.status(409).json({success:false,message:"Encerre o Grid Spot real desta API antes de negociar manualmente."});
+      }
 
       const symbolUpper =
         String(
@@ -2100,6 +2111,7 @@ async function manualSpotContext(req,input){
        WHERE o.user_id=$1 AND o.account_id=$2 AND o.symbol=$3 AND o.status='OPEN' AND c.running=true LIMIT 1`,
        [userId,accountId,symbol])
   ]);
+  if(await require("../services/gridSpotReal").hasActive(userId,accountId))throw spotOrders.invalid("Encerre o Grid Spot real desta API antes de negociar manualmente.",409);
   if(info.canTrade===false)throw spotOrders.invalid("A API não tem autorização para negociar Spot.");
   const market=marketInfo.symbols.find(m=>m.symbol===symbol);
   if(!market||market.status!=="TRADING"||market.isSpotTradingAllowed===false)
@@ -2191,21 +2203,50 @@ router.post("/manual/order-submit",authMiddleware,async(req,res)=>{
   }
 });
 
-// Cancel only an order created through this manual panel. Never cancel the
-// robot's protective orders or bulk-cancel other orders here.
+// Cancel a specific real SELL order or disable a recorded (non-exchange) robot target.
+// Never place a sell, cancel unrelated orders, or silently restart a robot.
 router.post("/manual/order-cancel",authMiddleware,async(req,res)=>{
+  let lock,acquired=false,key;
   try{
-    if(req.body.confirmation!=="CANCELAR ORDEM REAL"||!/^\d{1,20}$/.test(String(req.body.orderId||"")))
+    const userId=req.user.id||req.user.userId,accountId=String(req.body.accountId||""),symbol=String(req.body.symbol||""),orderId=String(req.body.orderId||""),positionId=String(req.body.positionId||"");
+    const target=req.body.confirmation==="DESATIVAR ALVO DO ROBO";
+    if(!/^\d{1,10}$/.test(accountId)||!/^[A-Z0-9]{2,26}USDT$/.test(symbol)||
+       (target?!/^\d{1,20}$/.test(positionId):req.body.confirmation!=="CANCELAR ORDEM REAL"||!/^\d{1,20}$/.test(orderId)))
       throw spotOrders.invalid("Confirmação de cancelamento inválida.");
-    const c=await manualSpotContext(req,req.body);
-    if(c.robotRunning)throw spotOrders.invalid("Pare o robô que controla a posição antes de cancelar.",409);
-    const orders=await c.client.openOrders({symbol:c.symbol});
-    const order=orders.find(o=>String(o.orderId)===String(req.body.orderId)&&o.side==="SELL"&&/^(?:cp|a|b)[a-f0-9]{32}$/.test(String(o.clientOrderId||"")));
-    if(!order)throw spotOrders.invalid("Ordem manual não encontrada entre as ordens abertas.",404);
-    try{await c.client.cancelOrder({symbol:c.symbol,orderId:String(order.orderId)});}
-    catch(e){throw spotOrders.invalid("Cancelamento não confirmado. Consulte as ordens abertas antes de tentar novamente.",502);}
-    res.json({success:true,message:"Cancelamento confirmado pela Binance."});
+    const account=await obterContaUsuario(userId,accountId);
+    if(!account||!account.active)throw spotOrders.invalid("Conta Binance ativa não encontrada.",404);
+    lock=await db.connect();key="robot-start:"+userId;
+    acquired=(await lock.query("SELECT pg_try_advisory_lock(hashtext($1)) AS yes",[key])).rows[0].yes;
+    if(!acquired)throw spotOrders.invalid("Conta ocupada. Tente após a operação atual.",409);
+    const {rows}=await lock.query("SELECT 1 FROM robot_configs WHERE user_id=$1 AND account_id=$2 AND running=true LIMIT 1",[userId,accountId]);
+    if(rows.length||require("../services/robotEngine").hasRunningAccount(userId,accountId))
+      throw spotOrders.invalid("Pare os robôs desta API e aguarde o motor encerrar antes de cancelar a proteção.",409);
+    if(await require("../services/gridSpotReal").hasActive(userId,accountId,lock))throw spotOrders.invalid("Encerre o Grid Spot real no painel Grid Spot.",409);
+    const client=criarCliente(account),orders=await client.openOrders({symbol});
+    if(target){
+      const r=await lock.query("SELECT id,tp_order_id FROM robot_operations WHERE id=$1 AND user_id=$2 AND account_id=$3 AND symbol=$4 AND status='OPEN' AND tp_price>0",[positionId,userId,accountId,symbol]);
+      if(!r.rowCount||orders.some(o=>o.side==="SELL"))throw spotOrders.invalid("O alvo mudou ou existe uma ordem SELL aberta. Atualize a posição.",409);
+      if(r.rows[0].tp_order_id){
+        let actual;try{actual=await client.getOrder({symbol,orderId:r.rows[0].tp_order_id});}catch(_){throw spotOrders.invalid("Não foi possível verificar a ordem anterior. Consulte a Binance.",409);}
+        if(!actual||!["CANCELED","EXPIRED","EXPIRED_IN_MATCH","REJECTED"].includes(actual.status))throw spotOrders.invalid("A ordem anterior pode estar ativa ou executada. Atualize a posição.",409);
+      }
+      await lock.query("UPDATE robot_operations SET tp_price=0,updated_at=NOW() WHERE id=$1 AND user_id=$2 AND account_id=$3 AND status='OPEN'",[positionId,userId,accountId]);
+      return res.json({success:true,message:"Alvo do robô desativado. Nenhuma venda foi enviada; stop loss não foi alterado."});
+    }
+    const order=orders.find(o=>String(o.orderId)===orderId&&o.symbol===symbol&&o.side==="SELL");
+    if(!order)throw spotOrders.invalid("Ordem de venda não encontrada entre as ordens abertas. Atualize a posição.",404);
+    if(/^cpg/.test(String(order.clientOrderId||"")))throw spotOrders.invalid("Ordem do Grid Spot. Encerre a estratégia pelo painel Grid Spot.",409);
+    let result;
+    try{result=await client.cancelOrder({symbol,orderId});}
+    catch(_){throw spotOrders.invalid("Cancelamento não confirmado. Consulte as ordens abertas na Binance antes de repetir.",502);}
+    const confirmed=[result,...(Array.isArray(result?.orderReports)?result.orderReports:[])].some(o=>o?.symbol===symbol&&String(o.orderId)===orderId&&o.status==="CANCELED");
+    if(!confirmed)throw spotOrders.invalid("A Binance não confirmou o cancelamento específico. Atualize as ordens.",502);
+    // Disable automatic re-creation of the matching robot TP; retain order ID for audit/reconciliation.
+    const canceledIds=[orderId,...(Array.isArray(result?.orderReports)?result.orderReports.filter(o=>o.symbol===symbol&&o.status==="CANCELED").map(o=>String(o.orderId)):[])];
+    await lock.query("UPDATE robot_operations SET tp_price=0,updated_at=NOW() WHERE user_id=$1 AND account_id=$2 AND symbol=$3 AND status='OPEN' AND tp_order_id=ANY($4::varchar[])",[userId,accountId,symbol,canceledIds]);
+    res.json({success:true,message:"Cancelamento confirmado pela Binance. Nenhuma venda a mercado foi enviada."});
   }catch(e){sendManualSpotError(res,e);}
+  finally{if(lock){if(acquired)await lock.query("SELECT pg_advisory_unlock(hashtext($1))",[key]).catch(()=>{});lock.release();}}
 });
 
 module.exports = router;

@@ -139,3 +139,19 @@
 
 /* Grid affordability is distinct from 24h performance. */
 .gs-wallet{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 12px;border:1px solid var(--sm-border);border-radius:10px;background:var(--sm-subtle);margin:3px 0 5px}.gs-wallet>div{display:grid;gap:3px;min-width:0}.gs-wallet strong{font-size:17px;font-weight:760;font-variant-numeric:tabular-nums}.gs-wallet small{color:var(--sm-muted)}.cp-market .gs-wallet button{font-size:12px;padding:5px 10px;white-space:nowrap;font-weight:700;color:var(--sm-text);background:var(--sm-surface)}.cp-market .gs-fit-filter{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sm-text);padding:3px 0}.cp-market .gs-fit-filter input{width:auto;margin:0;accent-color:var(--sm-green);min-height:0}.gs-pair-picker select[data-fit="eligible"]{border-color:var(--sm-green);color:var(--sm-green);font-weight:720}.gs-pair-picker option[data-fit="eligible"]{color:var(--sm-green);font-weight:650}.gs-pair-picker option[data-fit="insufficient"]{color:var(--sm-muted)}.gs-fit-summary{padding:8px 10px;border-radius:8px;background:var(--sm-subtle);font-size:12px;line-height:1.4;color:var(--sm-text)}.gs-fit-summary[data-fit="eligible"]{background:var(--sm-green-bg,#e6f6ed);color:var(--sm-green)}.gs-fit-detail{font-size:12px;line-height:1.4}.gs-fit-detail[data-fit="eligible"]{color:var(--sm-green);font-weight:650}.gs-fit-detail[data-fit="insufficient"]{color:var(--sm-red)}.gs-fit-detail[data-fit="unknown"]{color:var(--sm-muted)}
+
+/* Compact ranking: market performance and estimated balance compatibility are separate. */
+.gs-highlights{margin:0 0 16px;min-width:0}
+.gs-highlights-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+.gs-highlights-head h2{font-size:16px;letter-spacing:-.25px;margin:0 0 3px}
+.gs-highlights-head p,.gs-highlights-head small{margin:0;font-size:11px;color:var(--sm-muted);line-height:1.35}
+.gs-highlights-head small{text-align:right}
+.gs-highlights-grid{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(166px,calc((100% - 45px)/6));gap:9px;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;padding:3px 3px 6px;scrollbar-width:thin}
+.cp-market .gs-highlight-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 6px;text-align:left;align-items:center;border-radius:11px;padding:11px 10px;scroll-snap-align:start;background:var(--sm-surface);min-width:0;border-color:var(--sm-border)}
+.cp-market .gs-highlight-card[aria-pressed=true]{border-color:var(--sm-accent);box-shadow:inset 0 -2px var(--sm-accent)}
+.gs-highlight-name{font-size:13px;overflow-wrap:anywhere}.gs-highlight-gain{font-size:14px;color:var(--sm-green);font-variant-numeric:tabular-nums;white-space:nowrap}
+.gs-highlight-price{grid-column:1/-1;line-height:1.35;color:var(--sm-muted);font-size:11px;overflow-wrap:anywhere}
+.gs-highlight-fit{grid-column:1/-1;justify-self:start;font-size:10px;font-weight:700;padding:3px 7px;border-radius:5px;background:var(--sm-subtle);color:var(--sm-muted)}
+.gs-highlight-card[data-fit=eligible] .gs-highlight-fit{color:var(--sm-green);background:var(--sm-green-bg)}
+.gs-highlights-empty{min-width:min(460px,85vw);margin:0;color:var(--sm-muted);font-size:12px;padding:10px}
+@media(max-width:540px){.gs-highlights-head{align-items:flex-start}.gs-highlights-head h2{font-size:14px}.gs-highlights-head small{font-size:10px;max-width:115px}.gs-highlights-grid{grid-auto-columns:minmax(166px,48%)}}

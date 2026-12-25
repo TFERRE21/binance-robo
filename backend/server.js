@@ -45,6 +45,7 @@ app.use((req, res, next) => {
     "/",
     "/index.html",
     "/mercado.html",
+    "/grid-spot.html",
     "/login.html",
     "/offline.html",
     "/dashboard.html",
@@ -626,6 +627,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/binance", binanceRoutes);
 app.use("/api/panel/exchanges", require("./routes/exchanges"));
 app.use("/api/panel/spot-market", require("./routes/spotMarket"));
+app.use("/api/panel/grid-spot", require("./routes/gridSpot"));
 app.use("/api/panel/insights", require("./routes/insights"));
 app.use("/api/panel", panelRoutes);
 app.use("/api/subscription", subscriptionRoutes);
@@ -655,6 +657,7 @@ app.use("/api/robot", robotRoutes);
 
 notificationService.ensureSchema().catch((error) => console.error("[NOTIFICATIONS] schema:", error));
 require("./services/externalRobotEngine").run();
+require("./services/gridSpotStore").run();
 
 /*
  * CRIPTOPRO V7 - RECUPERAR ROBOS ATIVOS

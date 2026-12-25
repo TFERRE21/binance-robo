@@ -880,6 +880,7 @@ select.plan-locked{
 .robot-strategy-tab[data-strategy="elite"]{border-color:rgba(255,112,112,.48)}
 </style>
 <link rel="stylesheet" href="/css/dashboard-v3.css?v=20261224-3">
+<link rel="stylesheet" href="/css/small-balances.css?v=20261225-1">
 </head>
 
 <body>
@@ -892,6 +893,7 @@ select.plan-locked{
       <a href="#cpInsights" data-nav="cpInsights">Carteira e desempenho</a>
       <a href="#quickRobotPanel" data-nav="quickRobotPanel">Operações rápidas</a>
       <a href="/mercado.html">Mercado</a>
+      <a href="/grid-spot.html">Grid Spot</a>
       <a href="#dashboardResources" data-nav="dashboardResources">Recursos e relatórios</a>
       <a href="#smallBalancesCard" data-nav="smallBalancesCard">Pequenos saldos</a>
       <a href="#accountPhoneCard" data-nav="accountPhoneCard">Minha conta</a>
@@ -952,6 +954,7 @@ select.plan-locked{
 <a href="#operationSection" data-nav="operationSection"><span class="nav-dot">↗</span>Posições abertas</a>
 <a href="#quickRobotPanel" data-nav="quickRobotPanel"><span class="nav-dot">ϟ</span>Operações rápidas</a>
 <a href="/mercado.html"><span class="nav-dot">⌁</span>Mercado</a>
+<a href="/grid-spot.html"><span class="nav-dot">▦</span>Grid Spot</a>
 <a href="#dashboardResources" data-nav="dashboardResources"><span class="nav-dot">▤</span>Recursos e relatórios</a>
 <a href="#smallBalancesCard" data-nav="smallBalancesCard"><span class="nav-dot">◈</span>Pequenos saldos</a>
 <a href="#accountPhoneCard" data-nav="accountPhoneCard"><span class="nav-dot">⚙</span>Minha conta</a></nav>
@@ -986,16 +989,16 @@ select.plan-locked{
   </div>
 
   <div class="stat">
-    <div class="stat-label" id="availableLabel">Saldo disponível</div>
+    <div class="stat-label" id="availableLabel">USDT Spot livre</div>
     <div class="stat-value" id="availableUSDT">US$ 0,00</div>
     <div class="stat-value-brl" id="availableBRL">R$ 0,00</div>
-    <div class="stat-sub" id="availableSub">Livre para utilização</div>
+    <div class="stat-sub" id="availableSub">Somente USDT negociável; outros ativos não são saldo de compra.</div>
   </div>
 
   <div class="stat">
-    <div class="stat-label" id="operationsLabel">Operações simultâneas</div>
-    <div class="stat-value" id="operationCount">0/3</div>
-    <div class="stat-sub" id="operationsSub">Limite do Premium</div>
+    <div class="stat-label" id="operationsLabel">Operações dos robôs</div>
+    <div class="stat-value" id="operationCount">—</div>
+    <div class="stat-sub" id="operationsSub">Limite por robô: 3</div>
   </div>
 </section>
 <section class="robot-control-card" id="robotControlCard">
@@ -1190,30 +1193,31 @@ select.plan-locked{
     <button class="module" data-module="reports" onclick="openReports()"><div class="module-icon">📄</div><div class="module-title">Relatórios</div><div class="module-desc">Escolha o período e gere/imprima o relatório.</div><span class="module-status">● PERÍODO</span></button>
   </div>
 </section>
-<section class="operation-card" id="smallBalancesCard" >
+<section class="operation-card" id="smallBalancesCard">
   <div class="operation-head">
     <div class="operation-title">Pequenos saldos</div>
     <div class="operation-badge">SPOT → USDT</div>
   </div>
-  <div style="padding:14px">
-    <div style="font-size:14px;font-weight:700;margin-bottom:6px">
-      Converter saldos menores que US$ 5 para USDT
+  <div class="sb-wrap">
+    <div class="sb-intro">
+      <h3>Consolidar pequenos saldos da Binance</h3>
+      <p>Converta moedas com saldo livre inferior a 5 USDT por ativo, inclusive poeira elegível pelo recurso próprio da Binance. USDT, LDUSDT, ativos bloqueados e posições abertas do robô ficam protegidos.</p>
     </div>
-    <div style="font-size:12px;opacity:.72;margin-bottom:12px">
-      Consulta a conta selecionada e mostra primeiro o que será convertido.
-      Não mexe em USDT, LDUSDT nem em moedas com operação aberta pelo robô.
+    <div class="sb-controls">
+      <button class="load-panel-btn" id="smallBalancesPreviewBtn" type="button" onclick="consultarPequenosSaldos()">↻ Consultar saldos</button>
+      <button class="load-panel-btn sb-primary" id="smallBalancesConvertBtn" type="button" onclick="converterPequenosSaldos()" disabled>Converter selecionados para USDT</button>
+      <button class="load-panel-btn" id="smallBalancesReviewBtn" type="button" onclick="revisarPequenosSaldos()" hidden>Conferi o extrato da Binance</button>
     </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="load-panel-btn" id="smallBalancesPreviewBtn" onclick="consultarPequenosSaldos()">
-        🔎 Ver saldos &lt; US$ 5
-      </button>
-      <button class="load-panel-btn" id="smallBalancesConvertBtn" onclick="converterPequenosSaldos()" disabled>
-        💱 Converter para USDT
-      </button>
+    <div id="smallBalancesResult" class="sb-result" role="status" aria-live="polite">Consulte a conta carregada no painel para ver os ativos.</div>
+    <div id="smallBalancesSummary" class="sb-metrics" hidden>
+      <div><span>Moedas elegíveis</span><strong id="sbEligible">—</strong></div>
+      <div><span>Selecionadas</span><strong id="sbSelected">—</strong></div>
+      <div><span>USDT a receber (estimativa)</span><strong id="sbTotal">—</strong><small id="sbTotalBRL">—</small></div>
+      <div><span>Taxas de poeira estimadas</span><strong id="sbFees">—</strong></div>
     </div>
-    <div id="smallBalancesResult" style="margin-top:12px;font-size:12px;line-height:1.6;opacity:.9">
-      Nenhuma consulta realizada.
-    </div>
+    <div id="smallBalancesTable" class="sb-table-wrap" hidden></div>
+    <details id="smallBalancesUnavailable" class="sb-unavailable" hidden><summary>Ativos não elegíveis</summary><div id="smallBalancesReasons"></div></details>
+    <p class="sb-note">A cotação é renovada antes do envio. Não opere a mesma carteira em outro aplicativo durante a conversão. A Binance pode limitar a conversão de poeira a uma por hora. As taxas e limites são definidos pela corretora; nenhum saldo de outras carteiras é utilizado.</p>
   </div>
 </section>
 <section id="notificationsCard">
@@ -1273,6 +1277,7 @@ select.plan-locked{
 <a href="#operationSection" data-nav="operationSection"><span class="nav-dot">↗</span>Posições abertas</a>
 <a href="#quickRobotPanel" data-nav="quickRobotPanel"><span class="nav-dot">ϟ</span>Operações rápidas</a>
 <a href="/mercado.html"><span class="nav-dot">⌁</span>Mercado</a>
+<a href="/grid-spot.html"><span class="nav-dot">▦</span>Grid Spot</a>
 <a href="#dashboardResources" data-nav="dashboardResources"><span class="nav-dot">▤</span>Recursos e relatórios</a>
 <a href="#smallBalancesCard" data-nav="smallBalancesCard"><span class="nav-dot">◈</span>Pequenos saldos</a>
 <a href="#accountPhoneCard" data-nav="accountPhoneCard"><span class="nav-dot">⚙</span>Minha conta</a></nav>
@@ -1541,12 +1546,17 @@ select.plan-locked{
       <div class="field"><label>Stop Loss ativo</label><select id="stopLossActive"><option value="true" selected>Sim — proteger posição</option><option value="false">Não</option></select></div>
     </div>
     <div class="grid2">
-      <div class="field"><label>% de entrada</label><input id="entryPercent" type="number" min="1" max="100" step="0.1" value="90"><div class="field-help">Percentual do saldo destinado à entrada.</div></div>
+      <div class="field"><label>% do capital para entradas</label><input id="entryPercent" type="number" min="0.01" max="100" step="0.01" value="90" oninput="updateRobotCapitalPreview()"><div class="field-help">Orçamento total dividido entre as operações escolhidas; pelo menos 1% fica reservado para taxas.</div></div>
       <div class="field"><label>Take Profit (%)</label><input id="takeProfit" type="number" min="0.1" max="100" step="0.1" value="3.5"><div class="field-help">Percentual desejado para saída com lucro.</div></div>
     </div>
     <div class="grid2">
       <div class="field"><label>Stop Loss (%)</label><input id="stopLoss" type="number" min="0" max="100" step="0.1" value="2.5"><div class="field-help">Limite percentual de perda. Digite <strong>0%</strong> para operar sem Stop Loss.</div></div>
-      <div class="field"><label>Operações simultâneas</label><select id="maxOperations"><option value="1">1 operação</option><option value="2">2 operações</option><option value="3">3 operações</option></select><div class="field-help">Máximo permitido pelo Premium: 3.</div></div>
+      <div class="field"><label>Operações simultâneas</label><select id="maxOperations" onchange="updateRobotCapitalPreview()"><option value="1">1 operação</option><option value="2">2 operações</option><option value="3">3 operações</option></select><div class="field-help">Máximo permitido pelo Premium: 3.</div></div>
+    </div>
+    <div id="robotCapitalPreview" class="robot-capital-preview" aria-live="polite" style="border:1px solid var(--border,#dfe4ea);border-radius:12px;padding:14px;margin:0 0 16px;background:var(--card,#fff)">
+      <strong>Distribuição do capital</strong>
+      <div id="robotCapitalPreviewBody" class="field-help">Consultando USDT Spot livre e reservas...</div>
+      <button type="button" class="btn" style="margin-top:8px" onclick="refreshRobotCapitalPreview()">Atualizar saldo</button>
     </div>
     <div class="grid2">
       <div class="field"><label>Intervalo da busca de entradas</label><select id="interval"><option value="1h" selected>1 hora</option><option value="1h30">1 hora e 30 minutos</option><option value="2h">2 horas</option><option value="2h30">2 horas e 30 minutos</option></select></div>
@@ -1562,6 +1572,7 @@ select.plan-locked{
 </div>
 </div>
 
+<script src="/js/robot-capital.js?v=20261225-1"></script>
 <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <script>
 const token=localStorage.getItem("token");
@@ -1576,129 +1587,96 @@ let refreshTimer=null;
 let operationRealtimeTimer=null;
 let robotLogTimer=null;
 
-let smallBalancesCandidates = [];
-
-function moneyUSDTLocal(value){
-  return new Intl.NumberFormat("pt-BR",{
-    style:"currency",
-    currency:"USD",
-    minimumFractionDigits:2,
-    maximumFractionDigits:6
-  }).format(Number(value)||0);
+let smallBalancesCandidates=[];
+let smallBalancesPreview=null;
+let smallBalancesSelected=new Set();
+let smallBalancesBusy=false;
+let smallBalancesGeneration=0;
+const sbEl=id=>document.getElementById(id);
+function sbFmt(v,digits=8){return v!==null&&v!==undefined&&Number.isFinite(Number(v))?Number(v).toLocaleString("pt-BR",{maximumFractionDigits:digits,minimumFractionDigits:0}):"—";}
+function sbMoney(v){return v!==null&&v!==undefined&&Number.isFinite(Number(v))?Number(v).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:8})+" USDT":"—";}
+function sbBrl(v){const rate=smallBalancesPreview?.brlRate;return Number(rate)>0&&v!==null&&v!==undefined?(Number(v)*Number(rate)).toLocaleString("pt-BR",{style:"currency",currency:"BRL",minimumFractionDigits:2,maximumFractionDigits:2}):"BRL indisponível";}
+function sbAccount(){const id=String(selectedAccountId||"");return id&&String(sbEl("accountSelector")?.value||id)===id?id:null;}
+function sbMessage(message,error=false){const r=sbEl("smallBalancesResult");r.textContent=message;r.dataset.error=String(error);}
+function sbClear(message="Consulte novamente os saldos da conta carregada."){
+  smallBalancesGeneration++;smallBalancesCandidates=[];smallBalancesPreview=null;smallBalancesSelected.clear();
+  sbEl("smallBalancesSummary").hidden=true;sbEl("smallBalancesTable").hidden=true;sbEl("smallBalancesUnavailable").hidden=true;sbEl("smallBalancesReviewBtn").hidden=true;
+  sbEl("smallBalancesConvertBtn").disabled=true;sbMessage(message);
 }
-
+function sbUpdateSelection(){
+  const chosen=smallBalancesCandidates.filter(x=>smallBalancesSelected.has(x.asset));
+  sbEl("sbSelected").textContent=chosen.length+" / "+(smallBalancesPreview?.maxSelection||10);
+  const net=chosen.reduce((n,x)=>n+Number(x.toAmount),0),fee=chosen.reduce((n,x)=>n+(Number.isFinite(x.fee)?x.fee:0),0);
+  sbEl("sbTotal").textContent=sbMoney(net);sbEl("sbTotalBRL").textContent=sbBrl(net);sbEl("sbFees").textContent=sbMoney(fee)+(chosen.some(x=>x.fee===null)?" + spread Convert":"");
+  sbEl("smallBalancesConvertBtn").disabled=smallBalancesBusy||!smallBalancesPreview?.previewId||!!smallBalancesPreview?.blocked||!chosen.length||sbAccount()!==smallBalancesPreview.accountId;
+  sbEl("sbSelectAll").checked=!!smallBalancesCandidates.length&&chosen.length===Math.min(smallBalancesCandidates.length,smallBalancesPreview?.maxSelection||10);
+  sbEl("sbSelectAll").indeterminate=chosen.length>0&&!sbEl("sbSelectAll").checked;
+  sbEl("smallBalancesTable").querySelectorAll("[data-sb-asset]").forEach(i=>{i.checked=smallBalancesSelected.has(i.dataset.sbAsset);i.disabled=smallBalancesBusy||!!smallBalancesPreview?.blocked;});
+}
+function sbRender(data){
+  smallBalancesPreview=data;smallBalancesCandidates=Array.isArray(data.candidates)?data.candidates:[];
+  smallBalancesSelected=new Set(smallBalancesCandidates.slice(0,data.maxSelection||10).map(x=>x.asset));
+  const table=sbEl("smallBalancesTable"),reasons=sbEl("smallBalancesUnavailable");
+  sbEl("smallBalancesSummary").hidden=false;sbEl("sbEligible").textContent=String(smallBalancesCandidates.length);
+  table.hidden=false;
+  table.innerHTML='<table class="sb-table"><thead><tr><th><input type="checkbox" id="sbSelectAll" aria-label="Selecionar até dez ativos"></th><th>Moeda / saldo livre</th><th>USDT estimado</th><th>Taxa / método</th></tr></thead><tbody>'+
+    (smallBalancesCandidates.length?smallBalancesCandidates.map(x=>'<tr><td><input type="checkbox" data-sb-asset="'+escapeHtml(x.asset)+'" aria-label="Selecionar '+escapeHtml(x.asset)+'"></td><td><strong>'+escapeHtml(x.asset)+'</strong><small>'+escapeHtml(x.free)+'</small></td><td><strong>'+sbMoney(x.toAmount)+'</strong><small>'+sbBrl(x.toAmount)+'</small></td><td><strong>'+ (x.method==="DUST"?"Poeira Binance":"Binance Convert")+'</strong><small>'+(x.fee===null?"Spread na cotação":sbMoney(x.fee))+'</small></td></tr>').join(""):'<tr><td colspan="4">Nenhum pequeno saldo elegível para conversão neste momento.</td></tr>')+'</tbody></table>';
+  const all=sbEl("sbSelectAll");
+  all.disabled=!smallBalancesCandidates.length||!!data.blocked;
+  all.addEventListener("change",()=>{smallBalancesSelected=new Set(all.checked?smallBalancesCandidates.slice(0,data.maxSelection||10).map(x=>x.asset):[]);sbUpdateSelection();});
+  table.querySelectorAll("[data-sb-asset]").forEach(i=>i.addEventListener("change",()=>{if(i.checked){if(smallBalancesSelected.size>=(data.maxSelection||10)){i.checked=false;sbMessage("Selecione até "+(data.maxSelection||10)+" moedas por vez.",true);}else smallBalancesSelected.add(i.dataset.sbAsset);}else smallBalancesSelected.delete(i.dataset.sbAsset);sbUpdateSelection();}));
+  const unavailable=Array.isArray(data.unavailable)?data.unavailable:[];
+  reasons.hidden=!unavailable.length;reasons.querySelector("summary").textContent="Ativos não elegíveis ("+unavailable.length+")";
+  sbEl("smallBalancesReasons").innerHTML=unavailable.map(x=>'<div><b>'+escapeHtml(x.asset)+'</b> · '+escapeHtml(x.free)+' · '+sbMoney(x.estimatedUSD)+'<small>'+escapeHtml(x.reason)+'</small></div>').join("");
+  sbEl("smallBalancesReviewBtn").hidden=!data.prior;
+  if(data.blocked)sbMessage(data.accountName+" · "+data.blocked,true);
+  else sbMessage(data.accountName+" · "+(smallBalancesCandidates.length?"Selecione os ativos que deseja converter. A prévia vale 3 minutos.":"Nenhum saldo elegível encontrado.")+(data.notice?" "+data.notice:""));
+  sbUpdateSelection();
+}
 async function consultarPequenosSaldos(){
-  const result=document.getElementById("smallBalancesResult");
-  const previewBtn=document.getElementById("smallBalancesPreviewBtn");
-  const convertBtn=document.getElementById("smallBalancesConvertBtn");
-
-  if(!selectedAccountId){
-    if(result)result.innerHTML="⚠️ Selecione uma API Binance primeiro.";
-    return;
-  }
-
-  previewBtn.disabled=true;
-  convertBtn.disabled=true;
-  if(result)result.innerHTML="⏳ Consultando saldos e cotações na Binance...";
-
+  if(smallBalancesBusy)return;const id=sbAccount();if(!id){sbClear("Selecione e carregue uma API Binance primeiro.");return;}
+  sbClear();const generation=smallBalancesGeneration;smallBalancesBusy=true;sbEl("smallBalancesPreviewBtn").disabled=true;sbMessage("Consultando carteira Spot, poeira e cotações da Binance…");
   try{
-    const data=await apiFetch(
-      "/api/binance/small-balances?accountId="+
-      encodeURIComponent(selectedAccountId)
-    );
-
-    smallBalancesCandidates=data.candidates||[];
-
-    if(!smallBalancesCandidates.length){
-      if(result)result.innerHTML="✅ Nenhum saldo Spot elegível abaixo de US$ 5 foi encontrado.";
-      return;
-    }
-
-    result.innerHTML=
-      "<b>Encontrados:</b> "+
-      smallBalancesCandidates.map(item=>
-        escapeHtml(item.asset)+
-        " · "+
-        Number(item.free).toLocaleString("pt-BR",{maximumFractionDigits:12})+
-        " · "+
-        moneyUSDTLocal(item.toAmount)+
-        " USDT"
-      ).join("<br>")+
-      "<br><br>⚠️ A cotação será renovada no momento da conversão.";
-
-    convertBtn.disabled=false;
-  }catch(error){
-    if(result)result.innerHTML="❌ "+escapeHtml(error.message||"Erro ao consultar pequenos saldos.");
-  }finally{
-    previewBtn.disabled=false;
-  }
+    const data=await apiFetch("/api/binance/small-balances?accountId="+encodeURIComponent(id));
+    if(generation!==smallBalancesGeneration||sbAccount()!==id)return;
+    sbRender(data);
+  }catch(error){if(generation===smallBalancesGeneration)sbMessage(error.message||"Erro ao consultar pequenos saldos.",true);}
+  finally{smallBalancesBusy=false;sbEl("smallBalancesPreviewBtn").disabled=false;if(smallBalancesPreview&&sbEl("sbSelectAll"))sbUpdateSelection();}
 }
-
 async function converterPequenosSaldos(){
-  const result=document.getElementById("smallBalancesResult");
-  const convertBtn=document.getElementById("smallBalancesConvertBtn");
-
-  if(!selectedAccountId){
-    if(result)result.innerHTML="⚠️ Selecione uma API Binance primeiro.";
-    return;
-  }
-
-  if(!smallBalancesCandidates.length){
-    await consultarPequenosSaldos();
-    if(!smallBalancesCandidates.length)return;
-  }
-
-  const lista=smallBalancesCandidates.map(x=>x.asset).join(", ");
-  const confirmado=window.confirm(
-    "CONFIRMAR CONVERSÃO\n\n"+
-    "Os seguintes saldos serão convertidos para USDT:\n"+
-    lista+
-    "\n\nA Binance fornecerá uma nova cotação antes de cada conversão.\n"+
-    "Deseja continuar?"
-  );
-
-  if(!confirmado)return;
-
-  convertBtn.disabled=true;
-  if(result)result.innerHTML="⏳ Executando conversões pela Binance...";
-
+  const preview=smallBalancesPreview,id=sbAccount();
+  if(smallBalancesBusy||!id||!preview?.previewId||preview.accountId!==id||preview.blocked)return;
+  const chosen=smallBalancesCandidates.filter(x=>smallBalancesSelected.has(x.asset));if(!chosen.length)return;
+  const total=chosen.reduce((n,x)=>n+Number(x.toAmount),0);
+  if(!window.confirm("CONFIRMAR CONVERSÃO REAL PARA USDT\n\nConta: "+preview.accountName+"\n"+chosen.map(x=>x.asset+" · "+x.free+" → aprox. "+sbMoney(x.toAmount)).join("\n")+"\n\nTotal estimado: "+sbMoney(total)+"\nAs cotações serão renovadas. Se piorarem mais de 2%, o ativo será ignorado; saldo alterado também será ignorado. Confirma a conversão?"))return;
+  smallBalancesBusy=true;sbEl("smallBalancesPreviewBtn").disabled=true;sbUpdateSelection();const generation=smallBalancesGeneration;
+  sbMessage("Enviando somente as conversões autorizadas. Não feche esta tela…");
   try{
-    const data=await apiFetch("/api/binance/small-balances/convert",{
-      method:"POST",
-      body:JSON.stringify({accountId:Number(selectedAccountId)})
-    });
-
-    const converted=data.converted||[];
-    const skipped=data.skipped||[];
-
-    result.innerHTML=
-      (converted.length
-        ? "<b>✅ Convertidos:</b><br>"+
-          converted.map(x=>
-            escapeHtml(x.asset)+
-            " → USDT · "+
-            moneyUSDTLocal(x.toAmount)
-          ).join("<br>")
-        : "<b>ℹ️ Nenhuma conversão realizada.</b>")+
-      (skipped.length
-        ? "<br><br><b>Não convertidos:</b><br>"+
-          skipped.map(x=>
-            escapeHtml(x.asset)+" · "+escapeHtml(x.reason)
-          ).join("<br>")
-        : "");
-
-    smallBalancesCandidates=[];
-    if(typeof loadPanelData==="function"){
-      try{await loadPanelData(selectedAccountId)}catch(_){}
-    }
-  }catch(error){
-    if(result)result.innerHTML="❌ "+escapeHtml(error.message||"Erro ao converter pequenos saldos.");
-  }finally{
-    convertBtn.disabled=true;
-  }
+    const data=await apiFetch("/api/binance/small-balances/convert",{method:"POST",body:JSON.stringify({accountId:id,previewId:preview.previewId,assets:chosen.map(x=>x.asset),confirmation:"CONFIRMAR CONVERSÃO USDT"})});
+    if(generation!==smallBalancesGeneration||sbAccount()!==id)return;
+    const converted=data.converted||[],skipped=data.skipped||[],pending=data.pending||[];
+    sbClear();smallBalancesPreview=preview;
+    const received=converted.reduce((n,x)=>n+Number(x.toAmount||0),0);
+    sbEl("smallBalancesResult").innerHTML='<strong>Confirmados: '+converted.length+' · Total informado pela Binance: '+sbMoney(received)+' · '+sbBrl(received)+'</strong>'+
+      converted.map(x=>'<div class="sb-line">'+escapeHtml(x.asset)+' → '+sbMoney(x.toAmount)+(x.fee!==null&&x.fee!==undefined?' · Taxa '+sbMoney(x.fee):'')+'</div>').join("")+
+      skipped.map(x=>'<div class="sb-line">'+escapeHtml(x.asset)+' · Não convertido: '+escapeHtml(x.reason)+'</div>').join("")+
+      pending.map(x=>'<div class="sb-line sb-pending">'+escapeHtml(x.asset)+' · Sem confirmação: '+escapeHtml(x.reason)+'</div>').join("")+
+      '<div class="sb-note">'+(pending.length?'Confira o extrato na Binance antes de repetir.':'Consulte os saldos atualizados antes de fazer outra conversão.')+'</div>';
+    if(pending.length){smallBalancesPreview.prior={id:preview.previewId};sbEl("smallBalancesReviewBtn").hidden=false;}
+    smallBalancesPreview.previewId=null;
+    if(typeof loadSelectedAccount==="function")try{await loadSelectedAccount();}catch(_){}
+  }catch(error){if(generation===smallBalancesGeneration){sbClear(error.message+" Se houve envio, verifique o extrato da Binance antes de uma nova tentativa.");}}
+  finally{smallBalancesBusy=false;sbEl("smallBalancesPreviewBtn").disabled=false;sbEl("smallBalancesConvertBtn").disabled=true;}
 }
-
-
+async function revisarPequenosSaldos(){
+  const p=smallBalancesPreview,id=sbAccount();
+  if(smallBalancesBusy||!p?.prior||id!==p.accountId)return;
+  if(!window.confirm("Confirme somente depois de consultar o histórico de conversões na Binance e verificar que nenhuma operação está em andamento. Esta ação apenas libera uma nova consulta, não envia ordens."))return;
+  smallBalancesBusy=true;sbEl("smallBalancesReviewBtn").disabled=true;
+  try{await apiFetch("/api/binance/small-balances/review",{method:"POST",body:JSON.stringify({accountId:id,previewId:p.prior.id,confirmation:"CONFERI EXTRATO BINANCE"})});sbClear("Verificação registrada. Consulte os saldos novamente.");}
+  catch(e){sbMessage(e.message,true);}
+  finally{smallBalancesBusy=false;sbEl("smallBalancesReviewBtn").disabled=false;}
+}
 async function apiFetch(url,options={}){
   const headers={...(options.headers||{}),"Authorization":"Bearer "+token,"Content-Type":"application/json"};
   const response=await fetch(url,{...options,headers});
@@ -1839,7 +1817,7 @@ function applyPlanFeatures(planCode){
   if(planLimitsEl) planLimitsEl.textContent=`${currentPlanRules.accounts} conta${currentPlanRules.accounts===1?"":"s"} Binance · ${currentPlanRules.operations} operaç${currentPlanRules.operations===1?"ão":"ões"} simultânea${currentPlanRules.operations===1?"":"s"}`;
 
   const operationsSubEl=document.getElementById("operationsSub");
-  if(operationsSubEl) operationsSubEl.textContent=`Limite do ${currentPlanRules.name}`;
+  if(operationsSubEl) operationsSubEl.textContent=`Limite por robô: ${currentPlanRules.operations}`;
 
   const resourcesTitleEl=document.getElementById("resourcesTitle");
   if(resourcesTitleEl) resourcesTitleEl.textContent=`Recursos do ${currentPlanRules.name}`;
@@ -1928,7 +1906,7 @@ async function loadSubscription(){
     const operations=currentPlanRules.operations;
     const accountsLimit=currentPlanRules.accounts;
     document.getElementById("limitOperations").textContent=operations;
-    document.getElementById("operationCount").textContent="0/"+operations;
+    document.getElementById("operationCount").textContent="—";
     document.getElementById("limitAccounts").textContent="0/"+accountsLimit;
     document.getElementById("limitRobots").textContent="0/"+currentPlanRules.robots;
     if(data.expires_at){
@@ -1982,6 +1960,7 @@ async function loadAccounts(){
     renderReportAccountSelector();
 
     if(!accounts.length){
+      sbClear("Nenhuma API Binance cadastrada.");
       selectedAccountId="";
       localStorage.removeItem("selected_binance_account");
       selectedAccountData=null;
@@ -1999,6 +1978,7 @@ async function loadAccounts(){
     if(!exists) selectedAccountId=String(accounts[0].id);
 
     if(oldAccount!==selectedAccountId){
+      sbClear();
       resetPortfolioNews(selectedAccountId);
       resetOperationAccount(selectedAccountId);
       robotSlotsAccountId="";
@@ -2077,6 +2057,7 @@ function updateRobotApiAccessState(){
 
 function prepareAccount(id){
   if(!id)return;
+  if(String(id)!==String(selectedAccountId))sbClear("Carregue a nova conta antes de consultar os pequenos saldos.");
   const account=accounts.find(a=>String(a.id)===String(id));
   document.getElementById("accountSelector").value=String(id);
   const text=document.getElementById("selectedAccountText");
@@ -2093,6 +2074,7 @@ async function loadPendingAccount(){
   const id=document.getElementById("accountSelector").value;
   if(!id)return;
   if(String(id)!==String(selectedAccountId)){
+    sbClear();
     resetPortfolioNews(id);
     resetOperationAccount(id);
     robotSlotsAccountId="";
@@ -2214,6 +2196,7 @@ async function loadSelectedAccount(){
     const candidates=assets.filter(a=>{
       const assetName=String(a.asset||"").toUpperCase();
       return !a.priceUnavailable &&
+        !assetName.startsWith("LD") &&
         Number(a.valorUSDT||0)>0 &&
         !["USDT","USDC","FDUSD","TUSD","BUSD"].includes(assetName);
     });
@@ -2284,11 +2267,15 @@ async function loadSelectedAccount(){
       Number(summary.disponivelUSDT||0)
     );
 
-    const operationLimit=
-      document.getElementById("limitOperations")?.textContent||"3";
-
-    document.getElementById("operationCount").textContent=
-      positions+"/"+operationLimit;
+    const freeSpot=Number(summary.usdtSpotLivre??summary.disponivelUSDT??0);
+    const ld=Number(summary.ldUsdt||0), locked=Number(summary.usdtSpotBloqueado||0);
+    const other=Math.max(0,Number(summary.patrimonioUSDT||0)-freeSpot);
+    document.getElementById("availableSub").textContent=
+      "USDT negociável: "+freeSpot.toLocaleString("pt-BR",{maximumFractionDigits:8})+
+      " USDT · outros ativos/bloqueado: "+moneyUSDT(other)+
+      (ld>0?" · LDUSDT: "+ld.toLocaleString("pt-BR",{maximumFractionDigits:8})+" (não negociável na Spot)":"")+
+      (locked>0?" · USDT bloqueado: "+moneyUSDT(locked):"");
+    document.getElementById("operationCount").textContent="—";
 
     const accountName=data.account?.name||"Binance";
 
@@ -2340,8 +2327,8 @@ async function loadSelectedAccount(){
     if(newsAccount===String(selectedAccountId))resetPortfolioNews(newsAccount,"unavailable");
     window.currentPnlPercent=0;
     updateCurrencyDisplays(0,0,0);
-    document.getElementById("operationCount").textContent=
-      "0/"+(document.getElementById("limitOperations")?.textContent||3);
+    document.getElementById("operationCount").textContent="—";
+    document.getElementById("availableSub").textContent="Carregue uma conta para consultar USDT Spot livre.";
   }finally{
     if(btn){
       btn.disabled=false;
@@ -3480,6 +3467,9 @@ async function loadRobotInstances(){
     const robots=Array.isArray(d.robots)?d.robots:[];
     robotSlotsAccountId=accountId;
     renderRobotSlots(robots);
+    const openTotal=robots.reduce((total,robot)=>total+Number(robot.performance?.openOperations||0),0);
+    document.getElementById("operationCount").textContent=String(openTotal);
+    document.getElementById("operationsSub").textContent="Total de posições abertas dos robôs · limite por robô: "+Number(currentPlanRules.operations||1);
     renderQuickRobotPanel(d);
     renderRobotLive(selectedRobotData());
     return d;
@@ -3529,6 +3519,45 @@ function renderRobotSlotsFromSingle(d){
   renderRobotSlots(existing);
 }
 
+let robotCapitalPreview=null, robotCapitalRequest=0;
+function updateRobotCapitalPreview(){
+  const body=document.getElementById("robotCapitalPreviewBody");
+  if(!body||!robotCapitalPreview)return;
+  const p=robotCapitalPreview;
+  const a=RobotCapital.allocate({...p,operations:Number(document.getElementById("maxOperations").value),
+    entryPercent:Number(document.getElementById("entryPercent").value)});
+  const fmt=v=>Number(v).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:8})+" USDT";
+  const brl=v=>p.brlRate>0?" · ≈ "+moneyBRL(v*p.brlRate):"";
+  const row=(label,value)=>'<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><span>'+label+'</span><strong>'+value+'</strong></div>';
+  body.innerHTML='<div style="display:grid;gap:8px;margin-top:10px">'+
+    row("USDT Spot livre",fmt(a.freeUsdt)+brl(a.freeUsdt))+
+    row("Reservado a outros robôs ativos",fmt(a.reservedOtherUsdt))+
+    row("Capital já aplicado neste robô",fmt(a.openExposure))+
+    row("Orçamento total das entradas",fmt(a.budget)+brl(a.budget))+
+    row("Reserva mínima para taxas (1%)",fmt(a.feeReserve))+
+    row("Saldo total preservado",fmt(a.retained))+
+    row("Valor estimado por operação ("+a.operations+")",fmt(a.perOperation)+brl(a.perOperation))+
+    row("Próxima entrada · "+a.openCount+"/"+a.operations+" abertas",fmt(a.nextOrder)+brl(a.nextOrder))+
+    (p.ldUsdt>0?'<div>LDUSDT: '+fmt(p.ldUsdt)+' em ativo diferente de USDT Spot. Resgate/transfira antes de negociar.</div>':'')+
+    (a.nextOrder===0?'<div>Sem capital livre para nova entrada ou limite de posições atingido.</div>':'')+
+    '<small>Estimativa; a ordem depende do sinal, saldo atualizado e mínimo do par da Binance. Outros ativos não são vendidos automaticamente.</small></div>';
+}
+async function refreshRobotCapitalPreview(){
+  const body=document.getElementById("robotCapitalPreviewBody");
+  const accountId=String(selectedAccountId),robotId=activeRobotId,request=++robotCapitalRequest;
+  robotCapitalPreview=null;
+  if(body)body.textContent="Consultando USDT Spot livre e reservas...";
+  try{
+    const d=await apiFetch("/api/robot/capital-preview?account="+encodeURIComponent(accountId)+"&robotId="+robotId);
+    if(request!==robotCapitalRequest||accountId!==String(selectedAccountId)||robotId!==activeRobotId)return;
+    if(!d?.success)throw new Error(d?.message||"Saldo indisponível.");
+    robotCapitalPreview=d;
+    updateRobotCapitalPreview();
+  }catch(e){
+    if(request===robotCapitalRequest&&accountId===String(selectedAccountId)&&robotId===activeRobotId&&body)body.textContent="Não foi possível consultar o saldo real. Atualize e tente novamente.";
+  }
+}
+
 async function openRobot(robotId=1){
   if(!robotControlsReady()){alert("Carregue a conta Binance antes de configurar o robô.");return;}
   activeRobotId=Number(robotId)||1;
@@ -3572,9 +3601,10 @@ async function openRobot(robotId=1){
   const msg=document.getElementById("robotMessage");
   if(msg){msg.className="message";msg.textContent="";}
   document.getElementById("robotModal").classList.add("open");
+  refreshRobotCapitalPreview();
 }
 
-function closeRobot(){document.getElementById("robotModal").classList.remove("open")}
+function closeRobot(){robotCapitalRequest++;robotCapitalPreview=null;document.getElementById("robotModal").classList.remove("open")}
 
 async function saveRobot(){
   const c={
@@ -3594,7 +3624,7 @@ async function saveRobot(){
   if(!Number.isFinite(c.takeProfit)||c.takeProfit<=0){showMessage(msg,"Informe um Take Profit válido.","error");return;}
   if(!Number.isFinite(c.stopLoss)||c.stopLoss<0){showMessage(msg,"O Stop Loss deve ser 0 ou maior.","error");return;}
   if(c.stopLoss===0)c.stopLossActive=false;
-  if(c.maxOperations<1||c.maxOperations>Number(rules.operations||1)){showMessage(msg,`Seu plano permite até ${rules.operations||1} operação(ões).`,"error");return;}
+  if(!Number.isInteger(c.maxOperations)||c.maxOperations<1||c.maxOperations>Number(rules.operations||1)){showMessage(msg,`Seu plano permite até ${rules.operations||1} operação(ões).`,"error");return;}
   if(!Number.isFinite(c.maxCoins)||c.maxCoins<1||c.maxCoins>Number(rules.maxCoins||20)){showMessage(msg,`Seu plano permite analisar até ${rules.maxCoins||20} moedas.`,"error");return;}
 
   const saveBtn=document.getElementById("saveRobotBtn");
@@ -3711,9 +3741,9 @@ function changeLanguage(){
   document.getElementById("manageApiBtn").textContent=en?"Manage APIs":"Gerenciar APIs";
   document.getElementById("patrimonyLabel").textContent=en?"Patrimony":"Patrimônio";
   document.getElementById("pnlLabel").textContent=en?"Open P/L":"P/L aberto";
-  document.getElementById("availableLabel").textContent=en?"Available balance":"Saldo disponível";
-  document.getElementById("operationsLabel").textContent=en?"Simultaneous operations":"Operações simultâneas";
-  document.getElementById("operationsSub").textContent=en?`Limit of ${currentPlanRules.name}`:`Limite do ${currentPlanRules.name}`;
+  document.getElementById("availableLabel").textContent=en?"Free Spot USDT":"USDT Spot livre";
+  document.getElementById("operationsLabel").textContent=en?"Robot positions":"Operações dos robôs";
+  document.getElementById("operationsSub").textContent=en?`Limit per robot: ${currentPlanRules.operations}`:`Limite por robô: ${currentPlanRules.operations}`;
   document.getElementById("resourcesTitle").textContent=en?`${currentPlanRules.name} Resources`:`Recursos do ${currentPlanRules.name}`;
   document.getElementById("controlsTitle").textContent=en?`${currentPlanRules.name} Controls`:`Controles ${currentPlanRules.name}`;
   document.getElementById("learnActionTitle").textContent=en?"Learn how to register API":"Aprenda a cadastrar API";

@@ -6,7 +6,7 @@ const {decrypt}=require('./cryptoService'),Binance=require('binance-api-node').d
 const {signedGet}=require('./binanceSignedRequest');
 const {canOperate,getUserAccess}=require('./accessPolicy');
 const {validateBuy}=require('./spotMarketOrders');
-const {createMarketData,safe}=require('./spotMarketData'),market=createMarketData();
+const {createMarketData,safe,validSymbol}=require('./spotMarketData'),market=createMarketData();
 const ACTIVE=['RUNNING','STOPPING','REVIEW'];
 const enabled=()=>process.env.GRID_SPOT_REAL_ENABLED==='true';
 // An explicit server setting is authoritative. With no setting, only the configured
@@ -139,12 +139,42 @@ function view(row){const {fingerprint,...s}=row.state;return {id:row.id,...s};}
 async function list(userId){
   await ensure();return (await db.query('SELECT id,state FROM grid_spot_real_sessions WHERE user_id=$1 ORDER BY created_at DESC LIMIT 10',[userId])).rows.map(view);
 }
+// A historical OPEN position is not an active engine. Do not change those
+// records or their orders: the buy-first grid uses only its own confirmed fills.
+async function robotUsage(q,userId,accountId,isRunning=(u,a)=>require('./robotEngine').hasRunningAccount(u,a)){
+  const {rows}=await q.query(`SELECT
+    ARRAY(SELECT robot_id FROM robot_configs WHERE user_id=$1 AND account_id=$2 AND running=true ORDER BY robot_id) AS running_ids,
+    (SELECT COUNT(*)::int FROM robot_operations WHERE user_id=$1 AND account_id=$2 AND UPPER(status)='OPEN') AS open_positions`,[userId,accountId]);
+  const r=rows[0];
+  if(!Array.isArray(r?.running_ids)||!Number.isInteger(Number(r.open_positions))||Number(r.open_positions)<0)throw safe('Não foi possível verificar os robôs desta conta.',503);
+  return {activeRobotIds:r.running_ids.map(String),engineRunning:!!isRunning(userId,accountId),openPositions:Number(r.open_positions)};
+}
+function assertRobotIdle(usage){
+  if(usage.activeRobotIds.length)throw safe('Robô(s) '+usage.activeRobotIds.map(id=>'#'+id).join(', ')+' ainda ligado(s) nesta API. Desligue em Meus robôs e atualize a situação.',409);
+  if(usage.engineRunning)throw safe('O motor de um robô desta API ainda está encerrando. Aguarde alguns segundos e atualize a situação.',409);
+}
+async function assertNoConflictingOrders(orders,p,marketData=market){
+  if(!Array.isArray(orders))throw safe('Não foi possível confirmar as ordens abertas na Binance.',503);
+  const symbols=[...new Set(orders.map(o=>o?.symbol))];
+  if(symbols.some(s=>!validSymbol(s)))throw safe('A Binance retornou uma ordem sem par identificável. Confira as ordens antes de iniciar.',409);
+  const conflicts=[];
+  for(const symbol of symbols){
+    if(symbol===p.id){conflicts.push(symbol);continue;}
+    // Query exchange metadata instead of guessing quote/base from symbol text.
+    let other;try{other=await marketData.market('binance',symbol);}catch(_){throw safe('Não foi possível identificar os ativos da ordem '+symbol+'. Confira a Binance antes de iniciar.',409);}
+    if(!other?.base||!other?.quote)throw safe('Não foi possível identificar os ativos da ordem '+symbol+'.',409);
+    if(other.base===p.base||other.quote===p.base)conflicts.push(symbol);
+  }
+  if(conflicts.length)throw safe('Ordens abertas na Binance utilizam '+p.base+' ('+conflicts.slice(0,5).join(', ')+(conflicts.length>5?'…':'')+'). Escolha outro par ou confira essas ordens antes de iniciar. Nenhuma ordem foi cancelada.',409);
+  // Other assets are independent; any USDT already reserved is excluded from free balance.
+  return {unrelatedOrders:orders.length};
+}
 async function accountStatus(userId,accountId){
   const a=await account(db,userId,accountId);const [info,permissions]=await Promise.all([a.client.accountInfo(),a.permissions().catch(()=>null)]);
   if(!Array.isArray(info.balances))throw safe('Saldo Spot não pôde ser confirmado.',502);
   const free=String(info.balances.find(b=>b.asset==='USDT')?.free??'0');dec(free);
-  const allowed=await enabledForAccount(userId,accountId,a);
-  return {name:a.name,free,canTrade:info.canTrade===true&&permissions?.enableSpotAndMarginTrading===true,permissionsKnown:permissions!==null,enabled:allowed,canEnableReal:!allowed&&canSelfEnable(userId),updatedAt:Date.now()};
+  const [allowed,usage]=await Promise.all([enabledForAccount(userId,accountId,a),robotUsage(db,userId,accountId)]);
+  return {name:a.name,free,robotState:usage,canTrade:info.canTrade===true&&permissions?.enableSpotAndMarginTrading===true,permissionsKnown:permissions!==null,enabled:allowed,canEnableReal:!allowed&&canSelfEnable(userId),updatedAt:Date.now()};
 }
 async function enableAccount(userId,body,{getAccount=account,runLocked=locked,ensureSchema=ensure}={}){
   if(!canSelfEnable(userId))throw safe('Liberação restrita ao administrador e à configuração do servidor.',403);
@@ -162,20 +192,20 @@ async function enableAccount(userId,body,{getAccount=account,runLocked=locked,en
     return {name:a.name,enabled:true,canEnableReal:false,canTrade:true,permissionsKnown:true,free,updatedAt:Date.now()};
   });
 }
-async function start(userId,body){
+async function start(userId,body,{ensureSchema=ensure,getAccess=getUserAccess,runLocked=locked,readUsage=robotUsage,getAccount=account,marketData=market,checkEnabled=enabledForAccount}={}){
   if(!enabled()&&!canSelfEnable(userId))throw safe('Grid real ainda não liberado no servidor. Solicite ativação após teste.',403);
-  await ensure();const c=realConfig(body);
-  if(!canOperate(await getUserAccess(userId)))throw safe('Plano ativo ou teste válido necessário.',403);
-  return locked(userId,async q=>{
+  await ensureSchema();const c=realConfig(body);
+  if(!canOperate(await getAccess(userId)))throw safe('Plano ativo ou teste válido necessário.',403);
+  return runLocked(userId,async q=>{
     const active=await q.query("SELECT 1 FROM grid_spot_real_sessions WHERE user_id=$1 AND status=ANY($2::text[])",[userId,ACTIVE]);
     if(active.rowCount)throw safe('Encerre a estratégia real anterior, inclusive ordens sem confirmação.',409);
-    const r=await q.query("SELECT EXISTS(SELECT 1 FROM robot_configs WHERE user_id=$1 AND account_id=$2 AND running) OR EXISTS(SELECT 1 FROM robot_operations WHERE user_id=$1 AND account_id=$2 AND status='OPEN') AS busy",[userId,c.accountId]);
-    if(r.rows[0].busy||require('./robotEngine').hasRunningAccount(userId,c.accountId))throw safe('Use uma conta sem robôs ativos ou posições gerenciadas por robô.',409);
-    const a=await account(q,userId,c.accountId);
-    if(!await enabledForAccount(userId,c.accountId,a,q))throw safe('Libere o modo real para esta conta Binance antes de iniciar.',403);
-    const [info,orders,p,t,permissions]=await Promise.all([a.client.accountInfo(),a.client.openOrders(),market.market('binance',c.symbol),market.ticker('binance',c.symbol,{fresh:true}),a.permissions()]);
+    const usage=await readUsage(q,userId,c.accountId);
+    assertRobotIdle(usage);
+    const a=await getAccount(q,userId,c.accountId);
+    if(!await checkEnabled(userId,c.accountId,a,q))throw safe('Libere o modo real para esta conta Binance antes de iniciar.',403);
+    const [info,orders,p,t,permissions]=await Promise.all([a.client.accountInfo(),a.client.openOrders(),marketData.market('binance',c.symbol),marketData.ticker('binance',c.symbol,{fresh:true}),a.permissions()]);
     if(info.canTrade!==true||permissions.enableSpotAndMarginTrading!==true||n(info.balances.find(b=>b.asset==='USDT')?.free||0)<c.capital)throw safe('Saldo USDT livre insuficiente ou API sem permissão Spot.');
-    if(orders.length)throw safe('Use uma conta sem ordens abertas antes de iniciar o grid real.',409);
+    await assertNoConflictingOrders(orders,p,marketData);
     const s=plan(c,p,n(t.last),Date.now()),id=crypto.randomUUID();s.accountName=a.name;s.fingerprint=a.fingerprint;mark(s,n(t.last),Date.now());
     await q.query('INSERT INTO grid_spot_real_sessions(id,user_id,account_id,state,status) VALUES($1,$2,$3,$4,$5)',[id,userId,c.accountId,JSON.stringify(s),s.status]);
     return view({id,state:s});
@@ -251,4 +281,4 @@ async function tick(){
   }catch(_){console.warn('[GRID REAL] Aguardando banco de dados.');}finally{working=false;}
 }
 function run(){tick();return setInterval(tick,15000).unref();}
-module.exports={enabled,canSelfEnable,enabledForAccount,enableAccount,ensure,hasActive,realConfig,plan,summarizeTrades,settle,mark,verified,poll,list,start,stop,run,accountStatus};
+module.exports={enabled,canSelfEnable,enabledForAccount,enableAccount,robotUsage,assertRobotIdle,assertNoConflictingOrders,ensure,hasActive,realConfig,plan,summarizeTrades,settle,mark,verified,poll,list,start,stop,run,accountStatus};

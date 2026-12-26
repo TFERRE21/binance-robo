@@ -6,10 +6,10 @@
 <title>Grid Spot | CriptoPro</title>
 <link rel="icon" href="/icons/criptopro-192.png">
 <link rel="stylesheet" href="/css/spot-market.css?v=20261224-3">
-<link rel="stylesheet" href="/css/grid-spot.css?v=20261225-7">
+<link rel="stylesheet" href="/css/grid-spot.css?v=20261225-8">
 <script defer src="/js/market-page.js?v=20261224-1"></script>
-<script defer src="/js/grid-preview.js?v=20261225-7"></script>
-<script defer src="/js/grid-spot.js?v=20261225-7"></script>
+<script defer src="/js/grid-preview.js?v=20261225-8"></script>
+<script defer src="/js/grid-spot.js?v=20261225-8"></script>
 </head>
 <body class="market-page">
 <header class="sm-page-header">
@@ -74,6 +74,20 @@
         <div class="gs-metrics gs-primary-metrics"><div><span>ROI total</span><strong id="gsRoi">—</strong></div><div><span>Lucro / prejuízo total</span><strong id="gsPnl">—</strong><small id="gsPnlBrl">—</small></div><div><span id="gsEquityLabel">Patrimônio virtual líquido</span><strong id="gsEquity">—</strong><small id="gsEquityBrl">—</small></div></div>
         <div class="gs-metrics gs-compact-metrics"><div><span>Lucro de ciclos</span><strong id="gsGridProfit">—</strong><small id="gsGridProfitBrl">—</small></div><div><span>Lucro realizado</span><strong id="gsRealized">—</strong><small id="gsRealizedBrl">—</small></div><div><span>Queda máxima</span><strong id="gsMdd">—</strong></div><div><span>Compras / vendas</span><strong id="gsTrades">—</strong></div></div>
         <details class="gs-session-details"><summary>Detalhes da estratégia</summary><div class="gs-summary"><div><span>Faixa de preço</span><b id="gsRange">—</b></div><div><span id="gsCashLabel">Saldo virtual USDT</span><b id="gsCash">—</b></div><div><span id="gsBaseLabel">Saldo virtual da moeda</span><b id="gsBase">—</b></div><div><span id="gsFeesLabel">Taxas simuladas</span><b id="gsFees">—</b></div><div><span id="gsHoldLabel">Comparação: manter moeda</span><b id="gsHold">—</b></div></div></details>
+        <section id="gsRealOrders" class="gs-order-section" aria-labelledby="gsOrdersTitle" hidden>
+          <div class="gs-card-title"><div><h3 id="gsOrdersTitle">Ordens do Grid · compra e venda</h3><p id="gsOrdersNote" class="sm-muted">Previsões e ordens registradas na Binance.</p></div><span id="gsOrderLevels" class="gs-count">—</span></div>
+          <div class="gs-order-metrics">
+            <div><span>Previstas / não enviadas</span><strong id="gsOrdersPlanned">—</strong></div>
+            <div><span>Abertas na Binance</span><strong id="gsOrdersOpen">—</strong></div>
+            <div><span>Parcialmente executadas</span><strong id="gsOrdersPartial">—</strong></div>
+            <div><span>Execuções conciliadas</span><strong id="gsOrdersExecuted">—</strong></div>
+          </div>
+          <div class="gs-order-scroll" tabindex="0" aria-label="Tabela dos níveis e ordens reais">
+            <table class="gs-orders-table"><thead><tr><th scope="col">Grid</th><th scope="col">Compra limite</th><th scope="col">Venda alvo</th><th scope="col">Ordem atual / status</th><th scope="col">Quantidade / valor</th><th scope="col">Qtd. executada</th><th scope="col">Última ordem conciliada</th></tr></thead><tbody id="gsOrderRows"><tr><td colspan="7">Aguardando informações da estratégia.</td></tr></tbody></table>
+          </div>
+          <p class="sm-muted gs-order-foot">Valores previstos são estimativas antes do arredondamento da Binance; não são ordens enviadas. A venda de cada nível depende de compra confirmada. O valor da ordem não inclui taxas.</p>
+        </section>
+        <details class="sm-history gs-history gs-session-history" open><summary><span>Histórico de execuções</span><small id="gsEventCount">0 operações</small></summary><p id="gsEventNote" class="sm-muted"></p><div class="sm-history-scroll"><table><thead><tr><th>Data / hora</th><th>Operação</th><th>Motivo / ID</th><th>Preço unitário</th><th>Quantidade</th><th>Valor executado</th><th>Taxas</th><th>Resultado</th></tr></thead><tbody id="gsEvents"><tr><td colspan="8">Nenhuma operação registrada.</td></tr></tbody></table></div></details>
       </div>
     </article>
     <article class="sm-card gs-level-card"><div class="gs-card-title"><div><h3>Níveis do grid</h3><p id="gsGridNote" class="sm-muted">Prévia da configuração atual.</p></div><span id="gsLevelCount" class="gs-count">—</span></div><div class="gs-levels" id="gsLevels"><p class="sm-muted">Aguardando cotação.</p></div></article>
@@ -127,6 +141,6 @@
     </form>
   </article>
 </div>
-<details class="sm-card sm-history gs-history"><summary><span>Histórico de operações</span><small id="gsEventCount">0 operações</small></summary><div class="sm-history-scroll"><table><thead><tr><th>Data / hora</th><th>Operação</th><th>Motivo</th><th>Preço (USDT)</th><th>Quantidade</th><th>Taxa (USDT)</th><th>Resultado (USDT)</th></tr></thead><tbody id="gsEvents"><tr><td colspan="7">Nenhuma operação registrada.</td></tr></tbody></table></div></details>
+
 <p class="gs-disclaimer">Simulação e backtest não executam ordens. O modo real usa a conta selecionada e pode gerar perdas; resultados podem divergir das estimativas. Valores em reais usam a cotação USDT/BRL atual.</p>
 </section></main></body></html>

@@ -47,6 +47,7 @@ app.use((req, res, next) => {
     "/mercado.html",
     "/grid-spot.html",
     "/exchange.html",
+    "/depositos.html",
     "/login.html",
     "/offline.html",
     "/dashboard.html",

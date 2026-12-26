@@ -4,6 +4,7 @@ const auth=require('../middleware/auth'),db=require('../services/db');
 const {createMarketData}=require('../services/spotMarketData');
 const {buildRates}=require('../services/marketBrl');
 const P=require('../services/exchangePlatform');
+const deposits=require('../services/exchangeDeposits');
 const transfero=require('../services/transferoSandbox').createTransferoSandbox();
 const router=express.Router(),market=createMarketData(),idPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const user=req=>String(req.user.id||req.user.userId);
@@ -82,6 +83,12 @@ router.post('/demo/confirm',route(async(req,res)=>{
     await q.query('COMMIT');res.json({success:true,operation:op(updated)});
   }catch(e){await q.query('ROLLBACK').catch(()=>{});throw e;}finally{q.release();}
 }));
+// Read-only real deposit availability; keep this route before the real wildcard.
+router.get('/real/deposits/status',route(async(req,res)=>{
+  const name=(await db.query('SELECT name FROM users WHERE id=$1',[user(req)])).rows[0]?.name||'Minha conta';
+  res.json({success:true,account:name,deposits:deposits.realDepositStatus()});
+}));
+router.post('/real/deposits/prepare',(_req,res)=>res.status(503).json(deposits.rejectDeposit()));
 // No amount, real wallet address, bank detail or payment is accepted by this route.
 router.all('/real/*',(_req,res)=>res.status(503).json({success:false,code:'PARTNER_NOT_CONFIGURED',message:P.realStatus().reason}));
 router.get('/admin/summary',route(async(req,res)=>{

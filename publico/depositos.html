@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR" data-cp-theme="light">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f4f6fa" id="smThemeColor"><meta name="robots" content="noindex,nofollow">
+<title>Depositar reais | CriptoPro Exchange</title>
+<link rel="icon" href="/icons/criptopro-192.png">
+<link rel="stylesheet" href="/css/spot-market.css?v=20261224-3"><link rel="stylesheet" href="/css/exchange-platform.css?v=2"><link rel="stylesheet" href="/css/depositos.css?v=1">
+<script defer src="/js/market-page.js?v=20261224-1"></script><script defer src="/js/depositos.js?v=1"></script>
+</head>
+<body class="market-page">
+<header class="sm-page-header">
+<a href="/index.html" class="sm-brand"><span>Cripto</span><b>Pro</b></a>
+<nav class="sm-page-nav" aria-label="Navegação"><a href="/index.html">Painel</a><a href="/exchange.html">Exchange</a><a href="/depositos.html" class="sm-page-nav-active" aria-current="page">Depósitos</a><a href="/grid-spot.html">Grid Spot</a></nav>
+<div class="sm-page-actions"><button type="button" id="smThemeToggle">☾ Escuro</button><a href="/exchange.html" class="sm-page-back">← Voltar</a></div>
+</header>
+<main class="sm-page-content"><section class="cp-market ex-workspace dp-workspace">
+<header class="ex-heading"><div><a class="dp-back" href="/exchange.html">← Minha carteira</a><h1>Depositar reais</h1><p>Adicione BRL à sua carteira CriptoPro quando o serviço estiver habilitado.</p></div><span class="ex-tag dp-real-tag">CONTA REAL</span></header>
+<div class="dp-notice" role="status"><div><strong id="dpAvailability">Verificando disponibilidade...</strong><p id="dpAvailabilityNote">Nenhum pagamento será iniciado nesta consulta.</p></div><button id="dpRefresh" type="button">Verificar novamente</button></div>
+<div class="dp-layout">
+<div class="dp-main">
+<article class="ex-card">
+<div class="dp-step-head"><span class="dp-step-mark">1</span><h2>Forma de pagamento</h2></div>
+<div class="dp-methods" role="group" aria-label="Forma de pagamento">
+<button type="button" data-method="PIX" aria-pressed="true"><span class="dp-method-icon" aria-hidden="true">◇</span><span class="dp-method-text"><strong>Pix</strong><small>QR Code e Pix copia e cola</small></span><span id="dpPixStatus" class="dp-method-status">Indisponível</span></button>
+<button type="button" data-method="CARD" aria-pressed="false"><span class="dp-method-icon" aria-hidden="true">▤</span><span class="dp-method-text"><strong>Cartão de crédito</strong><small>Checkout seguro do parceiro</small></span><span id="dpCardStatus" class="dp-method-status">Indisponível</span></button>
+</div>
+<p class="dp-method-reason" id="dpMethodReason" role="status">Aguardando a verificação do serviço financeiro.</p>
+<div class="dp-step-head"><span class="dp-step-mark">2</span><h2>Valor do depósito</h2></div>
+<label for="dpAmount">Valor em reais</label><div class="dp-amount"><span>R$</span><input type="text" id="dpAmount" inputmode="decimal" placeholder="0,00" autocomplete="off" maxlength="13" aria-describedby="dpAmountHint"></div>
+<div class="dp-presets" role="group" aria-label="Valores rápidos"><button data-value="50" type="button">R$ 50</button><button data-value="100" type="button">R$ 100</button><button data-value="250" type="button">R$ 250</button><button data-value="500" type="button">R$ 500</button></div>
+<p id="dpAmountHint" class="ex-muted">Os limites e taxas serão informados pelo parceiro financeiro. O valor escolhido é apenas informativo enquanto o serviço está bloqueado.</p>
+<div class="dp-method-info" id="dpPixInfo"><strong>Pagamento por Pix</strong><p>Quando o serviço for aprovado, a ordem deverá fornecer um QR Code exclusivo com validade e confirmação pelo parceiro. Nunca pague uma chave pessoal para carregar a carteira.</p></div>
+<div class="dp-method-info" id="dpCardInfo" hidden><strong>Pagamento com cartão</strong><p>Quando aprovado, o pagamento será realizado em checkout seguro do processador, sem informar os dados do cartão diretamente ao CriptoPro. A disponibilidade, taxas e prazo dependem do emissor e do parceiro.</p></div>
+</article>
+<article class="ex-card dp-history"><div class="ex-card-head"><div><h2>Histórico de depósitos reais</h2><p class="ex-muted">Uma vez habilitado, acompanhe o pagamento e o crédito conciliado.</p></div></div><div class="ex-table"><table><thead><tr><th>Data</th><th>Método</th><th>Valor</th><th>Identificador</th><th>Status</th></tr></thead><tbody id="dpHistory"><tr><td colspan="5">Histórico indisponível: infraestrutura de depósito não ativada.</td></tr></tbody></table></div></article>
+</div>
+<aside class="dp-side">
+<article class="ex-card dp-summary"><h2>Resumo do depósito</h2><div class="dp-account"><span>Carteira de destino</span><strong id="dpAccount">Minha conta</strong><small>CriptoPro Exchange · BRL</small></div><dl><dt>Método selecionado</dt><dd id="dpSelectedMethod">Pix</dd><dt>Valor informado</dt><dd id="dpValue">R$ 0,00</dd><dt>Taxa do parceiro</dt><dd id="dpFee">A confirmar</dd><dt>Valor a creditar</dt><dd id="dpNet">—</dd></dl>
+<div class="dp-total"><span>Total a pagar</span><strong id="dpTotal">—</strong></div><button type="button" id="dpContinue" class="ex-primary" disabled>Depósito real indisponível</button><p class="ex-muted" id="dpContinueNote">Nenhum QR Code, checkout ou lançamento de saldo será criado até a liberação.</p>
+</article>
+<article class="ex-card dp-security"><h2>Sua segurança</h2><ul><li>Conta individual e identidade verificadas antes do pagamento.</li><li>Pagamento confirmado e conciliado antes de creditar o saldo.</li><li>Sem dados de cartão ou Pix enviados por chat.</li></ul><a href="/exchange.html">Voltar à Exchange →</a></article>
+</aside>
+</div></section></main>
+</body></html>

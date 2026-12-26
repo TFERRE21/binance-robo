@@ -108,7 +108,7 @@ async function loadProvider(check=false){
  catch(e){providerChecking=false;$('exProvider').hidden=false;put('exProviderState',e.message);$('exProviderState').dataset.ok='false';$('exProviderCheck').disabled=!check;}
 }
 function choose(a,preferred,scroll=false){
- if(busy)return;action=a;clearQuote();$('exAmount').value='';message('');renderForm(preferred);if(scroll)document.querySelector('.ex-trade').scrollIntoView({behavior:'smooth',block:'start'});
+ if(busy)return;if(a==='FUND'&&mode==='REAL'){location.href='/depositos.html';return;}action=a;clearQuote();$('exAmount').value='';message('');renderForm(preferred);if(scroll)document.querySelector('.ex-trade').scrollIntoView({behavior:'smooth',block:'start'});
 }
 async function setMode(v){
  if(busy||!status)return;

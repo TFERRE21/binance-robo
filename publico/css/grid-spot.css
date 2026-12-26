@@ -159,3 +159,22 @@
 .gs-real-access{display:grid;gap:7px;padding:11px 12px;border:1px solid var(--sm-accent);background:var(--sm-subtle);border-radius:10px}.gs-real-access[hidden]{display:none}.gs-real-access strong{font-size:13px}.gs-real-access p{font-size:12px;color:var(--sm-muted);line-height:1.4;margin:0}.cp-market .gs-real-access button{font-size:12px;font-weight:750;padding:9px;border-color:var(--sm-accent);color:var(--sm-text)}
 
 .gs-robot-check{border-top:1px solid var(--sm-border);padding-top:9px;margin-top:9px;display:grid;gap:7px}.gs-robot-check p{margin:0;line-height:1.4;font-size:12px}.gs-robot-check p[data-idle=true]{color:var(--sm-green)}.gs-robot-check p[data-idle=false]{color:var(--sm-red)}.cp-market .gs-robot-check button{justify-self:start;padding:6px 10px;min-height:30px;font-size:12px;font-weight:650}
+
+/* The order journal remains visible independently of the chart's selected view. */
+.gs-order-section{border-top:1px solid var(--sm-border);margin-top:16px;padding-top:15px;min-width:0}.gs-order-section[hidden]{display:none}
+.gs-order-section .gs-card-title{align-items:flex-start;gap:8px}.gs-order-section .gs-card-title p{margin:4px 0 0;font-size:11px}
+.gs-order-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.gs-order-metrics>div{display:grid;align-content:start;gap:4px;padding:9px 11px;border:1px solid var(--sm-border);border-radius:9px;background:var(--sm-subtle);min-width:0}
+.gs-order-metrics span{font-size:11px;color:var(--sm-muted);line-height:1.3}.gs-order-metrics strong{font-size:18px;font-variant-numeric:tabular-nums}
+.gs-order-scroll{overflow-x:auto;max-width:100%;border:1px solid var(--sm-border);border-radius:10px;scrollbar-width:thin}
+.gs-orders-table{width:100%;min-width:820px;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums;text-align:left}
+.gs-orders-table th{padding:9px 8px;font-size:11px;white-space:nowrap;background:var(--sm-subtle);color:var(--sm-muted);font-weight:650}
+.gs-orders-table td{padding:10px 8px;vertical-align:top;border-top:1px solid var(--sm-border)}
+.gs-orders-table td:first-child{color:var(--sm-muted);font-weight:700}.gs-orders-table td strong,.gs-orders-table td small{display:block;line-height:1.35;overflow-wrap:anywhere}
+.gs-orders-table td small{font-size:10px;color:var(--sm-muted);margin-top:3px}.gs-orders-table td[data-side=BUY]>strong{color:var(--sm-green)}.gs-orders-table td[data-side=SELL]>strong{color:var(--sm-red)}
+.gs-order-status{display:inline-block;max-width:170px;padding:3px 6px;border-radius:5px;font-size:10px;font-weight:700;background:var(--sm-subtle);color:var(--sm-muted);line-height:1.3;margin-top:4px}
+.gs-order-status[data-kind=open],.gs-order-status[data-kind=filled]{color:var(--sm-green);background:var(--sm-green-bg)}
+.gs-order-status[data-kind=partial],.gs-order-status[data-kind=pending]{background:var(--sm-subtle);color:var(--sm-accent)}
+.gs-order-status[data-kind=terminal]{color:var(--sm-red);background:var(--sm-red-bg)}
+.gs-order-foot{margin:8px 0 0}.gs-session-history{border-top:1px solid var(--sm-border);padding-top:12px;margin-top:15px}.gs-session-history .sm-history-scroll table{min-width:860px}.gs-session-history td{vertical-align:top;white-space:pre-line}
+@media(max-width:540px){.gs-order-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.gs-order-metrics strong{font-size:17px}.gs-orders-table{min-width:790px}}

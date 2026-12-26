@@ -160,6 +160,49 @@ function renderLevels(){
  }
  put('gsGridNote',actual?'Ordens vinculadas à estratégia · estado informado pela corretora.':!s?'Prévia da configuração atual · níveis não executados.':s.status!=='RUNNING'?'Sessão encerrada; níveis inativos.':s.price<s.lower||s.price>s.upper?'Preço fora da faixa; as grades continuam fixas.':'Ordens virtuais aguardando cruzamento de preço.');
 }
+// Preserve exchange tick/lot precision for known order strings, rather than
+// rendering every price above 1 USDT with two decimals.
+function decimalDisplay(value){
+ if(value===null||value===undefined||value===''||!Number.isFinite(Number(value)))return '—';
+ const exact=String(value);
+ if(/^\d+(?:\.\d+)?$/.test(exact)){
+  const [whole,frac='']=exact.split('.');const f=frac.replace(/0+$/,'');
+  return whole.replace(/\B(?=(\d{3})+(?!\d))/g,'.')+(f?','+f:'');
+ }
+ return Number(value).toLocaleString('pt-BR',{maximumFractionDigits:18});
+}
+function renderRealOrders(s){
+ const actual=s?.config.mode==='real';$('gsRealOrders').hidden=!actual;
+ const body=$('gsOrderRows');body.replaceChildren();
+ if(!actual)return;
+ const rows=GridPreview.realOrderRows(s),asset=baseOf(s.config.symbol),open=rows.filter(r=>r.kind==='open'||r.kind==='partial').length;
+ put('gsOrderLevels',rows.length+' grids');put('gsOrdersPlanned',String(rows.filter(r=>r.kind==='planned').length));
+ put('gsOrdersOpen',String(open));put('gsOrdersPartial',String(rows.filter(r=>r.kind==='partial').length));
+ put('gsOrdersExecuted',String(s.tradeCount||0));
+ put('gsOrdersNote',(s.status==='REVIEW'?'Últimos estados registrados; estratégia em revisão, não há novos envios. ':s.status==='STOPPING'?'Cancelamento em andamento; nenhuma nova ordem planejada. ':s.status==='RUNNING'?'Acompanhe a confirmação de cada ordem. ':'Histórico dos níveis; estratégia inativa. ')+'Parciais fazem parte das ordens abertas. Última amostra: '+date(s.lastTime)+'.');
+ const line=(cell,tag,value,cls)=>{const el=document.createElement(tag);el.textContent=value;if(cls)el.className=cls;cell.append(el);return el;};
+ const sideName=side=>side==='SELL'?'Venda':'Compra';
+ const priceCell=(tr,v,side)=>{const td=tr.insertCell();td.dataset.side=side;line(td,'strong',decimalDisplay(v)+' USDT');line(td,'small',brl(Number(v)));};
+ if(!rows.length){const td=body.insertRow().insertCell();td.colSpan=7;td.textContent='Nenhum nível registrado.';return;}
+ for(const r of rows){
+  const tr=body.insertRow();tr.insertCell().textContent='#'+(r.index+1);priceCell(tr,r.buyPrice,'BUY');priceCell(tr,r.sellPrice,'SELL');
+  const status=tr.insertCell();status.dataset.side=r.side;
+  line(status,'strong',sideName(r.side)+' · '+decimalDisplay(r.limit)+' USDT');
+  const badge=line(status,'span',r.status,'gs-order-status');badge.dataset.kind=r.kind;
+  if(r.orderId)line(status,'small','Binance #'+r.orderId);else if(r.clientId)line(status,'small','ID local '+r.clientId);
+  const amount=tr.insertCell();
+  if(r.quantity!==null){line(amount,'strong',(r.estimated?'≈ ':'')+(r.estimated?Number(r.quantity).toLocaleString('pt-BR',{maximumFractionDigits:10}):decimalDisplay(r.quantity))+' '+asset);line(amount,'small',(r.estimated?'Estimado: ':'')+priceUsd(r.amount));line(amount,'small',brl(r.amount));}
+  else line(amount,'strong','—');
+  const executed=tr.insertCell();line(executed,'strong',r.filled===null?'—':decimalDisplay(r.filled)+' '+asset);
+  if(r.filled===null&&r.kind==='pending')line(executed,'small','Não confirmada');
+  else if(r.filled===null&&r.kind==='planned')line(executed,'small','Não enviada');
+  const previous=tr.insertCell();
+  if(r.previous){
+   line(previous,'strong',sideName(r.previous.side));const b=line(previous,'span',r.previous.status,'gs-order-status');b.dataset.kind=r.previous.kind;
+   if(r.previous.filled!==null)line(previous,'small','Executado: '+decimalDisplay(r.previous.filled)+' '+asset);if(r.previous.id)line(previous,'small','Binance #'+r.previous.id);
+  }else line(previous,'small','Nenhuma ainda');
+ }
+}
 function render(){
  const s=current(),actual=s?.config.mode==='real';$('gsReturn').hidden=!backtest;$('gsSessions').disabled=!!backtest;
  $('gsSessionEmpty').hidden=!!s;$('gsSessionStats').hidden=!s;
@@ -172,9 +215,11 @@ function render(){
  for(const [id,key] of [['gsEquity','equity'],['gsPnl','pnl'],['gsRealized','realized'],['gsGridProfit','gridProfit'],['gsFees','fees'],['gsCash','cash'],['gsHold','buyHold']]){money(id,s?.[key]);if(['pnl','realized','gridProfit','buyHold'].includes(key))color(id,s?.[key]);}
  put('gsRoi',pct(s?.roi));color('gsRoi',s?.roi);put('gsMdd',pct(s?.drawdown));put('gsTrades',s?s.buys+' / '+s.sells:'—');
  put('gsBase',s?fmt(s.base,8)+' '+baseOf(s.config.symbol):'—');put('gsRange',s?priceFmt(s.lower)+' – '+priceUsd(s.upper):'—');
- const tbody=$('gsEvents');tbody.replaceChildren();put('gsEventCount',(s?.tradeCount||0)+' operações');
- if(!s?.events.length){const tr=tbody.insertRow(),td=tr.insertCell();td.colSpan=7;td.textContent='Nenhuma operação registrada.';}
- else for(const e of [...s.events].reverse()){const tr=tbody.insertRow();[date(e.time),e.side==='BUY'?'Compra':'Venda',(labels[e.reason]||e.reason)+(e.orderId?' · #'+e.orderId:''),priceFmt(e.price),fmt(e.qty,8),fmt(e.fee,4)+(e.otherFees?Object.entries(e.otherFees).map(([a,v])=>' + '+v+' '+a).join(''):'') ,e.profit===null?'—':fmt(e.profit)].forEach(v=>{tr.insertCell().textContent=v;});tr.cells[1].className=e.side==='BUY'?'sm-green':'sm-red';}
+ renderRealOrders(s);
+ const tbody=$('gsEvents');tbody.replaceChildren();put('gsEventCount',(s?.tradeCount||0)+' operações');put('gsEventNote',actual?'Execuções conciliadas da Binance, com taxas e quantidade efetivamente negociada (até as últimas 150 operações).':'Operações da simulação / do backtest.');
+ if(!s?.events.length){const tr=tbody.insertRow(),td=tr.insertCell();td.colSpan=8;td.textContent=actual?'Nenhuma execução conciliada ainda. Confira as ordens abertas acima.':'Nenhuma operação registrada.';}
+ else for(const e of [...s.events].reverse()){const tr=tbody.insertRow(),price=Number(e.price),amount=price*Number(e.qty);
+  [date(e.time),e.side==='BUY'?'Compra':'Venda',(labels[e.reason]||e.reason)+(e.orderId?' · #'+e.orderId:''),(Number.isFinite(price)?decimalDisplay(Number(price.toPrecision(12)))+' USDT':'—')+'\n'+brl(price),decimalDisplay(e.qty)+' '+baseOf(s.config.symbol),usd(amount)+'\n'+brl(amount),fmt(e.fee,4)+' USDT'+(e.otherFees?Object.entries(e.otherFees).map(([a,v])=>' + '+v+' '+a).join(''):'')+'\n'+brl(e.fee),e.profit===null?'—':usd(e.profit)+'\n'+brl(e.profit)].forEach(v=>{tr.insertCell().textContent=v;});tr.cells[1].className=e.side==='BUY'?'sm-green':'sm-red';}
  setButtons();renderLevels();draw();
 }
 function updateSessions(list){

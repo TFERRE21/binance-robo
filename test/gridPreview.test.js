@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {estimate,normalizeCandles,capitalFor,affordability,topGainers}=require('../publico/js/grid-preview');
+const {estimate,normalizeCandles,capitalFor,affordability,topGainers,realOrderRows}=require('../publico/js/grid-preview');
 const engine=require('../backend/services/gridSpot');
 const c={mode:'paper',rangeMode:'percent',capital:500,down:5,up:5,grids:8,fee:.1,stop:5,target:5,trail:0,trailStart:3,stopPrice:0,targetPrice:0};
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-7);
@@ -33,6 +33,28 @@ test('top gainers use valid positive market changes, stable ties, and optional c
  assert.deepEqual(topGainers(pairs).map(x=>x.p.base),['C','B','A','Z','H','I']);
  assert.deepEqual(topGainers(pairs,true).map(x=>x.p.base),['A','Z','H','I','J']);
  assert.equal(pairs[0].p.base,'Z');assert.deepEqual(topGainers([row('X',-1),row('Y',null)]),[]);
+});
+test('real order journal distinguishes planned, open, partial, unconfirmed and reconciled orders without inventing fills',()=>{
+ const slot=(index,props={})=>({index,low:2.3,high:2.4,buyPrice:'2.3001',sellPrice:'2.4002',cash:12,budget:12,qty:0,phase:'WAIT_BUY',order:null,...props});
+ const s={config:{mode:'real',fee:.001},status:'RUNNING',price:2.35,slots:[
+  slot(0),slot(1,{buyPrice:'2.5001'}),
+  slot(2,{order:{id:'123',side:'BUY',status:'NEW',price:'2.3001',quantity:'5.10000000'}}),
+  slot(3,{order:{id:'124',side:'BUY',status:'PARTIALLY_FILLED',price:'2.3001',quantity:'5.1',filled:'1.25'}}),
+  slot(4,{order:{clientId:'local',side:'BUY',status:'SENDING',price:'2.3001',quantity:'5.1'}}),
+  slot(5,{order:{id:'125',side:'SELL',status:'FILLED',price:'2.4002',quantity:'5.1'}}),
+  slot(6,{phase:'WAIT_SELL',qty:4,cash:0,lastOrder:{id:'126',side:'BUY',status:'FILLED',filled:4.01}}),
+  slot(7,{order:{id:'127',side:'BUY',status:'PARTIALLY_FILLED',price:'2.3001',quantity:'5.1'}})
+ ]};
+ const rows=realOrderRows(s),get=i=>rows.find(x=>x.index===i);
+ assert.deepEqual(rows.map(r=>r.index),[7,6,5,4,3,2,1,0]);
+ assert.equal(get(0).kind,'planned');assert.equal(get(0).estimated,true);assert.equal(get(0).filled,null);assert.equal(get(0).buyPrice,'2.3001');
+ close(get(0).quantity,12/2.3001/1.01);assert.match(get(1).status,/Aguardando preço/);
+ assert.equal(get(2).kind,'open');assert.equal(get(2).filled,0);assert.equal(get(2).quantity,'5.10000000');assert.equal(get(2).estimated,false);
+ assert.equal(get(3).filled,'1.25');assert.equal(get(3).kind,'partial');assert.equal(get(4).filled,null);assert.equal(get(4).orderId,null);assert.equal(get(4).kind,'pending');
+ assert.equal(get(5).filled,'5.1');assert.match(get(5).status,/conciliando/);assert.equal(get(6).side,'SELL');close(get(6).quantity,3.96);assert.equal(get(6).previous.filled,4.01);assert.equal(get(6).previous.status,'Executada');
+ assert.equal(get(7).filled,null,'Missing partial amount remains unconfirmed');
+ const review=realOrderRows({...s,status:'REVIEW'});assert.equal(review.find(r=>r.index===0).kind,'inactive');assert.equal(review.find(r=>r.index===0).quantity,null);
+ assert.equal(review.find(r=>r.index===3).kind,'partial');assert.equal(realOrderRows({...s,config:{mode:'paper'}}).length,0);
 });
 test('new configuration preserves all JS IDs and uses selected pair and authenticated grid API',()=>{
  const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
@@ -69,9 +91,11 @@ test('UI controls update the preview, load selected market data and submit paper
    buttons['['+attr+']']=[...html.matchAll(new RegExp(attr+'="([^"]+)"','g'))].map(m=>{const b=new Element();b.dataset[key]=m[1];return b;});
  }
  const model=engine.init(engine.config(c),50000,Date.now()-1000),session={id:'test-session',...model};
+ const realSlot=(index,props={})=>({index,low:2500.125,high:2600.125,buyPrice:'2500.125',sellPrice:'2600.125',budget:20,cash:20,qty:0,phase:'WAIT_BUY',order:null,...props});
+ const realSession={...model,id:'real-session',accountName:'Sergio',config:{...model.config,mode:'real',symbol:'ETHUSDT',accountId:'9'},price:2540,slots:[realSlot(0,{phase:'WAIT_SELL',qty:.003,cash:0,lastOrder:{id:'900',side:'BUY',status:'FILLED',filled:.0031}}),realSlot(1,{order:{id:'901',side:'BUY',status:'PARTIALLY_FILLED',quantity:'.006',price:'2500.125',filled:'.002'}}),realSlot(2)],events:[{side:'BUY',reason:'GRID',time:Date.now(),price:2500.125,qty:.0031,fee:.01,profit:null,orderId:'900'}],tradeCount:1,buys:1,sells:0};
  const document={getElementById:id=>elements.get(id),querySelectorAll:selector=>buttons[selector]||[],createElement:()=>new Element(),documentElement:{},hidden:false};
  const context={document,window:{devicePixelRatio:1},localStorage:{getItem:()=> 'fake-test-token'},location:{replace(){throw Error('Unexpected login');}},
-  GridPreview:{estimate,normalizeCandles,capitalFor,affordability,topGainers},Option:function(label,value){this.label=label;this.value=value;this.dataset={};},ResizeObserver:class{observe(){}},MutationObserver:class{observe(){}},
+  GridPreview:{estimate,normalizeCandles,capitalFor,affordability,topGainers,realOrderRows},Option:function(label,value){this.label=label;this.value=value;this.dataset={};},ResizeObserver:class{observe(){}},MutationObserver:class{observe(){}},
   AbortSignal,Date,Intl,URL,setInterval(){},confirm:()=>true,
   fetch:async(url,options)=>{const body=options.body?JSON.parse(options.body):null;calls.push({url,body});let data;
    if(url.includes('/quote?')){const symbol=new URL(url,'https://example.test').searchParams.get('symbol');data={quote:{symbol,price:symbol==='ETHUSDT'?2500:50000,time:Date.now(),change:1.2},brl:5.5};}
@@ -82,7 +106,7 @@ test('UI controls update the preview, load selected market data and submit paper
    else if(url.endsWith('/sessions'))data={sessions:[]};
    else if(url.includes('/candles?'))data={rows:[[Date.now()-3600000,'50000','51000','49000','50500','1']]};
    else if(url.endsWith('/backtest'))data={state:model,from:model.startedAt,to:model.lastTime,observations:1};
-   else if(url.endsWith('/start'))data={session};
+   else if(url.endsWith('/start'))data={session:body.mode==='real'?realSession:session};
    else throw Error('Unexpected '+url);return {ok:true,status:200,json:async()=>({success:true,...data})};
   }};
  vm.runInNewContext(read('publico/js/grid-spot.js'),context);
@@ -123,6 +147,15 @@ test('UI controls update the preview, load selected market data and submit paper
  const activation=calls.find(x=>x.url.endsWith('/real-access'));assert.deepEqual(activation.body,{accountId:'9',confirmation:'LIBERAR GRID REAL'});
  assert.equal(get('gsRealAccess').hidden,true);assert.equal(get('gsStart').disabled,false);
  assert.equal(calls.filter(x=>x.url.endsWith('/start')).length,1,'Activation does not submit any real orders');
+ assert.equal(get('gsRealOrders').hidden,true);
+ get('gsForm').events.submit({preventDefault(){}});await flush();
+ assert.equal(get('gsRealOrders').hidden,false);assert.equal(get('gsOrdersPlanned').textContent,'2');assert.equal(get('gsOrdersOpen').textContent,'1');assert.equal(get('gsOrdersPartial').textContent,'1');assert.equal(get('gsOrdersExecuted').textContent,'1');
+ const orderRows=get('gsOrderRows').children;assert.equal(orderRows.length,3);
+ assert.equal(orderRows[1].cells[1].children[0].textContent,'2.500,125 USDT');
+ assert.match(orderRows[1].cells[3].children[1].textContent,/Parcialmente/);assert.match(orderRows[1].cells[3].children[2].textContent,/901/);
+ assert.match(orderRows[1].cells[5].children[0].textContent,/0,002 ETH/);assert.match(orderRows[2].cells[6].children[3].textContent,/900/);
+ assert.match(get('gsEvents').children[0].cells[2].textContent,/900/);
+ click('[data-series]','series','market');await flush();assert.equal(get('gsRealOrders').hidden,false);
  get('gsAccount').value='10';get('gsAccount').events.change();await flush();
  assert.equal(get('gsStart').disabled,true);assert.equal(get('gsRealAccess').hidden,false);assert.match(get('gsRealAccessNote').textContent,/Outra/);assert.match(get('gsRobotState').textContent,/#5/);
  const reads=calls.filter(x=>x.url.includes('/account-status?')).length;get('gsRefreshAccount').events.click();await flush();assert.equal(calls.filter(x=>x.url.includes('/account-status?')).length,reads+1);

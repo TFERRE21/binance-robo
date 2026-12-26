@@ -94,5 +94,34 @@
     return classified.filter(({p,fit})=>Number.isFinite(p.change)&&p.change>0&&Number.isFinite(Number(p.price))&&Number(p.price)>0&&(!onlyCompatible||fit.status==='eligible'))
       .sort((a,b)=>b.p.change-a.p.change||a.p.base.localeCompare(b.p.base)).slice(0,6);
   }
-  return {estimate,normalizeCandles,capitalFor,affordability,topGainers};
+  // Read-only view of the real session journal. Forecast quantities are deliberately
+  // estimates before exchange lot rounding; order quantities/IDs come from the journal.
+  function realOrderRows(s){
+    if(s?.config?.mode!=='real'||!Array.isArray(s.slots))return [];
+    const valid=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))&&Number(v)>=0;
+    const price=s.price,fee=s.config.fee,running=s.status==='RUNNING';
+    const states={NEW:['open','Aberta na Binance'],PARTIALLY_FILLED:['partial','Parcialmente executada'],PENDING_CANCEL:['open','Cancelamento pendente'],FILLED:['filled','Executada · conciliando'],CANCELED:['terminal','Cancelada'],EXPIRED:['terminal','Expirada'],EXPIRED_IN_MATCH:['terminal','Expirada'],REJECTED:['terminal','Recusada']};
+    return s.slots.map((slot,i)=>{
+      const o=slot.order||null,last=slot.lastOrder||null;
+      const side=o?.side||(slot.phase==='WAIT_SELL'?'SELL':'BUY'),buyPrice=slot.buyPrice??slot.low,sellPrice=slot.sellPrice??slot.high;
+      const limit=o?.price??(side==='SELL'?sellPrice:buyPrice);
+      let kind='inactive',status=s.status==='STOPPING'?'Encerrando':s.status==='REVIEW'?'Em revisão · sem novos envios':'Inativa',quantity=null,filled=null,estimated=false;
+      if(o){
+        [kind,status]=o.id?(states[o.status]||['pending','Status não reconhecido · confira Binance']):['pending','Envio sem confirmação'];
+        quantity=valid(o.quantity)?o.quantity:null;
+        filled=valid(o.filled)?o.filled:kind==='filled'?quantity:o.id&&o.status==='NEW'?0:null;
+      }else if(running){
+        kind='planned';
+        status=side==='SELL'?'Venda prevista · aguardando envio':!valid(price)||Number(price)<=0?'Aguardando cotação':Number(price)>Number(buyPrice)?'Compra prevista · aguardando envio':'Aguardando preço acima do nível';
+        if(valid(limit)&&Number(limit)>0&&valid(fee)&&valid(slot.qty)&&valid(slot.cash)&&valid(slot.budget)){
+          const q=side==='SELL'?Number(slot.qty)*.99:Math.min(Number(slot.cash),Number(slot.budget))/Number(limit)/(1+Math.max(Number(fee),.01));
+          if(q>0&&Number.isFinite(q)){quantity=q;estimated=true;}
+        }
+      }
+      const amount=valid(limit)&&quantity!==null?Number(limit)*Number(quantity):null;
+      const previous=last?{id:last.id,side:last.side,status:states[last.status]?.[1]?.replace(' · conciliando','')||'Status não reconhecido',kind:states[last.status]?.[0]||'pending',filled:valid(last.filled)?last.filled:null}:null;
+      return {index:Number.isInteger(slot.index)?slot.index:i,buyPrice,sellPrice,side,kind,status,quantity,filled,estimated,limit,amount,orderId:o?.id||null,clientId:o?.clientId||null,previous};
+    }).sort((a,b)=>b.index-a.index);
+  }
+  return {estimate,normalizeCandles,capitalFor,affordability,topGainers,realOrderRows};
 });

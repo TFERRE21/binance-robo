@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR" data-cp-theme="light">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f4f6fa" id="smThemeColor"><meta name="robots" content="noindex,nofollow">
+<title>Exchange | CriptoPro</title><link rel="icon" href="/icons/criptopro-192.png">
+<link rel="stylesheet" href="/css/spot-market.css?v=20261224-3"><link rel="stylesheet" href="/css/exchange-platform.css?v=1">
+<script defer src="/js/market-page.js?v=20261224-1"></script><script defer src="/js/exchange-platform.js?v=1"></script>
+</head>
+<body class="market-page">
+<header class="sm-page-header"><a href="/index.html" class="sm-brand"><span>Cripto</span><b>Pro</b></a><nav class="sm-page-nav" aria-label="Navegação"><a href="/index.html">Painel</a><a class="sm-page-nav-active" href="/exchange.html" aria-current="page">Exchange</a><a href="/mercado.html">Mercado Spot</a><a href="/grid-spot.html">Grid Spot</a></nav><div class="sm-page-actions"><button type="button" id="smThemeToggle">☾ Escuro</button><a href="/index.html" class="sm-page-back">← Voltar</a></div></header>
+<main class="sm-page-content"><section class="cp-market ex-workspace">
+<header class="ex-heading"><div><h1>CriptoPro Exchange</h1><p id="exAccount">Carregando sua conta...</p></div><div class="ex-modes" role="group" aria-label="Ambiente da Exchange"><button type="button" data-mode="REAL" aria-pressed="true">Conta real</button><button type="button" data-mode="DEMO" aria-pressed="false">Ambiente de teste</button></div></header>
+<div class="ex-banner" role="status"><strong id="exModeTitle">Conta real · em preparação</strong><p id="exModeMessage">Consultando disponibilidade da infraestrutura financeira...</p></div>
+<div class="ex-layout">
+<section class="ex-left">
+<article class="ex-card ex-wallet"><div class="ex-card-head"><h2>Minha carteira</h2><span id="exWalletMode" class="ex-tag">Conta real indisponível</span></div><span class="ex-muted" id="exWorthLabel">Patrimônio</span><strong id="exWorth" class="ex-worth">—</strong><p id="exBalanceNote" class="ex-muted">Nenhum saldo real está vinculado a esta Exchange.</p>
+<div class="ex-actions" aria-label="Operações da carteira"><button data-action="BUY" type="button"><b>↗</b>Comprar</button><button data-action="SELL" type="button"><b>↘</b>Vender</button><button data-action="FUND" type="button"><b>↓</b>Depositar</button><button data-action="WITHDRAW" type="button"><b>↑</b>Sacar</button><button data-action="SWAP" type="button"><b>⇄</b>Converter</button><button data-action="SEND" type="button"><b>→</b>Enviar</button><button data-action="RECEIVE" type="button"><b>←</b>Receber</button></div>
+<div class="ex-table"><table><thead><tr><th>Ativo</th><th>Quantidade</th><th>Estimativa em R$</th></tr></thead><tbody id="exBalances"><tr><td colspan="3">Carteira real ainda não vinculada.</td></tr></tbody></table></div>
+</article>
+<article class="ex-card ex-market-card"><div class="ex-card-head"><div><h2>Mercado</h2><p class="ex-muted" id="exMarketStatus" role="status">Consultando cotações públicas...</p></div><button type="button" id="exReloadMarket">Atualizar</button></div>
+<div class="ex-highlights" id="exHighlights"></div>
+<div class="ex-market-tools"><input type="search" id="exSearch" placeholder="Buscar moeda" aria-label="Buscar moeda"><select id="exSort" aria-label="Ordenar mercado"><option value="volume">Maior volume</option><option value="gain">Maiores altas</option><option value="loss">Maiores baixas</option><option value="name">Nome</option></select></div>
+<div class="ex-table ex-market-table"><table><thead><tr><th>Moeda</th><th>Preço em R$</th><th>24h</th><th></th></tr></thead><tbody id="exMarket"></tbody></table></div><div class="ex-pages"><span id="exMarketCount" class="ex-muted"></span><button type="button" id="exPrev">Anterior</button><button type="button" id="exNext">Próxima</button></div></article>
+<article class="ex-card ex-history-card"><div class="ex-card-head"><div><h2>Histórico de movimentações</h2><p id="exHistoryNote" class="ex-muted">Somente movimentações confirmadas pela infraestrutura financeira serão registradas aqui.</p></div><button type="button" id="exRefreshWallet">Atualizar</button></div><div class="ex-table"><table><thead><tr><th>Data</th><th>Operação</th><th>Saída</th><th>Entrada</th><th>Taxa R$</th><th>Status</th></tr></thead><tbody id="exHistory"><tr><td colspan="6">Nenhuma movimentação real registrada.</td></tr></tbody></table></div></article>
+</section>
+<aside class="ex-right">
+<article class="ex-card ex-trade"><div class="ex-card-head"><h2 id="exTradeTitle">Comprar criptomoedas</h2><span id="exTradeMode" class="ex-tag">REAL · BLOQUEADO</span></div><p id="exTradeHint" class="ex-muted">As operações reais exigem parceiro financeiro, cadastro verificado e autorização.</p>
+<form id="exForm">
+<label id="exFromField">Ativo de origem<select id="exFrom"></select></label>
+<label id="exToField">Ativo de destino<select id="exTo"></select></label>
+<label for="exAmount" id="exAmountLabel">Valor da operação</label><input id="exAmount" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off">
+<p id="exFeeInfo" class="ex-muted">Taxas reais serão apresentadas pelo parceiro antes da confirmação.</p>
+<button type="submit" id="exPreview" class="ex-primary" disabled>Operação real indisponível</button>
+</form>
+<section id="exQuote" class="ex-quote" hidden aria-live="polite"><h3>Conferir prévia virtual</h3><dl id="exQuoteDetails"></dl><p id="exExpiry" class="ex-muted"></p><button id="exConfirm" type="button" class="ex-primary">Confirmar apenas no teste</button><button id="exCancel" type="button">Cancelar prévia</button></section>
+<p id="exMessage" class="ex-message" role="status"></p>
+</article>
+<article class="ex-card ex-resources"><h2>Recursos do CriptoPro</h2><div class="ex-links"><a href="/grid-spot.html"><strong>Grid Spot</strong><span>Estratégias atuais e acompanhamento de ordens →</span></a><a href="/index.html#robotControlCard"><strong>Robôs automáticos</strong><span>Controles e posições existentes →</span></a><a href="/mercado.html"><strong>Corretoras conectadas</strong><span>Manter APIs e operações já existentes →</span></a><a href="/index.html#smallBalancesCard"><strong>Pequenos saldos</strong><span>Conversão nas contas já conectadas →</span></a></div><p class="ex-muted">Os recursos atuais usam as contas cadastradas; o saldo da Exchange ainda não pode alimentar os robôs.</p></article>
+<article id="exAdmin" class="ex-card" hidden><div class="ex-card-head"><h2>Receitas da Exchange</h2><button type="button" id="exRefreshAdmin">Atualizar</button></div><p class="ex-muted">Painel administrativo · nenhuma taxa real processada por este módulo.</p><div class="ex-admin-grid"><div><span>Volume virtual</span><strong id="exAdminVolume">—</strong></div><div><span>Taxas virtuais</span><strong id="exAdminFees">—</strong></div><div><span>Operações de teste</span><strong id="exAdminCount">—</strong></div><div><span>Usuários em teste</span><strong id="exAdminUsers">—</strong></div></div><p id="exAdminFee" class="ex-muted"></p></article>
+</aside>
+</div></section></main>
+</body></html>

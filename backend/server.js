@@ -46,6 +46,7 @@ app.use((req, res, next) => {
     "/index.html",
     "/mercado.html",
     "/grid-spot.html",
+    "/exchange.html",
     "/login.html",
     "/offline.html",
     "/dashboard.html",
@@ -625,6 +626,7 @@ app.post("/api/support/tickets/:id/messages", authMiddleware, requireActiveSuppo
 app.use(["/api/binance", "/api/panel", "/api/robot"], authMiddleware);
 app.use("/api/auth", authRoutes);
 app.use("/api/binance", binanceRoutes);
+app.use("/api/exchange-platform", require("./routes/exchangePlatform"));
 app.use("/api/panel/exchanges", require("./routes/exchanges"));
 app.use("/api/panel/spot-market", require("./routes/spotMarket"));
 app.use("/api/panel/grid-spot", require("./routes/gridSpot"));

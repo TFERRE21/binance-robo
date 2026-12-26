@@ -4,6 +4,7 @@ const auth=require('../middleware/auth'),db=require('../services/db');
 const {createMarketData}=require('../services/spotMarketData');
 const {buildRates}=require('../services/marketBrl');
 const P=require('../services/exchangePlatform');
+const transfero=require('../services/transferoSandbox').createTransferoSandbox();
 const router=express.Router(),market=createMarketData(),idPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const user=req=>String(req.user.id||req.user.userId);
 const admin=req=>!!process.env.ADMIN_USER_ID&&String(process.env.ADMIN_USER_ID).trim()===user(req);
@@ -87,5 +88,16 @@ router.get('/admin/summary',route(async(req,res)=>{
   if(!admin(req))throw P.fail('Acesso administrativo não autorizado.',403);
   await ensure();const r=(await db.query("SELECT COUNT(*)::text AS count,COUNT(DISTINCT user_id)::text AS users,COALESCE(SUM(volume_units),0)::text AS volume,COALESCE(SUM(fee_units),0)::text AS fees FROM exchange_demo_operations WHERE state='CONFIRMED'")).rows[0];
   res.json({success:true,real:P.realStatus(),demo:{operations:r.count,users:r.users,volumeBrl:P.decimal(r.volume),feesBrl:P.decimal(r.fees),feeBps:P.feeBps()}});
+}));
+// Connection diagnostic only. No browser credentials, account data or transfer endpoints.
+router.get('/admin/provider',route(async(req,res)=>{
+  if(!admin(req))throw P.fail('Acesso administrativo não autorizado.',403);
+  res.json({success:true,provider:transfero.status()});
+}));
+router.post('/admin/provider/check',route(async(req,res)=>{
+  if(!admin(req))throw P.fail('Acesso administrativo não autorizado.',403);
+  if(req.body?.confirmation!=='TESTAR SANDBOX'||Object.keys(req.body||{}).length!==1)throw P.fail('Use somente a confirmação de teste; segredos devem ficar no servidor.');
+  const diagnostic=await transfero.check();
+  res.json({success:true,provider:transfero.status(),diagnostic});
 }));
 module.exports=router;

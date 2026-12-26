@@ -15,3 +15,15 @@ O módulo em `/exchange.html` usa o login do CriptoPro e não solicita chaves AP
 
 ## Verificação
 `node --test test/exchangePlatform.test.js`. Para teste de ponta a ponta com banco, usar PostgreSQL isolado e usuários fictícios; sem credenciais de exchanges reais. As tabelas são criadas sob demanda, sem alterar tabelas legadas.
+
+## Diagnóstico inicial da Transfero (fase de conexão empresarial)
+
+O administrador encontra **Integração financeira** na página Exchange. O novo diagnóstico utiliza apenas o host oficial de sandbox fixo, autenticação de cliente empresarial e consulta de catálogo, sem envio de ordens, endereços de saque, Pix, KYC, custódia ou consulta a saldos. Nenhuma credencial fica no navegador, resposta HTTP, log ou repositório. Configure as três variáveis do arquivo `transfero-sandbox.env.example` como segredos no VPS **depois** de receber as credenciais de homologação da Transfero. Reinicie/reimplante o serviço conforme o método de gerenciamento do VPS; depois use **Testar conexão sandbox** no painel. O token é usado somente na memória da requisição, sem armazenamento persistente. Um sucesso de conexão não garante que há pares habilitados nem que os serviços estejam contratados; o modo real permanece bloqueado. O fluxo de token usa formato OAuth 2.0 form-encoded; confirmar formato, escopo e esquema do catálogo com a equipe do fornecedor no kickoff. Testes automatizados usam respostas simuladas, não uma conta Transfero real.
+
+Contato comercial: https://transfero.com/pt/contato
+Documentação: https://docs.transfero.com/reference/getting-started-with-baasic-api
+Token: https://docs.transfero.com/reference/token
+Catálogo: https://docs.transfero.com/reference/check-supported-pairs
+Situação regulatória: https://www.bcb.gov.br/estabilidadefinanceira/autorizabc (rever entidade e serviço antes do contrato).
+
+Solicitar proposta para carteira segregada por titular, onboarding/KYC, Pix depósito/saque, custos completos e repasse de comissão ao CriptoPro, trade e conversão, recebimento/envio de cripto por rede, suporte a spot automatizado/ordens limite e acompanhamento das execuções. **Não** provisionar carteiras de clientes via conta única do proprietário; o modelo contratual de múltiplos titulares e o enquadramento regulatório precisam ser formalmente validados. Nenhum aceite contratual ou pedido comercial é automático pelo sistema.

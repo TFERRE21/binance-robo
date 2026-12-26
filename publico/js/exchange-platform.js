@@ -8,6 +8,7 @@ const qty=(n,a)=>n==null?'—':a==='BRL'?brl(n):Number(n).toLocaleString('pt-BR'
 const percent=n=>n!=null&&Number.isFinite(n)?(n>0?'+':'')+n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%':'—';
 let mode='REAL',action='BUY',status=null,market=[],wallet=null,preview=null,busy=false,page=0,generation=0,marketLoading=false,walletGeneration=0;
 const pageSize=15;
+let providerChecking=false;
 function el(tag,text,cls){const x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;return x;}
 function message(v,error=false){put('exMessage',v);$('exMessage').dataset.error=String(error);}
 async function request(path,body){
@@ -91,6 +92,21 @@ async function loadAdmin(){
  try{const j=await request('/admin/summary');$('exAdmin').hidden=false;put('exAdminVolume',brl(j.demo.volumeBrl));put('exAdminFees',brl(j.demo.feesBrl));put('exAdminCount',j.demo.operations);put('exAdminUsers',j.demo.users);put('exAdminFee','Taxa virtual configurada: '+(j.demo.feeBps/100).toLocaleString('pt-BR')+'%. Não é receita recebida.');}
  catch(e){put('exAdminFee',e.message);}
 }
+function renderProvider(p,diagnostic){
+ const check=diagnostic||p.lastCheck;
+ $('exProvider').hidden=false;
+ put('exProviderConfig',p.configured?'Credenciais de teste configuradas no servidor.':'Configurar credenciais de teste no servidor.');
+ put('exProviderState',check?check.message:p.configured?'Credenciais configuradas; teste de conexão pendente.':'Aguardando cadastro e credenciais de teste.');
+ $('exProviderState').dataset.ok=String(check?.ok===true);
+ put('exProviderDetails',check?'Última verificação: '+new Date(check.checkedAt).toLocaleString('pt-BR'):'Nenhum teste executado.');
+ $('exProviderCheck').disabled=!p.configured||providerChecking;
+}
+async function loadProvider(check=false){
+ if(!status?.admin||providerChecking)return;
+ if(check){providerChecking=true;$('exProviderCheck').disabled=true;put('exProviderState','Testando conexão com o ambiente de teste...');}
+ try{const j=await request(check?'/admin/provider/check':'/admin/provider',check?{confirmation:'TESTAR SANDBOX'}:undefined);providerChecking=false;renderProvider(j.provider,j.diagnostic);}
+ catch(e){providerChecking=false;$('exProvider').hidden=false;put('exProviderState',e.message);$('exProviderState').dataset.ok='false';$('exProviderCheck').disabled=!check;}
+}
 function choose(a,preferred,scroll=false){
  if(busy)return;action=a;clearQuote();$('exAmount').value='';message('');renderForm(preferred);if(scroll)document.querySelector('.ex-trade').scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -129,6 +145,7 @@ document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',(
 $('exSearch').addEventListener('input',()=>{page=0;renderMarket();});$('exSort').addEventListener('change',()=>{page=0;renderMarket();});
 $('exPrev').addEventListener('click',()=>{page--;renderMarket();});$('exNext').addEventListener('click',()=>{page++;renderMarket();});
 $('exReloadMarket').addEventListener('click',loadMarket);$('exRefreshWallet').addEventListener('click',()=>{if(mode==='DEMO')loadWallet();else message(status?.real.reason||'Conta real indisponível.',true);});
-$('exRefreshAdmin').addEventListener('click',loadAdmin);
-(async()=>{renderForm();renderMarket();try{status=await request('/status');put('exAccount','Conta: '+status.account+' · sem chave API do cliente');put('exModeMessage',status.real.reason);renderForm();if(status.admin){$('exAdmin').hidden=false;loadAdmin();}await loadMarket();}catch(e){put('exAccount','Não foi possível consultar a conta.');put('exModeMessage',e.message);message(e.message,true);}})();
+$('exRefreshAdmin').addEventListener('click',()=>{loadAdmin();loadProvider();});
+$('exProviderCheck').addEventListener('click',()=>loadProvider(true));
+(async()=>{renderForm();renderMarket();try{status=await request('/status');put('exAccount','Conta: '+status.account+' · sem chave API do cliente');put('exModeMessage',status.real.reason);renderForm();if(status.admin){$('exAdmin').hidden=false;loadAdmin();loadProvider();}await loadMarket();}catch(e){put('exAccount','Não foi possível consultar a conta.');put('exModeMessage',e.message);message(e.message,true);}})();
 })();

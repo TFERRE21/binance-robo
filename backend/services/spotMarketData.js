@@ -22,7 +22,7 @@ function normalizeMarkets(ex,data){
   if(ex==='binance')all=rows(data.symbols).filter(x=>x.status==='TRADING'&&x.isSpotTradingAllowed===true).map(x=>{
     const l=filter(x,'LOT_SIZE'),p=filter(x,'PRICE_FILTER'),m=filter(x,'MARKET_LOT_SIZE'),not=filter(x,'NOTIONAL'),min=filter(x,'MIN_NOTIONAL');
     return {id:x.symbol,base:x.baseAsset,quote:x.quoteAsset,tick:p.tickSize,step:l.stepSize,quoteStep:precision(x.quoteAssetPrecision??x.quotePrecision),
-      minQty:l.minQty,maxQty:l.maxQty,minPrice:p.minPrice,maxPrice:p.maxPrice,marketMinQty:m.minQty,marketMaxQty:m.maxQty,
+      minQty:l.minQty,maxQty:l.maxQty,minPrice:p.minPrice,maxPrice:p.maxPrice,marketMinQty:m.minQty,marketMaxQty:m.maxQty,marketStep:m.stepSize,marketSell:x.orderTypes?.includes('MARKET')===true,
       minCost:not.minNotional??min.minNotional,maxCost:not.maxNotional,minMarketCost:not.applyMinToMarket===true?not.minNotional:min.applyToMarket===true?min.minNotional:null,maxMarketCost:not.applyMaxToMarket===true?not.maxNotional:null,
       limit:x.orderTypes?.includes('LIMIT'),market:x.orderTypes?.includes('MARKET')&&x.quoteOrderQtyMarketAllowed===true};
   });
@@ -30,7 +30,7 @@ function normalizeMarkets(ex,data){
   else if(ex==='okx')all=rows(data).filter(x=>x.state==='live'&&x.instType==='SPOT').map(x=>({id:x.instId,base:x.baseCcy,quote:x.quoteCcy,tick:x.tickSz,step:x.lotSz,quoteStep:null,minQty:x.minSz,maxQty:x.maxLmtSz,marketMaxQty:x.maxMktSz,limit:true,market:true}));
   else if(ex==='kucoin')all=rows(data).filter(x=>x.enableTrading===true).map(x=>({id:x.symbol,base:x.baseCurrency,quote:x.quoteCurrency,tick:x.priceIncrement,step:x.baseIncrement,quoteStep:x.quoteIncrement,minQty:x.baseMinSize,maxQty:x.baseMaxSize,marketMaxQty:x.baseMaxSize,minCost:x.minFunds,maxCost:x.quoteMaxSize,minMarketCost:x.minFunds,maxMarketCost:x.quoteMaxSize,limit:true,market:true}));
   else all=rows(data).filter(x=>x.status==='online').map(x=>({id:x.symbol,base:x.baseCoin,quote:x.quoteCoin,tick:precision(x.pricePrecision),step:precision(x.quantityPrecision),quoteStep:precision(x.quotePrecision),minQty:x.minTradeAmount,maxQty:x.maxTradeAmount,minCost:x.quoteCoin==='USDT'?x.minTradeUSDT:null,minMarketCost:x.quoteCoin==='USDT'?x.minTradeUSDT:null,marketMaxQty:x.maxTradeAmount,limit:true,market:true}));
-  return [...new Map(all.filter(x=>validSymbol(x.id)&&asset(x.base)&&asset(x.quote)&&x.base!==x.quote&&positive(x.tick)&&positive(x.step)).map(x=>[x.id,{...x,...Object.fromEntries(['tick','step','quoteStep','minQty','maxQty','minPrice','maxPrice','marketMinQty','marketMaxQty','minCost','maxCost','minMarketCost','maxMarketCost'].map(k=>[k,field(x[k])])),limit:x.limit===true&&(ex==='binance'||/^[A-Z0-9]+$/.test(x.base)&&/^[A-Z0-9]+$/.test(x.quote)),market:x.market===true&&(ex==='binance'||/^[A-Z0-9]+$/.test(x.base)&&/^[A-Z0-9]+$/.test(x.quote))}])).values()];
+  return [...new Map(all.filter(x=>validSymbol(x.id)&&asset(x.base)&&asset(x.quote)&&x.base!==x.quote&&positive(x.tick)&&positive(x.step)).map(x=>[x.id,{...x,...Object.fromEntries(['tick','step','quoteStep','minQty','maxQty','minPrice','maxPrice','marketMinQty','marketMaxQty','marketStep','minCost','maxCost','minMarketCost','maxMarketCost'].map(k=>[k,field(x[k])])),limit:x.limit===true&&(ex==='binance'||/^[A-Z0-9]+$/.test(x.base)&&/^[A-Z0-9]+$/.test(x.quote)),market:x.market===true&&(ex==='binance'||/^[A-Z0-9]+$/.test(x.base)&&/^[A-Z0-9]+$/.test(x.quote))}])).values()];
 }
 function normalizeTicker(ex,raw){
   const change=(last,open)=>positive(open)?(number(last)/number(open)-1)*100:null;

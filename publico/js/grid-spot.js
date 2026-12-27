@@ -23,13 +23,18 @@ async function fetchJson(url,body){
 }
 const req=(path,body)=>fetchJson(API+path,body);
 function config(){const n=id=>Number($(id).value),fixed=$('gsRangeMode').value==='price',down=n('gsDown'),up=n('gsUp');return {mode:'paper',symbol:pair,rangeMode:$('gsRangeMode').value,rangeLow:n('gsRangeLow'),rangeHigh:n('gsRangeHigh'),capital:n('gsCapital'),down:fixed&&!(down>=.5&&down<=50)?5:down,up:fixed&&!(up>=.5&&up<=100)?5:up,grids:n('gsGrids'),fee:n('gsFee'),stop:n('gsStop'),target:n('gsTarget'),trail:n('gsTrail'),trailStart:n('gsTrailStart'),stopPrice:n('gsStopPrice'),targetPrice:n('gsTargetPrice'),interval:$('gsInterval').value};}
-function realBody(){return {...config(),mode:'real',accountId:$('gsAccount').value,stop:0,target:0,trail:0,stopPrice:0,targetPrice:0,confirmation:'INICIAR GRID REAL'};}
+function realBody(){const protect=$('gsProtectReal').checked;return {...config(),mode:'real',accountId:$('gsAccount').value,stop:protect?Number($('gsRealStop').value):0,target:protect?Number($('gsRealTarget').value):0,trail:0,stopPrice:0,targetPrice:0,confirmation:'INICIAR GRID REAL',...(protect?{protectionConfirmation:'AUTORIZAR VENDA AUTOMATICA DO GRID'}:{})};}
 function setPressed(selector,predicate){document.querySelectorAll(selector).forEach(b=>b.setAttribute('aria-pressed',String(predicate(b))));}
 function current(){return backtest?.state||sessions.find(s=>s.id===selected)||null;}
 function preview(){
  const c=runMode==='real'?realBody():config(),p=quote?.price;model=GridPreview.estimate(c,p);
  if(runMode==='real'&&model.slots.length)for(const slot of model.slots)slot.side=p>slot.low?'BUY':'WAIT';
  const {lower,upper,perGrid,minYield,maxYield,outside,error,marker}=model;
+ const protecting=runMode==='real'&&$('gsProtectReal').checked;
+ $('gsRealStop').disabled=$('gsRealTarget').disabled=!protecting;
+ put('gsRealProtectionSummary',protecting?'SL '+(c.stop?fmt(c.stop,1)+'%':'off')+' · TP '+(c.target?fmt(c.target,1)+'%':'off'):'Desativada');
+ put('gsRealStopValue',protecting&&c.stop?usd(-c.capital*c.stop/100)+' · '+brl(-c.capital*c.stop/100):'Desativado');
+ put('gsRealTargetValue',protecting&&c.target?usd(c.capital*c.target/100)+' · '+brl(c.capital*c.target/100):'Desativado');
  put('gsCapitalBrl',brl(c.capital));put('gsPerGrid',perGrid!==null?usd(perGrid*(runMode==='real'?.98:1))+' · '+brl(perGrid*(runMode==='real'?.98:1)):'—');
  put('gsLower',lower!==null?priceUsd(lower)+' · '+brl(lower):'—');put('gsUpper',upper!==null?priceUsd(upper)+' · '+brl(upper):'—');
  put('gsRangeLowBrl',brl(c.rangeLow));put('gsRangeHighBrl',brl(c.rangeHigh));
@@ -69,7 +74,7 @@ function setButtons(){
 function setMode(mode){
  if(busy)return;runMode=mode;const real=mode==='real';setPressed('[data-run-mode]',b=>b.dataset.runMode===mode);
  $('gsStart').hidden=mode==='history';$('gsBacktest').hidden=mode!=='history';$('gsHistorySettings').hidden=mode!=='history';
- $('gsRealInfo').hidden=!real;$('gsAdvanced').hidden=real;$('gsModeBadge').dataset.real=String(real);
+ $('gsRealInfo').hidden=!real;$('gsAdvanced').hidden=real;$('gsRealProtection').hidden=!real;$('gsRealProtection').open=real;$('gsModeBadge').dataset.real=String(real);
  put('gsModeBadge',real?'● OPERAÇÃO REAL':mode==='history'?'BACKTEST':'● SIMULAÇÃO');put('gsCapitalLabel',real?'Investimento real':'Investimento virtual');
  put('gsCapitalHint',real?'Saldo da conta selecionada':'Somente simulação');put('gsStart',real?'Iniciar grid real':'Iniciar simulação');
  put('gsSafe',real?'Ordens reais na Binance após confirmação.':'✓ Sem uso do saldo real ou da sua chave API.');
@@ -145,7 +150,7 @@ function draw(){
  ctx.strokeStyle=col;ctx.lineWidth=2;ctx.beginPath();values.forEach((v,i)=>i?ctx.lineTo(a.x(i),a.y(v)):ctx.moveTo(a.x(i),a.y(v)));ctx.stroke();
  ctx.fillStyle=col;ctx.beginPath();ctx.arc(a.x(values.length-1),a.y(values.at(-1)),3.5,0,Math.PI*2);ctx.fill();
  chartInfo={...a,rows:points,values,kind:series};
- put('gsChartNote',pairLabel(s.config.symbol)+' · '+(series==='price'?'Amostras da sessão e limites da grade.':s.config.mode==='real'?'Patrimônio estimado com execuções conciliadas; taxas em outros ativos não deduzidas.':'Patrimônio líquido estimado · sem ordens reais.'));
+ put('gsChartNote',pairLabel(s.config.symbol)+' · '+(series==='price'?'Amostras da sessão e limites da grade.':s.config.mode==='real'?'Patrimônio estimado; consulte a nota da sessão para detalhes das taxas e parciais.':'Patrimônio líquido estimado · sem ordens reais.'));
 }
 function renderLevels(){
  const s=series==='market'?null:current(),actual=s?.config.mode==='real',slots=s?[...s.slots].map(slot=>({...slot,side:actual?(slot.order?.side||(slot.qty?'SELL':'WAIT')):slot.qty?'SELL':'BUY'})):model?.slots||[];
@@ -179,7 +184,7 @@ function renderRealOrders(s){
  put('gsOrderLevels',rows.length+' grids');put('gsOrdersPlanned',String(rows.filter(r=>r.kind==='planned').length));
  put('gsOrdersOpen',String(open));put('gsOrdersPartial',String(rows.filter(r=>r.kind==='partial').length));
  put('gsOrdersExecuted',String(s.tradeCount||0));
- put('gsOrdersNote',(s.status==='REVIEW'?'Últimos estados registrados; estratégia em revisão, não há novos envios. ':s.status==='STOPPING'?'Cancelamento em andamento; nenhuma nova ordem planejada. ':s.status==='RUNNING'?'Acompanhe a confirmação de cada ordem. ':'Histórico dos níveis; estratégia inativa. ')+'Parciais fazem parte das ordens abertas. Última amostra: '+date(s.lastTime)+'.');
+ put('gsOrdersNote',(s.status==='REVIEW'?'Últimos estados registrados; estratégia em revisão, não há novos envios. ':s.status==='STOPPING'?(s.exitReason?'Proteção em andamento; cancelamento e saída do saldo do grid. ':'Cancelamento em andamento; nenhuma nova ordem planejada. '):s.status==='RUNNING'?'Acompanhe a confirmação de cada ordem. ':'Histórico dos níveis; estratégia inativa. ')+'Parciais fazem parte das ordens abertas. Última amostra: '+date(s.lastTime)+'.');
  const line=(cell,tag,value,cls)=>{const el=document.createElement(tag);el.textContent=value;if(cls)el.className=cls;cell.append(el);return el;};
  const sideName=side=>side==='SELL'?'Venda':'Compra';
  const priceCell=(tr,v,side)=>{const td=tr.insertCell();td.dataset.side=side;line(td,'strong',decimalDisplay(v)+' USDT');line(td,'small',brl(Number(v)));};
@@ -209,7 +214,7 @@ function render(){
  document.querySelectorAll('[data-series]').forEach(b=>{b.disabled=b.dataset.series!=='market'&&!s;});
  if(series!=='market'&&!s)setSeries('market');
  put('gsResultTitle',backtest?'Backtest · '+pairLabel(s?.config.symbol):s?(actual?'Real · ':'Simulação · ')+pairLabel(s.config.symbol)+' · '+(labels[s.status]||s.status):'Minhas estratégias');
- put('gsSessionNote',actual?'Conta: '+s.accountName+' · '+(s.note||'Acompanhamento das execuções confirmadas. Compras parciais ainda não conciliadas no patrimônio. Taxas em outros ativos não deduzidas do P/L.'):'');
+ put('gsSessionNote',actual?'Conta: '+s.accountName+(s.exit?.order?' · Saída #'+(s.exit.order.id||s.exit.order.clientId)+' '+s.exit.order.status:'')+' · '+(s.note||((s.config.stop||s.config.target)?'Proteção global ativa: SL '+s.config.stop+'% · TP '+s.config.target+'%. Patrimônio estimado com taxas e parciais confirmadas.':'Acompanhamento das execuções confirmadas. Compras parciais ainda não conciliadas no patrimônio. Taxas em outros ativos não deduzidas do P/L.')):'');
  put('gsEquityLabel',actual?'Patrimônio estimado do grid':'Patrimônio virtual líquido');put('gsCashLabel',actual?'Capital contábil USDT (inclui ordens)':'Saldo virtual USDT');put('gsBaseLabel',actual?'Moeda adquirida pelo grid':'Saldo virtual da moeda');put('gsFeesLabel',actual?'Taxas estimadas em USDT':'Taxas simuladas');put('gsHoldLabel',actual?'Comparação indisponível':'Comparação: manter moeda');
  put('gsPeriod',backtest?date(backtest.from)+' a '+date(backtest.to)+' · '+backtest.observations+' candles fechados disponíveis':s?'Início: '+date(s.startedAt)+' · Última amostra: '+date(s.lastTime):'Acompanhe seus resultados aqui.');
  for(const [id,key] of [['gsEquity','equity'],['gsPnl','pnl'],['gsRealized','realized'],['gsGridProfit','gridProfit'],['gsFees','fees'],['gsCash','cash'],['gsHold','buyHold']]){money(id,s?.[key]);if(['pnl','realized','gridProfit','buyHold'].includes(key))color(id,s?.[key]);}
@@ -386,9 +391,9 @@ document.querySelectorAll('[data-range]').forEach(b=>b.addEventListener('click',
 function changeGrids(delta){$('gsGrids').value=Math.min(runMode==='real'?20:100,Math.max(2,(Number($('gsGrids').value)||2)+delta));preview();}
 $('gsGridMinus').addEventListener('click',()=>changeGrids(-1));$('gsGridPlus').addEventListener('click',()=>changeGrids(1));
 function runBacktest(){if($('gsBacktest').disabled||!$('gsForm').reportValidity())return;action(async()=>{backtest=await req('/backtest',config());setSeries('roi');message('Backtest concluído. Resultado hipotético, sem ordens reais.');});}
-$('gsForm').addEventListener('submit',e=>{e.preventDefault();if(runMode==='history'){runBacktest();return;}if($('gsStart').disabled)return;const real=runMode==='real',body=real?realBody():config();if(real&&!confirm('INICIAR GRID REAL na conta '+accountBalance.name+'? Par '+pairLabel(pair)+', capital '+usd(body.capital)+', '+body.grids+' grades. Ordens reais serão enviadas à Binance. Sem venda automática a mercado. Confirma?'))return;action(async()=>{const r=await req('/start',body);backtest=null;selected=r.session.id;updateSessions([r.session,...sessions]);setSeries(real?'price':'roi');message(real?'Grid real registrado. Acompanhe abaixo as ordens confirmadas pela Binance.':'Simulação iniciada. O servidor continua acompanhando mesmo quando você fecha a página.');});});
+$('gsForm').addEventListener('submit',e=>{e.preventDefault();if(runMode==='history'){runBacktest();return;}if($('gsStart').disabled)return;const real=runMode==='real',body=real?realBody():config();if(real&&!confirm('INICIAR GRID REAL na conta '+accountBalance.name+'? Par '+pairLabel(pair)+', capital '+usd(body.capital)+', '+body.grids+' grades. Ordens reais serão enviadas à Binance. '+(body.stop||body.target?'Proteção global: stop '+body.stop+'%, meta '+body.target+'%. Ao atingir um limite, autoriza venda a mercado apenas do saldo adquirido pelo grid, sem garantia de preço.':'Sem venda automática a mercado.')+' Confirma?'))return;action(async()=>{const r=await req('/start',body);backtest=null;selected=r.session.id;updateSessions([r.session,...sessions]);setSeries(real?'price':'roi');message(real?'Grid real registrado. Acompanhe abaixo as ordens confirmadas pela Binance.':'Simulação iniciada. O servidor continua acompanhando mesmo quando você fecha a página.');});});
 $('gsBacktest').addEventListener('click',runBacktest);
-$('gsStopBot').addEventListener('click',()=>{const s=current(),real=s?.config.mode==='real';if(!selected||!confirm(real?'Cancelar somente as ordens do grid real? Moedas adquiridas permanecem na carteira, sem venda a mercado.':'Encerrar a simulação? O relatório será congelado na última cotação observada. Nenhuma venda real será enviada.'))return;action(async()=>{const r=await req('/'+selected+'/stop',real?{confirmation:'ENCERRAR GRID REAL'}:{});updateSessions(sessions.map(s=>s.id===r.session.id?r.session:s));message(real?'Cancelamento solicitado. Aguarde a confirmação de todas as ordens.':'Simulação encerrada. Valores virtuais congelados.');});});
+$('gsStopBot').addEventListener('click',()=>{const s=current(),real=s?.config.mode==='real';if(!selected||!confirm(real?'Cancelar somente as ordens do grid real? Isso não inicia novas vendas; uma venda já enviada pode executar. Moedas restantes permanecem na carteira.':'Encerrar a simulação? O relatório será congelado na última cotação observada. Nenhuma venda real será enviada.'))return;action(async()=>{const r=await req('/'+selected+'/stop',real?{confirmation:'ENCERRAR GRID REAL'}:{});updateSessions(sessions.map(s=>s.id===r.session.id?r.session:s));message(real?'Cancelamento solicitado. Aguarde a confirmação de todas as ordens.':'Simulação encerrada. Valores virtuais congelados.');});});
 $('gsReturn').addEventListener('click',()=>{backtest=null;message('');setSeries(current()?'roi':'market');render();});
 $('gsSessions').addEventListener('change',e=>{selected=e.target.value;backtest=null;setSeries(current()?(current().config.mode==='real'?'price':'roi'):'market');render();});
 document.querySelectorAll('[data-series]').forEach(b=>b.addEventListener('click',()=>setSeries(b.dataset.series)));

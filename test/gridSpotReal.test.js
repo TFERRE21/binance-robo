@@ -171,3 +171,57 @@ test('real start accepts stopped robot positions and unrelated orders but never 
   assert.equal(inserts,1);
  }finally{if(old===undefined)delete process.env.GRID_SPOT_REAL_ENABLED;else process.env.GRID_SPOT_REAL_ENABLED=old;}
 });
+
+const protection='AUTORIZAR VENDA AUTOMATICA DO GRID';
+const protectedPair={...pair,marketSell:true,marketStep:'0.001',marketMinQty:'0.001',marketMaxQty:'100000',minMarketCost:'5'};
+function protectedRow(config={}){
+ const row=make();row.state=real.plan(real.realConfig({...body,stop:3,target:5,protectionConfirmation:protection,...config}),protectedPair,100,1000);
+ row.state.fingerprint='finger';return row;
+}
+function riskDeps(client,records,price=100){
+ const d=deps(client,records);
+ return {...d,marketData:{market:async()=>protectedPair,ticker:async()=>({last:String(price)})}};
+}
+test('real percentage protection requires separate sale consent and a market-sell-capable pair',()=>{
+ const c=real.realConfig({...body,stop:3,target:5,protectionConfirmation:protection});
+ assert.equal(c.stop,3);assert.equal(c.target,5);
+ assert.throws(()=>real.plan(c,pair,100,1000),/saída automática/);
+ assert.throws(()=>real.realConfig({...body,stop:3,protectionConfirmation:'no'}),/Confirme/);
+ assert.throws(()=>real.realConfig({...body,trail:1,trailStart:3,protectionConfirmation:protection}),/percentual/);
+});
+test('global loss includes partial fills and cancels before sending a journaled sale of only acquired assets',async()=>{
+ const row=protectedRow(),records=[],requests=[];let open,liquidation;
+ const client={order:async p=>{
+   requests.push(p);
+   if(p.type==='LIMIT'){open=newOrder(p);return open;}
+   assert.equal(p.side,'SELL');assert.ok(Number(p.quantity)<.5);assert.equal(records.at(-1).exit.order.clientId,p.newClientOrderId);
+   liquidation={...newOrder(p,'FILLED','999'),price:'0',executedQty:p.quantity,cummulativeQuoteQty:(Number(p.quantity)*70).toFixed(8)};return liquidation;
+ },getOrder:async p=>p.orderId==='999'?liquidation:open,
+ cancelOrder:async()=>{open={...open,status:'CANCELED'};},
+ myTrades:async p=>p.orderId==='999'?[{orderId:'999',qty:liquidation.executedQty,quoteQty:liquidation.cummulativeQuoteQty,commission:'0',commissionAsset:'USDT',isBuyer:false}]:
+ [{orderId:'123',qty:'0.5',quoteQty:'47.5',commission:'0.001',commissionAsset:'ETH',isBuyer:true}]};
+ await real.poll(null,row,riskDeps(client,records));assert.equal(requests.length,1);
+ open={...open,status:'PARTIALLY_FILLED',executedQty:'0.5',cummulativeQuoteQty:'47.5'};
+ await real.poll(null,row,riskDeps(client,records,70));
+ assert.equal(row.state.status,'STOPPING');assert.equal(row.state.exitReason,'STOP_LOSS');assert.equal(requests.length,1);
+ assert.ok(row.state.roi < -3);assert.equal(row.state.buys,0);
+ await real.poll(null,row,riskDeps(client,records,70));
+ assert.equal(open.status,'CANCELED');assert.equal(requests.length,2);assert.equal(requests[1].type,'MARKET');
+ await real.poll(null,row,riskDeps(client,records,70));
+ assert.equal(row.state.status,'STOP_LOSS');assert.equal(row.state.cycles,0);assert.ok(row.state.base<.01);
+ assert.equal(row.state.events.at(-1).reason,'STOP_LOSS');
+});
+test('take profit uses global marked capital and does not repeat an uncertain market POST',async()=>{
+ const row=protectedRow(),records=[];let sent=0;
+ const slot=row.state.slots[0];slot.qty=1;slot.cost=45;slot.cash-=45;slot.phase='WAIT_SELL';
+ const client={order:async p=>{sent++;assert.equal(p.type,'MARKET');throw Error('timeout');},getOrder:async()=>{throw Error('unknown order');}};
+ await real.poll(null,row,riskDeps(client,records,100));assert.equal(row.state.exitReason,'TAKE_PROFIT');assert.equal(sent,0);
+ await assert.rejects(real.poll(null,row,riskDeps(client,records,100)));assert.equal(sent,1);
+ await assert.rejects(real.poll(null,row,riskDeps(client,records,100)));assert.equal(sent,1);
+});
+test('manual stop with protection enabled never initiates a market sale',async()=>{
+ const row=protectedRow(),records=[];row.state.status='STOPPING';row.state.manualStop=true;
+ row.state.slots[0].qty=.5;row.state.slots[0].cash-=45;row.state.slots[0].cost=45;
+ await real.poll(null,row,riskDeps({order:async()=>{throw Error('must not send');}},records,70));
+ assert.equal(row.state.status,'STOPPED');assert.equal(row.state.base,.5);
+});

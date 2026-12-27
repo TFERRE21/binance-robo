@@ -10,6 +10,20 @@ let fx=null,quote=null,sessions=[],selected=null,backtest=null,series='market',b
 let marketInterval='1h',candles=[],candlesAt=null,marketLoading=false,marketError=false,marketGeneration=0,model=null,chartInfo=null;
 const labels={RUNNING:'Em execução',STOPPED:'Encerrado manualmente',STOP_LOSS:'Stop loss atingido',TAKE_PROFIT:'Meta atingida',TRAILING_STOP:'Proteção de recuo atingida',ACCESS_EXPIRED:'Acesso encerrado',BACKTEST_END:'Histórico concluído',STOPPING:'Cancelando ordens',REVIEW:'Requer conferência na Binance',INITIAL:'Compra inicial',GRID:'Grid'};
 function brl(v){return Number.isFinite(v)&&fx>0?(v*fx).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'—';}
+function brlPrecise(v,signed=false){
+ if(!Number.isFinite(v)||!Number.isFinite(fx)||fx<=0)return '—';
+ const amount=v*fx,abs=Math.abs(amount);if(!Number.isFinite(abs))return '—';
+ const digits=abs>0&&abs<.01?Math.min(18,Math.max(2,Math.ceil(-Math.log10(abs))+2)):2;
+ const sign=amount<0?'−':signed&&amount>0?'+':'';
+ if(abs>0&&abs<1e-18)return sign+'< R$ 0,000000000000000001';
+ return sign+abs.toLocaleString('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:2,maximumFractionDigits:digits});
+}
+function signedPct(v){
+ if(!Number.isFinite(v))return '—';
+ const abs=Math.abs(v),sign=v<0?'−':v>0?'+':'';
+ if(abs>0&&abs<.005)return sign+'< 0,01%';
+ return sign+fmt(abs)+'%';
+}
 function put(id,t){$(id).textContent=t;}
 function money(id,v){put(id,usd(v));if($(id+'Brl'))put(id+'Brl',brl(v));}
 function color(id,v){$(id).classList.toggle('sm-green',v>0);$(id).classList.toggle('sm-red',v<0);}
@@ -187,10 +201,26 @@ function renderRealOrders(s){
  put('gsOrdersNote',(s.status==='REVIEW'?'Últimos estados registrados; estratégia em revisão, não há novos envios. ':s.status==='STOPPING'?(s.exitReason?'Proteção em andamento; cancelamento e saída do saldo do grid. ':'Cancelamento em andamento; nenhuma nova ordem planejada. '):s.status==='RUNNING'?'Acompanhe a confirmação de cada ordem. ':'Histórico dos níveis; estratégia inativa. ')+'Parciais fazem parte das ordens abertas. Última amostra: '+date(s.lastTime)+'.');
  const line=(cell,tag,value,cls)=>{const el=document.createElement(tag);el.textContent=value;if(cls)el.className=cls;cell.append(el);return el;};
  const sideName=side=>side==='SELL'?'Venda':'Compra';
- const priceCell=(tr,v,side)=>{const td=tr.insertCell();td.dataset.side=side;line(td,'strong',decimalDisplay(v)+' USDT');line(td,'small',brl(Number(v)));};
- if(!rows.length){const td=body.insertRow().insertCell();td.colSpan=7;td.textContent='Nenhum nível registrado.';return;}
+ const priceCell=(tr,v,side)=>{const td=tr.insertCell();td.dataset.side=side;line(td,'strong',decimalDisplay(v)+' USDT');line(td,'small',brlPrecise(v===null||v===undefined||v===''?NaN:Number(v)));};
+ if(!rows.length){const td=body.insertRow().insertCell();td.colSpan=8;td.textContent='Nenhum nível registrado.';return;}
  for(const r of rows){
-  const tr=body.insertRow();tr.insertCell().textContent='#'+(r.index+1);priceCell(tr,r.buyPrice,'BUY');priceCell(tr,r.sellPrice,'SELL');
+  const tr=body.insertRow();tr.insertCell().textContent='#'+(r.index+1);
+  const result=tr.insertCell(),p=r.result;
+  result.className='gs-level-result';
+  if(p?.value!==null&&Number.isFinite(p?.value)){
+   const trend=p.value>0?'sm-green':p.value<0?'sm-red':'';
+   line(result,'strong',brlPrecise(p.value,true),trend);
+   line(result,'strong',signedPct(p.roi),trend);
+   line(result,'small',p.state==='open'?'Acumulado · estimado':'Acumulado · sem posição');
+   if(Number.isFinite(p.openValue)){
+    const op=line(result,'small','Em aberto: '+brlPrecise(p.openValue,true)+' ('+signedPct(p.openRoi)+')','gs-open-result');
+    op.dataset.trend=p.openValue>0?'positive':p.openValue<0?'negative':'neutral';
+   }
+  }else{
+   line(result,'strong','—');line(result,'small',p?.state==='waiting'?'Sem execução conciliada':p?.state==='pending'?'Aguardando conciliação':p?.state==='global-exit'?'Saída global · veja o resultado total':'Resultado indisponível');
+  }
+  if(p?.pending)line(result,'small',p.partial?'Parcial / execução a conciliar':'Envio ainda não confirmado','gs-result-warning');
+  priceCell(tr,r.buyPrice,'BUY');priceCell(tr,r.sellPrice,'SELL');
   const status=tr.insertCell();status.dataset.side=r.side;
   line(status,'strong',sideName(r.side)+' · '+decimalDisplay(r.limit)+' USDT');
   const badge=line(status,'span',r.status,'gs-order-status');badge.dataset.kind=r.kind;

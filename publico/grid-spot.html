@@ -6,15 +6,15 @@
 <title>Grid Spot | CriptoPro</title>
 <link rel="icon" href="/icons/criptopro-192.png">
 <link rel="stylesheet" href="/css/spot-market.css?v=20261224-3">
-<link rel="stylesheet" href="/css/grid-spot.css?v=20261225-8">
+<link rel="stylesheet" href="/css/grid-spot.css?v=20261227-1">
 <script defer src="/js/market-page.js?v=20261224-1"></script>
-<script defer src="/js/grid-preview.js?v=20261225-8"></script>
-<script defer src="/js/grid-spot.js?v=20261225-8"></script>
+<script defer src="/js/grid-preview.js?v=20261227-1"></script>
+<script defer src="/js/grid-spot.js?v=20261227-1"></script>
 </head>
 <body class="market-page">
 <header class="sm-page-header">
 <a href="/index.html" class="sm-brand"><span>Cripto</span><b>Pro</b></a>
-<nav class="sm-page-nav" aria-label="Navegação"><a href="/index.html">Painel</a><a href="/exchange.html">Exchange</a><a href="/mercado.html">Mercado Spot</a><a href="/grid-spot.html" class="sm-page-nav-active" aria-current="page">Grid Spot</a></nav>
+<nav class="sm-page-nav" aria-label="Navegação"><a href="/index.html">Painel</a><a href="/mercado.html">Mercado Spot</a><a href="/grid-spot.html" class="sm-page-nav-active" aria-current="page">Grid Spot</a></nav>
 <div class="sm-page-actions"><button type="button" id="smThemeToggle">☾ Escuro</button><a href="/index.html" class="sm-page-back">← Voltar</a></div>
 </header>
 <main class="sm-page-content gs-container">
@@ -83,9 +83,9 @@
             <div><span>Execuções conciliadas</span><strong id="gsOrdersExecuted">—</strong></div>
           </div>
           <div class="gs-order-scroll" tabindex="0" aria-label="Tabela dos níveis e ordens reais">
-            <table class="gs-orders-table"><thead><tr><th scope="col">Grid</th><th scope="col">Compra limite</th><th scope="col">Venda alvo</th><th scope="col">Ordem atual / status</th><th scope="col">Quantidade / valor</th><th scope="col">Qtd. executada</th><th scope="col">Última ordem conciliada</th></tr></thead><tbody id="gsOrderRows"><tr><td colspan="7">Aguardando informações da estratégia.</td></tr></tbody></table>
+            <table class="gs-orders-table"><thead><tr><th scope="col">Grid</th><th scope="col" class="gs-result-heading">Resultado · R$ / %</th><th scope="col">Compra limite</th><th scope="col">Venda alvo</th><th scope="col">Ordem atual / status</th><th scope="col">Quantidade / valor</th><th scope="col">Qtd. executada</th><th scope="col">Última ordem conciliada</th></tr></thead><tbody id="gsOrderRows"><tr><td colspan="8">Aguardando informações da estratégia.</td></tr></tbody></table>
           </div>
-          <p class="sm-muted gs-order-foot">Valores previstos são estimativas antes do arredondamento da Binance; não são ordens enviadas. A venda de cada nível depende de compra confirmada. O valor da ordem não inclui taxas.</p>
+          <p class="sm-muted gs-order-foot">Resultado acumulado de cada grid: caixa e moeda adquirida (na última cotação da estratégia), menos capital inicial do nível. % sobre o capital do nível. A linha “Em aberto” usa o custo da posição. Parciais ainda não conciliadas, taxas em outros ativos e poeira transferida ao total não entram no cálculo por grid. Após saída pela proteção global, consulte o resultado total: a venda conjunta não é atribuída a cada nível. Conversão em R$ pelo câmbio disponível. Ordens previstas não são executadas; valores da ordem não incluem taxas.</p>
         </section>
         <details class="sm-history gs-history gs-session-history" open><summary><span>Histórico de execuções</span><small id="gsEventCount">0 operações</small></summary><p id="gsEventNote" class="sm-muted"></p><div class="sm-history-scroll"><table><thead><tr><th>Data / hora</th><th>Operação</th><th>Motivo / ID</th><th>Preço unitário</th><th>Quantidade</th><th>Valor executado</th><th>Taxas</th><th>Resultado</th></tr></thead><tbody id="gsEvents"><tr><td colspan="8">Nenhuma operação registrada.</td></tr></tbody></table></div></details>
       </div>

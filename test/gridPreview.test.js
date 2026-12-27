@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {estimate,normalizeCandles,capitalFor,affordability,topGainers,realOrderRows}=require('../publico/js/grid-preview');
+const {estimate,normalizeCandles,capitalFor,affordability,topGainers,realOrderRows,levelResult}=require('../publico/js/grid-preview');
 const engine=require('../backend/services/gridSpot');
 const c={mode:'paper',rangeMode:'percent',capital:500,down:5,up:5,grids:8,fee:.1,stop:5,target:5,trail:0,trailStart:3,stopPrice:0,targetPrice:0};
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-7);
@@ -92,7 +92,7 @@ test('UI controls update the preview, load selected market data and submit paper
  }
  const model=engine.init(engine.config(c),50000,Date.now()-1000),session={id:'test-session',...model};
  const realSlot=(index,props={})=>({index,low:2500.125,high:2600.125,buyPrice:'2500.125',sellPrice:'2600.125',budget:20,cash:20,qty:0,phase:'WAIT_BUY',order:null,...props});
- const realSession={...model,id:'real-session',accountName:'Sergio',config:{...model.config,mode:'real',symbol:'ETHUSDT',accountId:'9'},price:2540,slots:[realSlot(0,{phase:'WAIT_SELL',qty:.003,cash:0,lastOrder:{id:'900',side:'BUY',status:'FILLED',filled:.0031}}),realSlot(1,{order:{id:'901',side:'BUY',status:'PARTIALLY_FILLED',quantity:'.006',price:'2500.125',filled:'.002'}}),realSlot(2)],events:[{side:'BUY',reason:'GRID',time:Date.now(),price:2500.125,qty:.0031,fee:.01,profit:null,orderId:'900'}],tradeCount:1,buys:1,sells:0};
+ const realSession={...model,id:'real-session',accountName:'Sergio',config:{...model.config,mode:'real',symbol:'ETHUSDT',accountId:'9'},price:2540,slots:[realSlot(0,{phase:'WAIT_SELL',qty:.003,cash:12.5,cost:7.5,lastOrder:{id:'900',side:'BUY',status:'FILLED',filled:.0031}}),realSlot(1,{order:{id:'901',side:'BUY',status:'PARTIALLY_FILLED',quantity:'.006',price:'2500.125',filled:'.002'}}),realSlot(2)],events:[{side:'BUY',reason:'GRID',time:Date.now(),price:2500.125,qty:.0031,fee:.01,profit:null,orderId:'900'}],tradeCount:1,buys:1,sells:0};
  const document={getElementById:id=>elements.get(id),querySelectorAll:selector=>buttons[selector]||[],createElement:()=>new Element(),documentElement:{},hidden:false};
  const context={document,window:{devicePixelRatio:1},localStorage:{getItem:()=> 'fake-test-token'},location:{replace(){throw Error('Unexpected login');}},
   GridPreview:{estimate,normalizeCandles,capitalFor,affordability,topGainers,realOrderRows},Option:function(label,value){this.label=label;this.value=value;this.dataset={};},ResizeObserver:class{observe(){}},MutationObserver:class{observe(){}},
@@ -151,12 +151,45 @@ test('UI controls update the preview, load selected market data and submit paper
  get('gsForm').events.submit({preventDefault(){}});await flush();
  assert.equal(get('gsRealOrders').hidden,false);assert.equal(get('gsOrdersPlanned').textContent,'2');assert.equal(get('gsOrdersOpen').textContent,'1');assert.equal(get('gsOrdersPartial').textContent,'1');assert.equal(get('gsOrdersExecuted').textContent,'1');
  const orderRows=get('gsOrderRows').children;assert.equal(orderRows.length,3);
- assert.equal(orderRows[1].cells[1].children[0].textContent,'2.500,125 USDT');
- assert.match(orderRows[1].cells[3].children[1].textContent,/Parcialmente/);assert.match(orderRows[1].cells[3].children[2].textContent,/901/);
- assert.match(orderRows[1].cells[5].children[0].textContent,/0,002 ETH/);assert.match(orderRows[2].cells[6].children[3].textContent,/900/);
+ assert.equal(orderRows[0].cells[1].children[0].textContent,'—');
+ assert.match(orderRows[1].cells[1].children[1].textContent,/Aguardando conciliação/);
+ assert.equal(orderRows[2].cells[1].children[0].textContent.replace(/ /g,' '),'+R$ 0,66');
+ assert.equal(orderRows[2].cells[1].children[1].textContent,'+0,60%');
+ assert.match(orderRows[2].cells[1].children[3].textContent,/Em aberto:.*1,60%/);
+ assert.equal(orderRows[1].cells[2].children[0].textContent,'2.500,125 USDT');
+ assert.match(orderRows[1].cells[4].children[1].textContent,/Parcialmente/);assert.match(orderRows[1].cells[4].children[2].textContent,/901/);
+ assert.match(orderRows[1].cells[6].children[0].textContent,/0,002 ETH/);assert.match(orderRows[2].cells[7].children[3].textContent,/900/);
  assert.match(get('gsEvents').children[0].cells[2].textContent,/900/);
  click('[data-series]','series','market');await flush();assert.equal(get('gsRealOrders').hidden,false);
  get('gsAccount').value='10';get('gsAccount').events.change();await flush();
  assert.equal(get('gsStart').disabled,true);assert.equal(get('gsRealAccess').hidden,false);assert.match(get('gsRealAccessNote').textContent,/Outra/);assert.match(get('gsRobotState').textContent,/#5/);
  const reads=calls.filter(x=>x.url.includes('/account-status?')).length;get('gsRefreshAccount').events.click();await flush();assert.equal(calls.filter(x=>x.url.includes('/account-status?')).length,reads+1);
+});
+
+test('per-level result uses only reconciled balance and actual price; capital ROI and open-position ROI differ',()=>{
+ const b={budget:20,cash:12,qty:2,cost:8,lastOrder:{side:'BUY',filled:2,status:'FILLED'}};
+ const gain=levelResult(b,5);close(gain.value,2);close(gain.roi,10);close(gain.openValue,2);close(gain.openRoi,25);assert.equal(gain.state,'open');
+ const loss=levelResult(b,3);close(loss.value,-2);close(loss.roi,-10);close(loss.openValue,-2);close(loss.openRoi,-25);
+ const priorCycle=levelResult({...b,cash:13},3);close(priorCycle.value,-1);close(priorCycle.openValue,-2);
+ const closed=levelResult({budget:20,cash:20.4,qty:0,cost:0,lastOrder:{side:'SELL',filled:2}},null);
+ close(closed.value,.4);close(closed.roi,2);assert.equal(closed.openValue,null);assert.equal(closed.state,'closed');
+ const idle=levelResult({budget:20,cash:20,qty:0,cost:0,order:{id:'1',status:'NEW',filled:'0'}},4);
+ assert.equal(idle.state,'waiting');assert.equal(idle.value,null);
+ const partial=levelResult({budget:20,cash:20,qty:0,cost:0,order:{id:'1',status:'PARTIALLY_FILLED',filled:1}},4);
+ assert.equal(partial.state,'pending');assert.equal(partial.value,null);assert.equal(partial.partial,true);
+ const partialSell=levelResult({...b,order:{id:'2',status:'PARTIALLY_FILLED',filled:1}},5);
+ close(partialSell.value,2);assert.equal(partialSell.pending,true);assert.equal(partialSell.partial,true);
+ const unknown=levelResult({...b,order:{status:'SENDING'}},5);assert.equal(unknown.pending,true);
+ assert.equal(levelResult(b,null).value,null);assert.equal(levelResult({...b,budget:0},5).value,null);
+ assert.equal(levelResult({...b,cash:null},5).value,null);assert.equal(levelResult({...b,cost:null},5).openRoi,null);
+});
+test('grid-level totals exclude unattributed dust, consistent with the session accounting',()=>{
+ const state={config:{mode:'real'},price:4,slots:[{budget:10,cash:10.3,qty:0,cost:0},{budget:10,cash:2,qty:2.1,cost:8}],dust:.1,reserve:.4};
+ const total=realOrderRows(state).reduce((sum,r)=>sum+(r.result.value??0),0);
+ close(total,.7);close(total+state.dust*state.price,1.1);
+});
+
+test('global protection moves inventory out of slots; never report that transfer as a per-level loss',()=>{
+ const state={config:{mode:'real'},status:'STOPPING',price:4,slots:[{budget:10,cash:2,qty:0,cost:0,lastOrder:{side:'BUY',filled:2}}],exit:{qty:2,cost:8,cash:0}};
+ const row=realOrderRows(state)[0];assert.equal(row.result.state,'global-exit');assert.equal(row.result.value,null);assert.equal(row.result.roi,null);
 });

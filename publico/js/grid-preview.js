@@ -94,6 +94,32 @@
     return classified.filter(({p,fit})=>Number.isFinite(p.change)&&p.change>0&&Number.isFinite(Number(p.price))&&Number(p.price)>0&&(!onlyCompatible||fit.status==='eligible'))
       .sort((a,b)=>b.p.change-a.p.change||a.p.base.localeCompare(b.p.base)).slice(0,6);
   }
+  // Read-only attribution using the same cash, cost and net quantity as the real engine.
+  // A completed slot's residual dust is moved to the session, not attributed to
+  // a level; the aggregate portfolio and per-level totals can therefore differ.
+  function levelResult(slot,price){
+    const num=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))?Number(v):null;
+    const budget=num(slot?.budget),cash=num(slot?.cash),qty=num(slot?.qty),cost=num(slot?.cost),mark=num(price),order=slot?.order;
+    const knownStatuses=['NEW','PENDING_CANCEL','PARTIALLY_FILLED','FILLED','CANCELED','EXPIRED','EXPIRED_IN_MATCH','REJECTED'];
+    const partial=!!order&&(['PARTIALLY_FILLED','FILLED'].includes(order.status)||num(order.filled)>0);
+    const uncertain=!!order&&(!order.id||!knownStatuses.includes(order.status));
+    const pending=partial||uncertain;
+    const unknown={value:null,roi:null,openValue:null,openRoi:null,state:'unknown',pending,partial};
+    if(budget===null||budget<=0||cash===null||cash< -1e-7||qty===null||qty<0||(qty>0&&(mark===null||mark<=0)))return unknown;
+    const hasPosition=qty>0,epsilon=Math.max(1e-10,budget*1e-12);
+    const reconciled=hasPosition||Math.abs(cash-budget)>epsilon||num(slot?.lastOrder?.filled)>0;
+    if(!reconciled)return {...unknown,state:pending?'pending':'waiting'};
+    const raw=cash+qty*(mark??0)-budget,roi=100*raw/budget;
+    if(!Number.isFinite(raw)||!Number.isFinite(roi))return unknown;
+    const value=Math.abs(raw)<=epsilon?0:raw;
+    let openValue=null,openRoi=null;
+    if(hasPosition&&cost!==null&&cost>0){
+      openValue=qty*mark-cost;openRoi=100*openValue/cost;
+      if(!Number.isFinite(openValue)||!Number.isFinite(openRoi)){openValue=null;openRoi=null;}
+      else if(Math.abs(openValue)<=Math.max(1e-10,cost*1e-12)){openValue=0;openRoi=0;}
+    }
+    return {value,roi:value===0?0:roi,openValue,openRoi,state:hasPosition?'open':'closed',pending,partial};
+  }
   // Read-only view of the real session journal. Forecast quantities are deliberately
   // estimates before exchange lot rounding; order quantities/IDs come from the journal.
   function realOrderRows(s){
@@ -120,8 +146,8 @@
       }
       const amount=valid(limit)&&quantity!==null?Number(limit)*Number(quantity):null;
       const previous=last?{id:last.id,side:last.side,status:states[last.status]?.[1]?.replace(' · conciliando','')||'Status não reconhecido',kind:states[last.status]?.[0]||'pending',filled:valid(last.filled)?last.filled:null}:null;
-      return {index:Number.isInteger(slot.index)?slot.index:i,buyPrice,sellPrice,side,kind,status,quantity,filled,estimated,limit,amount,orderId:o?.id||null,clientId:o?.clientId||null,previous};
+      return {index:Number.isInteger(slot.index)?slot.index:i,buyPrice,sellPrice,side,kind,status,quantity,filled,estimated,limit,amount,orderId:o?.id||null,clientId:o?.clientId||null,previous,result:s.exit?{value:null,roi:null,openValue:null,openRoi:null,state:'global-exit',pending:false,partial:false}:levelResult(slot,price)};
     }).sort((a,b)=>b.index-a.index);
   }
-  return {estimate,normalizeCandles,capitalFor,affordability,topGainers,realOrderRows};
+  return {estimate,normalizeCandles,capitalFor,affordability,topGainers,realOrderRows,levelResult};
 });

@@ -40,5 +40,5 @@ test('page links and controls have valid IDs, real mode is initial and confirmat
  for(const m of js.matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(m[1]),m[1]);
  assert.match(html,/data-mode="REAL" aria-pressed="true"/);assert.match(html,/id="exPreview"[^>]*disabled/);
  assert.match(js,/CONFIRMAR OPERACAO VIRTUAL/);assert.match(read('backend/server.js'),/app\.use\("\/api\/exchange-platform"/);
- assert.match(read('publico/index.html'),/href="\/exchange.html"/);assert.match(read('publico/admin.html'),/\/exchange.html/);
+ for(const p of ['publico/index.html','publico/admin.html','publico/mercado.html','publico/grid-spot.html'])assert.doesNotMatch(read(p),/\/(?:exchange|depositos)\.html/);
 });

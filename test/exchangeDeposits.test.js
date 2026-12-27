@@ -23,7 +23,7 @@ test('status route is authenticated and before the real operations wildcard; no 
 test('user navigation and separate real deposit screen preserve virtual deposit flow',()=>{
  const html=read('publico/depositos.html'),exchange=read('publico/js/exchange-platform.js'),dashboard=read('publico/index.html');
  assert.match(exchange,/if\(a==='FUND'&&mode==='REAL'\)\{location\.href='\/depositos\.html';return;\}/);
- assert.match(dashboard,/href="\/depositos.html"/);assert.match(read('publico/exchange.html'),/href="\/depositos.html"/);
+ assert.doesNotMatch(dashboard,/href="\/depositos.html"/);assert.match(read('publico/exchange.html'),/href="\/depositos.html"/);
  assert.match(html,/id="dpContinue"[^>]*disabled/);assert.doesNotMatch(html,/autocomplete="cc-|name="card_number"|name="cvv"|type="password"/i);
  assert.match(html,/Histórico de depósitos reais/);assert.match(html,/Cartão de crédito/);
  const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);assert.equal(ids.length,new Set(ids).size);

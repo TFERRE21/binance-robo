@@ -17,7 +17,7 @@ function setup(fetcher){
   };
   class Socket{constructor(url){this.url=url;sockets.push(this);}close(){this.closed=true;}}
   const ctx=vm.createContext({
-    selectedAccountId:"7",operationChartSymbol:"",operationChartInterval:"15m",operationTVChart:null,operationSocket:null,operationCurrentPriceLine:null,operationEntryPriceLine:null,operationTakeProfitLines:[],usdBrl:5.7,
+    selectedAccountId:"7",operationChartSymbol:"",operationChartInterval:"15m",operationTVChart:null,operationSocket:null,operationCurrentPriceLine:null,operationEntryPriceLine:null,operationTakeProfitLines:[],usdBrl:5.7,usdBrlSource:"binance",
     document:{getElementById,querySelectorAll:()=>cards},WebSocket:Socket,
     escapeHtml:String,moneyUSDT:x=>"US$ "+x.toFixed(2),moneyBRL:x=>"R$ "+x.toFixed(2),percent:x=>x.toFixed(2)+"%",console:{warn(){}},
     closeSocket:ws=>ws?.close(),refreshPositionMarketVariations:async()=>{},
@@ -27,7 +27,7 @@ function setup(fetcher){
     makeTVChart:()=>{
       const c={candleData:[],updates:[],lines:[]};
       const series={applyOptions:o=>c.options=o,setData:d=>c.candleData=d,update:d=>c.updates.push(d),setMarkers:d=>c.markers=d,createPriceLine:o=>{const line={opts:o,applyOptions(n){this.opts=n}};c.lines.push(line);return line;},removePriceLine:line=>{c.lines=c.lines.filter(x=>x!==line)}};
-      const chart={remove:()=>c.removed=true,timeScale:()=>({fitContent(){},setVisibleLogicalRange(){}}),subscribeCrosshairMove(){}};
+      const chart={remove:()=>c.removed=true,timeScale:()=>({fitContent(){},setVisibleLogicalRange(){}}),subscribeCrosshairMove(fn){c.crosshair=fn}};
       c.bundle={chart,candles:series,volume:{setData(){},update(){}}};charts.push(c);return c.bundle;
     }
   });
@@ -86,4 +86,77 @@ test("REST fallback refreshes actual bars when WebSocket not delivering",async()
   await ctx.loadOpenOperationChart("PEPEUSDT");await ctx.refreshOperationCandles();
   assert.equal(charts[0].updates.at(-1).close,.000004);
   assert.match(els.get("operationChartStatus").textContent,/consulta Binance/);
+});
+
+
+test("position chart metrics show live mark, gross BRL P/L, ROI and small unit BRL without rounding away",async()=>{
+ const {ctx,els,charts}=setup(typicalFetch);
+ await ctx.loadOpenOperationChart("PEPEUSDT");
+ assert.equal(els.get("operationChartMetrics").hidden,false);
+ assert.equal(els.get("operationMetricPnl").textContent,"+R$ 0,08");
+ assert.match(els.get("operationMetricPnlDetail").textContent,/\+3,68%/);
+ assert.match(els.get("operationChartPrice").innerHTML,/R\$ 0,000022458 por unidade/);
+ assert.match(els.get("operationMetricValue").textContent,/R\$ 2,25/);
+ assert.match(charts[0].lines.find(l=>l.opts.title.startsWith("ATUAL")).opts.title,/\+3,68%/);
+ assert.match(els.get("operationMetricOrderDetail").textContent,/Sem limite elegível/);
+ ctx.resetOperationAccount("8");
+ assert.equal(els.get("operationChartMetrics").hidden,true);
+ assert.equal(els.get("operationChartEstimateNote").hidden,true);
+});
+test("nearest active limit projects only unfilled quantity; triggered orders and unknown quantities do not imply proceeds",()=>{
+ const {ctx}=setup(typicalFetch);
+ const f=ctx.operationChartFinancials({averageEntry:100,totalQuantity:4},90);
+ assert.equal(f.pnl,-40);assert.equal(f.roi,-10);assert.ok(Math.abs(f.toEntry-11.111111)<1e-5);
+ const op={sellOrders:[
+  {price:91,origQty:4,executedQty:0,type:"STOP_LOSS_LIMIT",status:"NEW",stopPrice:92},
+  {price:110,origQty:3,executedQty:1,type:"LIMIT",status:"PARTIALLY_FILLED"},
+  {price:120,origQty:4,executedQty:0,type:"LIMIT",status:"NEW"},
+  {price:95,origQty:4,executedQty:0,type:"LIMIT",status:"FILLED"}
+ ]};
+ const sale=ctx.operationChartSale(op,90,f);
+ assert.equal(sale.limit,110);assert.equal(sale.pnl,20);assert.equal(sale.partial,true);assert.ok(Math.abs(sale.roi-10)<1e-8);
+ assert.equal(ctx.operationChartSale({sellOrders:[{price:110,origQty:4,type:"LIMIT",status:"NEW"}]},90,f).pnl,null);
+ assert.equal(ctx.operationChartSale({sellOrders:[{price:110,origQty:5,executedQty:0,type:"LIMIT",status:"NEW"}]},90,f).pnl,null);
+ assert.equal(ctx.operationChartSale({sellOrders:[{price:110,origQty:1,executedQty:0,robotTarget:true}]},90,f).robot,true);
+ assert.equal(ctx.operationChartFinancials({averageEntry:null,totalQuantity:4},90).pnl,null);
+ assert.equal(ctx.operationChartFinancials({averageEntry:100,totalQuantity:null},90).value,null);
+});
+test("crosshair reads hypothetical mark at historical close using current quantity without altering live results; unknown FX is explicit",async()=>{
+ const {ctx,els,charts}=setup(typicalFetch);
+ await ctx.loadOpenOperationChart("ETHUSDT");
+ const pnl=els.get("operationMetricPnl").textContent;
+ const {candles,volume}=charts[0].bundle;
+ charts[0].crosshair({seriesData:new Map([[candles,{open:1800,high:1850,low:1750,close:1800}],[volume,{value:50}]])});
+ assert.equal(els.get("operationChartCandlePnl").hidden,false);
+ assert.match(els.get("operationChartCandlePnl").textContent,/−R\$ 570,00 · −5,26% \(posição atual\)/);
+ assert.equal(els.get("operationMetricPnl").textContent,pnl);
+ charts[0].crosshair({seriesData:new Map()});
+ assert.equal(els.get("operationChartCandlePnl").hidden,true);
+ ctx.usdBrlSource="fallback";
+ ctx.updateOperationChartLive({symbol:"ETHUSDT",averageEntry:1900,totalQuantity:1,sellOrders:[]});
+ assert.match(els.get("operationMetricPnl").textContent,/USDT/);
+ assert.match(els.get("operationChartEstimateNote").textContent,/Câmbio BRL indisponível/);
+ assert.doesNotMatch(els.get("operationChartPrice").innerHTML,/R\$ [\d]/);
+});
+test("loss and recovery target use different denominators, sale preview stays separate from actual market",async()=>{
+ const {ctx,els}=setup(typicalFetch);
+ await ctx.loadOpenOperationChart("ETHUSDT");
+ ctx.updateOperationChartLive({symbol:"ETHUSDT",averageEntry:2100,totalQuantity:4,sellOrders:[{price:2200,origQty:3,executedQty:1,type:"LIMIT",status:"PARTIALLY_FILLED"}]});
+ assert.match(els.get("operationMetricPnl").textContent,/−R\$ 2\.277,49/);
+ assert.match(els.get("operationMetricPnlDetail").textContent,/−4,76%/);
+ assert.equal(els.get("operationMetricEntryLabel").textContent,"Para voltar à entrada");
+ assert.match(els.get("operationMetricEntry").textContent,/\+4,99%/);
+ assert.equal(els.get("operationMetricOrder").textContent,"+R$ 1.140,00");
+ assert.match(els.get("operationMetricOrderDetail").textContent,/do lote/);
+});
+
+test("FX refresh labels fallback and keeps last real quote when the provider fails",async()=>{
+ const fn=html.slice(html.indexOf("async function loadExchangeRate()"),html.indexOf("function updateCurrencyDisplays("));
+ const ctx=vm.createContext({usdBrl:0,usdBrlSource:"unavailable",fetch:async()=>{throw Error("offline")}});
+ vm.runInContext(fn,ctx);
+ await ctx.loadExchangeRate();assert.equal(ctx.usdBrlSource,"fallback");
+ ctx.fetch=async(url)=>({ok:true,json:async()=>url.includes("binance")?{price:"5.71"}:{rates:{BRL:5.7}}});
+ await ctx.loadExchangeRate();assert.equal(ctx.usdBrl,5.71);assert.equal(ctx.usdBrlSource,"binance");
+ ctx.fetch=async()=>{throw Error("offline")};
+ await ctx.loadExchangeRate();assert.equal(ctx.usdBrl,5.71);assert.equal(ctx.usdBrlSource,"last-binance");
 });

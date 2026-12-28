@@ -715,3 +715,16 @@ a.welcome-portfolio-headline:hover{text-decoration:underline}
 @media(max-width:350px){
   #cpMobileNav>a,#cpMobileNav>button{font-size:9px}
 }
+
+/* Position chart: a compact live financial readout, never over the candles. */
+.operation-chart-metrics[hidden],.operation-chart-estimate-note[hidden]{display:none!important}
+.operation-chart-candle-pnl[hidden]{display:block!important;visibility:hidden}
+.operation-chart-candle-readout{flex:1 1 320px;min-width:0;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.operation-chart-candle-pnl{font-size:10px;line-height:1.4;min-height:1.4em;max-width:100%;font-variant-numeric:tabular-nums}
+.operation-chart-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:0 0 10px}
+.operation-chart-metric{min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--soft);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.operation-chart-metric>span,.operation-chart-metric>small{display:block;color:var(--muted);font-size:10px;font-weight:500;line-height:1.4}
+.operation-chart-metric>strong{display:block;color:var(--ink);font-size:15px;font-weight:800;line-height:1.3;letter-spacing:-.25px;margin:4px 0 2px}
+.operation-chart-estimate-note{margin:7px 0 0;color:var(--muted);font-size:10px;line-height:1.4}
+@media(max-width:1400px){.operation-chart-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.operation-chart-candle-readout{align-items:flex-start}.operation-chart-candle-pnl{min-height:2.8em}.operation-chart-metrics{gap:6px}.operation-chart-metric{padding:8px}.operation-chart-metric>strong{font-size:14px}}

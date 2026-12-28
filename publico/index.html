@@ -879,7 +879,7 @@ select.plan-locked{
 .robot-strategy-tab[data-strategy="avancado"]{border-color:rgba(177,105,255,.48)}
 .robot-strategy-tab[data-strategy="elite"]{border-color:rgba(255,112,112,.48)}
 </style>
-<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261224-3">
+<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261228-1">
 <link rel="stylesheet" href="/css/small-balances.css?v=20261225-1">
 </head>
 
@@ -1094,7 +1094,16 @@ select.plan-locked{
       </div>
       <div class="operation-chart-quote">
         <div class="operation-chart-price" id="operationChartPrice">—</div>
-        <div class="operation-chart-ohlc" id="operationChartOHLC" aria-label="Dados do candle">—</div>
+        <div class="operation-chart-candle-readout">
+          <div class="operation-chart-ohlc" id="operationChartOHLC" aria-label="Dados do candle">—</div>
+          <div class="operation-chart-candle-pnl" id="operationChartCandlePnl" hidden></div>
+        </div>
+      </div>
+      <div class="operation-chart-metrics" id="operationChartMetrics" aria-label="Resumo financeiro da posição" hidden>
+        <div class="operation-chart-metric"><span>Resultado em aberto</span><strong id="operationMetricPnl">—</strong><small id="operationMetricPnlDetail">—</small></div>
+        <div class="operation-chart-metric"><span>Valor atual da posição</span><strong id="operationMetricValue">—</strong><small id="operationMetricValueDetail">—</small></div>
+        <div class="operation-chart-metric"><span id="operationMetricEntryLabel">Distância da entrada</span><strong id="operationMetricEntry">—</strong><small id="operationMetricEntryDetail">—</small></div>
+        <div class="operation-chart-metric"><span id="operationMetricOrderLabel">P/L na venda mais próxima</span><strong id="operationMetricOrder">—</strong><small id="operationMetricOrderDetail">—</small></div>
       </div>
       <div class="operation-chart-wrap">
         <div id="operationChartTV" class="tv-chart"></div>
@@ -1104,6 +1113,7 @@ select.plan-locked{
         <button type="button" class="operation-chart-retry btn" onclick="retryOperationChart()">Atualizar gráfico</button>
       </div>
       <div class="operation-chart-legend"><span><i class="operation-chart-entry-dot"></i>Entrada</span><span><i class="operation-chart-current-dot"></i>Preço atual</span><span><i class="operation-chart-sell-dot"></i>Ordens de venda</span><span><i class="operation-chart-trigger-dot"></i>Gatilhos de proteção</span><span>Volume</span></div>
+      <p class="operation-chart-estimate-note" id="operationChartEstimateNote" hidden></p>
     </section>
   </div>
 </section>
@@ -1583,6 +1593,7 @@ let accounts=[];
 let selectedAccountId=localStorage.getItem("selected_binance_account")||"";
 let selectedAccountData=null;
 let usdBrl=0;
+let usdBrlSource="unavailable";
 let refreshTimer=null;
 let operationRealtimeTimer=null;
 let robotLogTimer=null;
@@ -1924,15 +1935,18 @@ async function loadSubscription(){
 async function loadExchangeRate(){
   try{
     const r=await fetch("https://api.binance.com/api/v3/ticker/price?symbol=USDTBRL");
-    if(r.ok){const d=await r.json();usdBrl=Number(d.price||0)}
+    if(r.ok){const d=await r.json(),rate=Number(d.price);if(Number.isFinite(rate)&&rate>0){usdBrl=rate;usdBrlSource="binance";return;}}
   }catch(e){}
-  if(!usdBrl){
-    try{
-      const r=await fetch("https://api.frankfurter.app/latest?from=USD&to=BRL");
-      if(r.ok){const d=await r.json();usdBrl=Number(d.rates?.BRL||0)}
-    }catch(e){}
-  }
-  if(!usdBrl) usdBrl=5.40;
+  // Preserve the previous valid USDT quote when the service is temporarily unavailable.
+  if(usdBrlSource==="binance"){usdBrlSource="last-binance";return;}
+  if(usdBrlSource==="last-binance")return;
+  try{
+    const r=await fetch("https://api.frankfurter.app/latest?from=USD&to=BRL");
+    if(r.ok){const d=await r.json(),rate=Number(d.rates?.BRL);if(Number.isFinite(rate)&&rate>0){usdBrl=rate;usdBrlSource="usd-reference";return;}}
+  }catch(e){}
+  if(usdBrlSource==="usd-reference"){usdBrlSource="last-usd-reference";return;}
+  // Legacy dashboard fallback is kept, but the chart does not label it as a real quote.
+  if(!usdBrl){usdBrl=5.40;usdBrlSource="fallback";}
 }
 
 function updateCurrencyDisplays(usdt,pnl,available){
@@ -2853,6 +2867,7 @@ function clearOperationChart(){
   if(title)title.textContent="Gráfico da posição";
   if(price)price.textContent="—";
   if(ohlc)ohlc.textContent="—";
+  clearOperationChartMetrics();
   operationChartStatus("Aguardando confirmação da posição na Binance...");
 }
 function resetOperationAccount(account){
@@ -2883,18 +2898,114 @@ function formatChartQuote(value,state){
   const decimals=state?.priceFormat?.precision;
   return n.toLocaleString("en-US",{useGrouping:false,minimumFractionDigits:Number.isInteger(decimals)?decimals:2,maximumFractionDigits:Number.isInteger(decimals)?decimals:18});
 }
+function operationChartNumber(value){
+  if(value===null||value===undefined||value===""||typeof value==="boolean")return null;
+  const n=Number(value);return Number.isFinite(n)?n:null;
+}
+function operationChartFinancials(op,price){
+  const entry=operationChartNumber(op?.robotEntryPrice)>0?Number(op.robotEntryPrice):operationChartNumber(op?.averageEntry);
+  const qty=operationChartNumber(op?.totalQuantity),mark=operationChartNumber(price);
+  const value=qty>0&&mark>0?qty*mark:null;
+  const cost=entry>0&&qty>0?entry*qty:null;
+  const pnl=cost>0&&value!==null?value-cost:null;
+  const roi=pnl!==null?100*pnl/cost:null;
+  const toEntry=entry>0&&mark>0?100*(entry/mark-1):null;
+  const clean=n=>Number.isFinite(n)?n:null;
+  return {entry:entry>0?entry:null,qty:qty>0?qty:null,value:clean(value),cost:clean(cost),pnl:clean(pnl),roi:clean(roi),toEntry:clean(toEntry)};
+}
+function operationChartSale(op,price,f){
+  if(!(price>0))return null;
+  // Only explicit limit sales (or a recorded robot target), not stop triggers or unknown market executions.
+  const candidates=(Array.isArray(op?.sellOrders)?op.sellOrders:[]).filter(o=>{
+    const limit=operationChartNumber(o?.price);
+    return limit>0&&!(Number(o.stopPrice)>0||Number(o.trailingDelta)>0)&&
+      (o.robotTarget===true||(["LIMIT","LIMIT_MAKER"].includes(String(o.type).toUpperCase())&&["NEW","PARTIALLY_FILLED"].includes(String(o.status).toUpperCase())));
+  }).map(o=>({o,limit:Number(o.price),distance:100*(Number(o.price)/price-1)}))
+    .filter(x=>Number.isFinite(x.distance)).sort((a,b)=>Math.abs(a.distance)-Math.abs(b.distance)||a.limit-b.limit);
+  if(!candidates.length)return null;
+  const {o,limit,distance}=candidates[0];
+  const original=operationChartNumber(o.origQty),executed=operationChartNumber(o.executedQty);
+  const remaining=original>0&&executed!==null&&executed>=0&&executed<original?original-executed:null;
+  const validQty=remaining>0&&f.qty>0&&remaining<=f.qty*(1+1e-9);
+  const pnl=validQty&&f.entry>0?(limit-f.entry)*remaining:null;
+  const roi=validQty&&f.entry>0?100*(limit/f.entry-1):null;
+  return {limit,distance,pnl:Number.isFinite(pnl)?pnl:null,roi:Number.isFinite(roi)?roi:null,robot:o.robotTarget===true,partial:validQty&&remaining<f.qty*(1-1e-8)};
+}
+function operationChartFx(){
+  return Number.isFinite(usdBrl)&&usdBrl>0&&["binance","last-binance","usd-reference","last-usd-reference"].includes(usdBrlSource)?usdBrl:null;
+}
+function operationChartMoney(value,currency,signed=false,precise=false){
+  if(!Number.isFinite(value))return "—";
+  const rate=currency==="BRL"?operationChartFx():1;
+  if(rate===null)return "—";
+  const amount=value*rate;
+  if(!Number.isFinite(amount))return "—";
+  const abs=Math.abs(amount),digits=precise&&abs>0&&abs<1?Math.min(18,Math.max(2,Math.ceil(-Math.log10(abs))+4)):2;
+  const sign=amount<0?"−":signed&&amount>0?"+":"";
+  const prefix=currency==="BRL"?"R$ ":"";
+  const suffix=currency==="BRL"?"":" USDT";
+  const threshold=10**(-digits);
+  if(abs>0&&abs<threshold/2)return sign+"< "+prefix+threshold.toLocaleString("pt-BR",{minimumFractionDigits:digits,maximumFractionDigits:digits})+suffix;
+  return sign+prefix+abs.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:digits})+suffix;
+}
+function operationChartPct(value){
+  if(!Number.isFinite(value))return "—";
+  const sign=value<0?"−":value>0?"+":"",abs=Math.abs(value);
+  if(abs>0&&abs<.005)return sign+"< 0,01%";
+  return sign+abs.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})+"%";
+}
+function operationChartTone(value){return !Number.isFinite(value)||value===0?"pnl-neutral":value>0?"pnl-positive":"pnl-negative";}
+function operationChartText(id,value,tone){
+  const el=document.getElementById(id);if(el){el.textContent=value;if(tone!==undefined)el.className=tone;}
+}
+function clearOperationChartMetrics(){
+  for(const id of ["operationChartMetrics","operationChartEstimateNote","operationChartCandlePnl"]){
+    const el=document.getElementById(id);if(el){el.hidden=true;if(id!=="operationChartMetrics")el.textContent="";}
+  }
+}
+function renderOperationChartMetrics(state,price){
+  const box=document.getElementById("operationChartMetrics"),note=document.getElementById("operationChartEstimateNote");
+  if(!box)return;
+  const f=operationChartFinancials(state.op,price),sale=operationChartSale(state.op,price,f);
+  const fx=operationChartFx(),cash=(n,signed=false)=>operationChartMoney(n,"BRL",signed),usdt=(n,signed=false)=>operationChartMoney(n,"USDT",signed);
+  const main=(n,signed=false)=>fx?cash(n,signed):usdt(n,signed);
+  const extra=(n,signed=false)=>fx?usdt(n,signed):"R$ indisponível";
+  operationChartText("operationMetricPnl",main(f.pnl,true),operationChartTone(f.pnl));
+  operationChartText("operationMetricPnlDetail",operationChartPct(f.roi)+" · "+extra(f.pnl,true),operationChartTone(f.pnl));
+  operationChartText("operationMetricValue",main(f.value));
+  operationChartText("operationMetricValueDetail",extra(f.value)+(f.cost!==null?" · Custo "+main(f.cost):""));
+  const below=f.toEntry>0;
+  operationChartText("operationMetricEntryLabel",below?"Para voltar à entrada":"Distância da entrada");
+  operationChartText("operationMetricEntry",operationChartPct(below?f.toEntry:f.roi),below?"pnl-negative":operationChartTone(f.roi));
+  operationChartText("operationMetricEntryDetail",f.entry!==null?"Entrada "+formatChartQuote(f.entry,state)+" USDT"+(below?" · alta necessária":""):"Custo de entrada indisponível");
+  operationChartText("operationMetricOrderLabel",sale?.robot?"P/L no alvo do robô":"P/L na venda mais próxima");
+  operationChartText("operationMetricOrder",sale?main(sale.pnl,true):"—",operationChartTone(sale?.pnl));
+  operationChartText("operationMetricOrderDetail",sale?(sale.roi!==null?operationChartPct(sale.roi)+(sale.partial?" do lote · ":" · "):"")+formatChartQuote(sale.limit,state)+" USDT · "+operationChartPct(sale.distance)+" do atual":(state.op?.sellOrders?.length?"Sem limite elegível para estimativa":"Sem ordem de venda"));
+  box.hidden=false;
+  if(note){
+    const fxLabel=fx?(["binance","last-binance"].includes(usdBrlSource)?"USDT/BRL":"Referência USD/BRL")+(usdBrlSource.startsWith("last-")?" (última cotação)":"")+" "+fx.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:4}):"Câmbio BRL indisponível";
+    note.textContent="Valores brutos estimados, antes de taxas e deslizamento. Venda: somente o lote restante ao preço limite, se executado. "+fxLabel+".";
+    note.hidden=false;
+  }
+}
 function updateOperationOHLC(state,candle,volume){
   const el=document.getElementById("operationChartOHLC");if(!el||!candle)return;
   const quote=n=>formatChartQuote(n,state);
   const volumeText=Number.isFinite(volume)?volume.toLocaleString("pt-BR",{notation:"compact",maximumFractionDigits:2}):"—";
   el.innerHTML=`<span>Abertura <b>${quote(candle.open)}</b></span><span>Máx. <b>${quote(candle.high)}</b></span><span>Mín. <b>${quote(candle.low)}</b></span><span>Fechamento <b>${quote(candle.close)}</b></span><span>Vol <b>${escapeHtml(volumeText)}</b></span>`;
+  const hover=document.getElementById("operationChartCandlePnl");
+  if(hover){
+    const f=operationChartFinancials(state.op,candle.close);
+    hover.hidden=!state.crosshairActive||f.pnl===null;
+    hover.textContent=hover.hidden?"":"Neste fechamento: "+operationChartMoney(f.pnl,operationChartFx()?"BRL":"USDT",true)+" · "+operationChartPct(f.roi)+" (posição atual)";
+    hover.className="operation-chart-candle-pnl "+operationChartTone(f.pnl);
+  }
 }
 function setOperationPriceHeader(state,price){
   const el=document.getElementById("operationChartPrice");if(!el)return;
-  const entry=Number(state.op?.robotEntryPrice||state.op?.averageEntry||0),qty=Number(state.op?.totalQuantity||0);
-  const pnl=entry>0&&qty>0&&price>0?(price-entry)*qty:null;
-  const pct=pnl!==null?(price/entry-1)*100:null;
-  el.innerHTML=`${escapeHtml(formatChartQuote(price,state))} <small class="operation-chart-currency">USDT</small>${pnl!==null?`<small class="${pnl>0?"pnl-positive":pnl<0?"pnl-negative":"pnl-neutral"}">P/L estimado ${escapeHtml(moneyUSDT(pnl))} · ${escapeHtml(moneyBRL(pnl*(Number(usdBrl)||0)))} · ${escapeHtml(percent(pct))}</small>`:""}`;
+  const unitBrl=operationChartMoney(operationChartNumber(price)>0?Number(price):null,"BRL",false,true);
+  el.innerHTML=`${escapeHtml(formatChartQuote(price,state))} <small class="operation-chart-currency">USDT</small><small>${escapeHtml(unitBrl==="—"?"Câmbio BRL indisponível":unitBrl+" por unidade")}</small>`;
+  renderOperationChartMetrics(state,price);
 }
 function syncOperationPriceLines(state,price){
   if(!currentOperationChart(state)||!operationTVChart?.candles)return;
@@ -2902,7 +3013,10 @@ function syncOperationPriceLines(state,price){
   const entry=Number(op.robotEntryPrice||op.averageEntry||0);
   const specs=new Map();
   if(entry>0)specs.set("entry",{price:entry,title:op.robotEntryPrice>0?"COMPRA":"ENTRADA MÉDIA",color:"#15966c",lineStyle:2});
-  if(price>0)specs.set("current",{price,title:"ATUAL",color:"#d6a31c",lineStyle:0});
+  if(price>0){
+    const roi=operationChartFinancials(op,price).roi;
+    specs.set("current",{price,title:"ATUAL"+(roi===null?"":" "+operationChartPct(roi)),color:"#d6a31c",lineStyle:0});
+  }
   for(const [i,order] of (Array.isArray(op.sellOrders)?op.sellOrders:[]).entries()){
     const key=String(order.orderId||i);
     const limit=Number(order.price||0),trigger=Number(order.stopPrice||0);
@@ -2952,6 +3066,7 @@ function updateOperationChartLive(op){
   const price=state.lastCandle?.close||Number(op.currentPrice||0);
   syncOperationPriceLines(state,price);
   setOperationPriceHeader(state,price);
+  if(state.crosshairActive&&state.hoverCandle)updateOperationOHLC(state,state.hoverCandle,state.hoverVolume);
 }
 function changeOperationChartInterval(interval){
   if(!OPERATION_INTERVALS.includes(String(interval)))return;
@@ -3058,6 +3173,7 @@ async function loadOpenOperationChart(symbol,force=false){
   if(title)title.textContent=cleanSymbol.replace(/USDT$/," / USDT");
   if(price)price.textContent="—";
   if(ohlc)ohlc.textContent="—";
+  clearOperationChartMetrics();
   operationChartStatus("Carregando candles reais da Binance…");
   void refreshPositionMarketVariations();
   try{
@@ -3079,6 +3195,7 @@ async function loadOpenOperationChart(symbol,force=false){
       const candle=param?.seriesData?.get(operationTVChart.candles);
       const volume=param?.seriesData?.get(operationTVChart.volume)?.value;
       state.crosshairActive=!!candle;
+      state.hoverCandle=candle||null;state.hoverVolume=volume;
       updateOperationOHLC(state,candle||state.lastCandle,candle?volume:state.lastVolume);
     });
     // Show a comfortable recent view on desktop and mobile; fit button reveals all 300.

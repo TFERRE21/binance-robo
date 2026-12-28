@@ -285,7 +285,7 @@ function mostrarErro(msg){
   clearTimeout(window.__err);
   window.__err=setTimeout(()=>notice.style.display="none",5000);
 }
-function logout(){
+function logout(){const saved=localStorage.getItem("token");if(saved)void fetch("/api/auth/security/logout",{method:"POST",headers:{Authorization:"Bearer "+saved},keepalive:true}).catch(()=>{});
   localStorage.removeItem("token");
   localStorage.removeItem("authToken");
   localStorage.removeItem("accessToken");

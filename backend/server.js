@@ -627,6 +627,7 @@ app.post("/api/support/tickets/:id/messages", authMiddleware, requireActiveSuppo
 // ROTAS PRINCIPAIS
 // =========================================================
 app.use(["/api/binance", "/api/panel", "/api/robot"], authMiddleware);
+app.use("/api/auth/security", require("./routes/accountSecurity"));
 app.use("/api/auth", authRoutes);
 app.use("/api/binance", binanceRoutes);
 app.use("/api/exchange-platform", require("./routes/exchangePlatform"));

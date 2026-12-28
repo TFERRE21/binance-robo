@@ -1,0 +1,65 @@
+(function(){
+  const $=id=>document.getElementById(id), root=$('accountSecurity');
+  if(!root)return;
+  const path='/api/auth/security';let busy=false,loaded=false,enabled=false,configured=false,legacy=true;
+  const status=(text,error=false)=>{$('cpSecurityStatus').textContent=text;$('cpSecurityStatus').classList.toggle('pnl-negative',error);};
+  const node=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el;};
+  const when=v=>v?new Date(v).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'—';
+  async function call(url='',options={}){
+    const r=await fetch(path+url,{...options,headers:{Authorization:'Bearer '+localStorage.getItem('token'),'Content-Type':'application/json'},cache:'no-store'});
+    const d=await r.json().catch(()=>({}));if(!r.ok||!d.success)throw Error(d.message||'Não foi possível consultar a segurança.');return d;
+  }
+  function controls(){
+    $('cpMfaSetup').hidden=enabled||legacy||configured;
+    $('cpMfaDisable').hidden=!enabled||legacy;
+    $('cpMfaRecovery').hidden=!enabled||legacy;
+    $('cpMfaFinish').hidden=!configured;
+    $('cpSecurityPasswordBox').hidden=legacy;
+    $('cpSecurityCodeBox').hidden=legacy||(!enabled&&!configured);
+    $('cpSecurityRevokeOthers').disabled=busy||legacy;
+    root.querySelectorAll('button[data-security-action]').forEach(b=>b.disabled=busy||!loaded);
+  }
+  function render(data){
+    enabled=data.enabled;legacy=data.legacy;loaded=true;
+    $('cpMfaBadge').textContent=enabled?'2FA ativado':'2FA desativado';
+    $('cpMfaBadge').classList.toggle('cp-security-enabled',enabled);
+    $('cpMfaRecoveryCount').textContent=enabled?data.recoveryRemaining+' códigos de recuperação restantes.':'Proteja o login com um código temporário do aplicativo autenticador.';
+    $('cpSecurityLegacy').hidden=!legacy;
+    const list=$('cpSecuritySessions');list.replaceChildren();
+    if(!data.sessions.length)list.append(node('p','Nenhuma sessão nova registrada.'));
+    for(const session of data.sessions){
+      const card=node('div','');card.className='cp-security-session';
+      const info=node('div','');info.append(node('strong',session.device+(session.current?' · Este aparelho':'')),node('small','Última atividade: '+when(session.last_seen)+' · Expira: '+when(session.expires_at)));card.append(info);
+      if(!session.current){const b=node('button','Encerrar');b.type='button';b.className='btn';b.addEventListener('click',()=>{if(confirm('Encerrar este acesso? Os robôs não serão desligados.'))work(async()=>{await call('/sessions/'+encodeURIComponent(session.id),{method:'DELETE'});render(await call());status('Sessão encerrada.');});});card.append(b);}
+      list.append(card);
+    }
+    controls();
+  }
+  async function work(fn){
+    if(busy)return;busy=true;controls();status('Processando…');
+    try{await fn();}catch(e){status(e.message,true);}
+    finally{busy=false;controls();}
+  }
+  const post=(url,body={})=>call(url,{method:'POST',body:JSON.stringify(body)});
+  const creds=()=>({password:$('cpSecurityPassword').value,code:$('cpSecurityCode').value.trim()});
+  const clear=()=>{$('cpSecurityPassword').value='';$('cpSecurityCode').value='';};
+  $('cpSecurityRefresh').addEventListener('click',()=>work(async()=>{render(await call());status('Atualizado.');}));
+  $('cpMfaSetup').addEventListener('click',()=>work(async()=>{
+    const d=await post('/setup',creds());$('cpMfaSecret').textContent=d.secret;$('cpMfaInstructions').hidden=false;configured=true;status('Cadastre a chave no autenticador e confirme o código.');controls();
+  }));
+  $('cpMfaFinish').addEventListener('click',()=>work(async()=>{
+    const d=await post('/enable',creds());configured=false;enabled=true;$('cpMfaSecret').textContent='';$('cpMfaInstructions').hidden=true;clear();
+    $('cpRecoveryCodes').replaceChildren(...d.codes.map(c=>node('li',c)));$('cpRecoveryBox').hidden=false;controls();
+    status('2FA ativo. Guarde os códigos antes de sair desta página.');try{render(await call());}catch(_){}
+  }));
+  $('cpRecoveryDone').addEventListener('click',()=>{if(confirm('Você guardou os códigos em local seguro? Eles não serão exibidos novamente.')){$('cpRecoveryCodes').replaceChildren();$('cpRecoveryBox').hidden=true;}});
+  $('cpMfaRecovery').addEventListener('click',()=>{if(confirm('Gerar novos códigos? Os códigos antigos deixarão de funcionar.'))work(async()=>{
+    const d=await post('/recovery-codes',creds());clear();$('cpRecoveryCodes').replaceChildren(...d.codes.map(c=>node('li',c)));$('cpRecoveryBox').hidden=false;
+    status('Novos códigos gerados. Guarde-os em local seguro.');try{render(await call());}catch(_){}
+  });});
+  $('cpMfaDisable').addEventListener('click',()=>{if(confirm('Desativar a proteção em duas etapas? Outros acessos serão encerrados.'))work(async()=>{await post('/disable',creds());clear();enabled=false;configured=false;$('cpRecoveryBox').hidden=true;$('cpRecoveryCodes').replaceChildren();render(await call());status('2FA desativado.');});});
+  $('cpSecurityRevokeOthers').addEventListener('click',()=>{if(confirm('Encerrar todos os outros acessos, inclusive sessões antigas? Os robôs continuarão funcionando.'))work(async()=>{await post('/revoke-others');render(await call());status('Outras sessões encerradas.');});});
+  controls();root.querySelectorAll('button[data-security-action]').forEach(b=>b.disabled=true);$('cpSecurityRevokeOthers').disabled=true;
+  function load(){if(!loaded)work(async()=>{render(await call());status('Atualizado.');});}
+  if('IntersectionObserver' in window)new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting))load();}).observe(root);else load();
+})();

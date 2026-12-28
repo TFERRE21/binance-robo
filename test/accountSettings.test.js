@@ -42,7 +42,7 @@ test("notification and inbox anchors are nested under the account section and ol
  const start=page.indexOf('<section id="accountPhoneCard"'),end=page.indexOf("</main>",start);
  const account=page.slice(start,end);
  assert.match(account,/<section id="notificationsCard"/);assert.match(account,/<section class="cp-inbox" id="notificationInbox"/);
- assert.match(page,/href="#accountPhoneCard" data-nav="accountPhoneCard"/);
+ assert.match(page,/href="\/index\.html\?pagina=conta" data-nav="accountPhoneCard"/);
  assert.match(page,/account-settings\.js\?v=/);
 });
 test("account preferences cannot be overwritten until read succeeds; retry and explicit save use the authenticated data",async()=>{

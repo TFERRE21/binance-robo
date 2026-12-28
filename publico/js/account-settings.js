@@ -253,12 +253,13 @@
     inboxLoading=(async()=>{
       const status=document.getElementById("cpInboxStatus");
       try{
-        const r=await notificationApi("/api/notifications/inbox"),d=await r.json();
+        const countOnly=!!window.cpDashboardPage&&window.cpDashboardPage!=="conta";
+        const r=await notificationApi("/api/notifications/inbox"+(countOnly?"?countOnly=1":"")),d=await r.json();
         if(!r.ok||!d.success||!Array.isArray(d.items))throw Error(d.message||"Histórico indisponível.");
         inboxItems=d.items;inboxUnread=Math.max(0,Number(d.unread)||0);inboxLoaded=true;inboxStale=false;
         document.querySelectorAll(".cp-unread").forEach(el=>{el.textContent=inboxUnread>99?"99+":String(inboxUnread);el.hidden=!inboxUnread;});
         document.getElementById("cpInboxRead").disabled=!inboxUnread;
-        renderInbox();
+        if(!countOnly)renderInbox();
       }catch(e){
         inboxStale=true;
         if(inboxLoaded)renderInbox();
@@ -291,6 +292,7 @@
     if(initialized)return;initialized=true;
     const top=document.getElementById("notificationsTopButton");
     if(top)top.addEventListener("click",()=>{
+      if(window.cpDashboardPage&&window.cpDashboardPage!=="conta"){window.cpOpenDashboardPage("conta","notificationInbox");return;}
       if(location.hash==="#notificationInbox")document.getElementById("notificationInbox").scrollIntoView({behavior:"smooth",block:"start"});
       else location.hash="notificationInbox";
     });
@@ -322,9 +324,10 @@
     for(const id of prefIds)document.getElementById(id).addEventListener("change",()=>notificationMessage("Alterações pendentes. Salve as preferências.",""));
     document.getElementById("cpInboxSearch").addEventListener("input",()=>renderInbox(true));
     for(const id of ["cpInboxKind","cpInboxOnlyUnread"])document.getElementById(id).addEventListener("change",()=>renderInbox(true));
-    loadCriptoProNotifications();
-    refreshDeviceStatus();refreshInbox();
-    document.addEventListener("visibilitychange",()=>{if(!document.hidden){refreshDeviceStatus();refreshInbox();}});
+    const accountPage=!window.cpDashboardPage||window.cpDashboardPage==="conta";
+    if(accountPage){loadCriptoProNotifications();refreshDeviceStatus();}
+    refreshInbox();
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden){if(accountPage)refreshDeviceStatus();refreshInbox();}});
     setInterval(()=>{if(!document.hidden)refreshInbox();},30000);
   }
 
@@ -355,6 +358,7 @@
     const el=byId("accountPhoneMessage");el.textContent=text||"";el.className="message"+(type?" "+type:"");
   }
   async function loadAccountPhone(){
+    if(window.cpDashboardPage&&window.cpDashboardPage!=="conta")return;
     if(busy)return;
     loaded=false;setBusy(true);byId("reloadAccountPhone").hidden=true;
     try{

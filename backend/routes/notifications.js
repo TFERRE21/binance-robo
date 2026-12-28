@@ -111,7 +111,7 @@ router.post("/channels/test",authMiddleware,async(req,res)=>{
 });
 
 router.get("/inbox",authMiddleware,async(req,res)=>{
-  try{await notifications.ensureSchema();return res.json({success:true,...await inbox.list(req.user.id)});}
+  try{await notifications.ensureSchema();return res.json({success:true,...await inbox.list(req.user.id,req.query.countOnly==="1")});}
   catch(_){return res.status(503).json({success:false,message:"Histórico indisponível. Tente novamente."});}
 });
 router.post("/inbox/read",authMiddleware,async(req,res)=>{

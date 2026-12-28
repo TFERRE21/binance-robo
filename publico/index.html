@@ -4,6 +4,7 @@
 <!-- CRIPTOPRO BUILD 2026-10-06-BRL01 -->
 <meta charset="UTF-8">
 <script>if(location.hash==="#spotMarketSection")location.replace("/mercado.html");</script>
+<script src="/js/dashboard-pages.js?v=20261228-1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" href="/icons/criptopro-192.png">
@@ -12,7 +13,7 @@
 <link rel="stylesheet" href="/css/app-install.css?v=20261216-2">
 <script defer src="/js/app-install.js?v=20261216-2"></script>
 <script defer src="/js/mobile-dashboard.js?v=20261216-2"></script>
-<script defer src="/js/insights.js?v=20261220-4"></script>
+<script defer src="/js/insights.js?v=20261228-2"></script>
 <script defer src="/js/exchange-manager.js?v=20261220-5"></script>
 <script defer src="/js/manual-spot-orders.js?v=20261225-4"></script>
 <title>CriptoPro — Automação Binance e Criptomoedas</title>
@@ -879,7 +880,7 @@ select.plan-locked{
 .robot-strategy-tab[data-strategy="avancado"]{border-color:rgba(177,105,255,.48)}
 .robot-strategy-tab[data-strategy="elite"]{border-color:rgba(255,112,112,.48)}
 </style>
-<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261228-2">
+<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261228-4">
 <link rel="stylesheet" href="/css/small-balances.css?v=20261225-1">
 </head>
 
@@ -889,14 +890,16 @@ select.plan-locked{
   <button type="button" data-install-app>Instalar app</button>
   <div class="header-right" id="cpMobileMenu">
     <div class="cp-more-links">
-      <a href="#dashboardAccount" data-nav="dashboardAccount">Minhas APIs</a>
-      <a href="#cpInsights" data-nav="cpInsights">Carteira e desempenho</a>
-      <a href="#quickRobotPanel" data-nav="quickRobotPanel">Operações rápidas</a>
+      <a href="/index.html?pagina=apis" data-nav="dashboardAccount">Minhas APIs</a>
+      <a href="/index.html?pagina=saude" data-nav="cpRobotHealth">Saúde operacional</a>
+      <a href="/index.html?pagina=carteira" data-nav="cpInsights">Carteira e desempenho</a>
+      <a href="/index.html?pagina=rapidas" data-nav="quickRobotPanel">Operações rápidas</a>
       <a href="/mercado.html">Mercado</a>
       <a href="/grid-spot.html">Grid Spot</a>
-      <a href="#dashboardResources" data-nav="dashboardResources">Recursos e relatórios</a>
-      <a href="#smallBalancesCard" data-nav="smallBalancesCard">Pequenos saldos</a>
-      <a href="#accountPhoneCard" data-nav="accountPhoneCard">Minha conta</a>
+      <a href="/index.html?pagina=relatorios" data-nav="dashboardResources">Recursos e relatórios</a>
+      <a href="/index.html?pagina=saldos" data-nav="smallBalancesCard">Pequenos saldos</a>
+      <a href="/index.html?pagina=noticias" data-nav="dashboardNews">Notícias</a>
+      <a href="/index.html?pagina=conta" data-nav="accountPhoneCard">Minha conta</a>
     </div>
     <div class="status"><span class="status-dot"></span>ONLINE</div>
     <button class="top-btn" onclick="voltarPlanos()">Planos</button>
@@ -912,26 +915,27 @@ select.plan-locked{
   </div>
 </header>
 <nav id="cpMobileNav" aria-label="Atalhos do aplicativo">
-  <a href="#dashboardOverview" data-nav="dashboardOverview"><span aria-hidden="true">⌂</span>Início</a>
-  <a href="#robotControlCard" data-nav="robotControlCard"><span aria-hidden="true">◉</span>Robôs</a>
-  <a href="#operationSection" data-nav="operationSection"><span aria-hidden="true">↗</span>Operações</a>
+  <a href="/index.html" data-nav="dashboardOverview"><span aria-hidden="true">⌂</span>Início</a>
+  <a href="/index.html?pagina=robos" data-nav="robotControlCard"><span aria-hidden="true">◉</span>Robôs</a>
+  <a href="/index.html?pagina=posicoes" data-nav="operationSection"><span aria-hidden="true">↗</span>Operações</a>
   <a href="/mercado.html"><span aria-hidden="true">⌁</span>Mercado</a>
-  <a href="#accountPhoneCard" data-nav="accountPhoneCard"><span aria-hidden="true">⚙</span>Conta <b class="cp-unread" hidden></b></a>
+  <a href="/index.html?pagina=conta" data-nav="accountPhoneCard"><span aria-hidden="true">⚙</span>Conta <b class="cp-unread" hidden></b></a>
   <button type="button" id="cpMobileMore" aria-expanded="false" aria-controls="cpMobileMenu"><span aria-hidden="true">☰</span>Mais</button>
 </nav>
 
 <div class="layout">
 <main class="main">
-<section class="welcome welcome-with-news" id="dashboardOverview">
+<header class="cp-page-title" data-cp-pages="apis"><h1 id="cpPageTitle">CriptoPro</h1></header>
+<section class="welcome welcome-with-news" id="dashboardOverview" data-cp-pages="overview">
   <div class="welcome-intro">
     <h1 id="welcomeTitle">Olá!</h1>
-    <p id="welcomeText">Acompanhe sua carteira e controle seus robôs em um só lugar.</p>
+    <p id="welcomeText">Resumo financeiro da conta selecionada.</p>
   </div>
 
-  <section class="welcome-news" aria-labelledby="welcomeNewsTitle">
+  <section class="welcome-news" data-cp-pages="noticias" aria-labelledby="welcomeNewsTitle">
     <div class="welcome-news-head">
       <h2 id="welcomeNewsTitle">Sentimento das notícias</h2>
-      <a href="#dashboardNews" class="welcome-news-link" aria-label="Ver Jornal CriptoPro completo">Ver Jornal ↗</a>
+      <a href="/index.html?pagina=noticias" class="welcome-news-link" aria-label="Ver Jornal CriptoPro completo">Ver Jornal ↗</a>
     </div>
     <div id="welcomeNewsContent" class="welcome-news-content" aria-live="polite" aria-atomic="true">
       <div class="welcome-news-loading">Consultando as notícias…</div>
@@ -942,23 +946,26 @@ select.plan-locked{
     </div>
   </section>
 
-  <div class="plan-badge">
+  <div class="plan-badge" data-cp-pages="apis">
     <span id="planNameText">PREMIUM</span>
     <small id="planLimitsText">3 contas Binance · 3 operações simultâneas</small>
     <small id="planValidity">Validade: carregando...</small>
   </div>
 </section>
-<nav class="mobile-section-nav" aria-label="Navegação do painel"><a href="#dashboardOverview" data-nav="dashboardOverview"><span class="nav-dot">⌂</span>Visão geral</a>
-<a href="#robotControlCard" data-nav="robotControlCard"><span class="nav-dot">◉</span>Meus robôs</a>
-<a href="#cpInsights" data-nav="cpInsights"><span class="nav-dot">▤</span>Carteira e desempenho</a>
-<a href="#operationSection" data-nav="operationSection"><span class="nav-dot">↗</span>Posições abertas</a>
-<a href="#quickRobotPanel" data-nav="quickRobotPanel"><span class="nav-dot">ϟ</span>Operações rápidas</a>
+<nav class="mobile-section-nav" aria-label="Navegação do painel"><a href="/index.html" data-nav="dashboardOverview"><span class="nav-dot">⌂</span>Visão geral</a>
+<a href="/index.html?pagina=robos" data-nav="robotControlCard"><span class="nav-dot">◉</span>Meus robôs</a>
+<a href="/index.html?pagina=saude" data-nav="cpRobotHealth"><span class="nav-dot">◉</span>Saúde operacional</a>
+<a href="/index.html?pagina=carteira" data-nav="cpInsights"><span class="nav-dot">▤</span>Carteira e desempenho</a>
+<a href="/index.html?pagina=posicoes" data-nav="operationSection"><span class="nav-dot">↗</span>Posições abertas</a>
+<a href="/index.html?pagina=rapidas" data-nav="quickRobotPanel"><span class="nav-dot">ϟ</span>Operações rápidas</a>
 <a href="/mercado.html"><span class="nav-dot">⌁</span>Mercado</a>
 <a href="/grid-spot.html"><span class="nav-dot">▦</span>Grid Spot</a>
-<a href="#dashboardResources" data-nav="dashboardResources"><span class="nav-dot">▤</span>Recursos e relatórios</a>
-<a href="#smallBalancesCard" data-nav="smallBalancesCard"><span class="nav-dot">◈</span>Pequenos saldos</a>
-<a href="#accountPhoneCard" data-nav="accountPhoneCard"><span class="nav-dot">⚙</span>Minha conta</a></nav>
-<section class="api-selector account-panel" id="dashboardAccount">
+<a href="/index.html?pagina=relatorios" data-nav="dashboardResources"><span class="nav-dot">▤</span>Recursos e relatórios</a>
+<a href="/index.html?pagina=saldos" data-nav="smallBalancesCard"><span class="nav-dot">◈</span>Pequenos saldos</a>
+<a href="/index.html?pagina=apis" data-nav="dashboardAccount"><span class="nav-dot">⌘</span>Minhas APIs</a>
+<a href="/index.html?pagina=noticias" data-nav="dashboardNews"><span class="nav-dot">▤</span>Notícias</a>
+<a href="/index.html?pagina=conta" data-nav="accountPhoneCard"><span class="nav-dot">⚙</span>Minha conta</a></nav>
+<section class="api-selector account-panel" id="dashboardAccount" data-cp-pages="overview robos posicoes rapidas saldos relatorios apis noticias">
   <div class="api-selector-top">
     <div class="api-selector-title" id="apiSelectorTitle">API Binance em uso</div>
     <div class="api-selector-help" id="apiSelectorHelp">Selecione qual conta será exibida no painel</div>
@@ -968,30 +975,31 @@ select.plan-locked{
       <option value="">Carregando APIs...</option>
     </select>
     <button class="load-panel-btn" id="loadPanelBtn" onclick="loadPendingAccount()">↻ Carregar painel</button>
-    <button class="secondary-action" id="smallBalancesTopBtn" onclick="document.getElementById('smallBalancesCard')?.scrollIntoView({behavior:'smooth',block:'center'})">Pequenos saldos → USDT</button>
-    <button onclick="openApiModal()" id="manageApiBtn">Gerenciar APIs</button>
+    <button data-cp-pages="apis saldos" class="secondary-action" id="smallBalancesTopBtn" onclick="cpOpenDashboardPage('saldos')">Pequenos saldos → USDT</button>
+    <button onclick="openApiModal()" id="manageApiBtn" data-cp-pages="apis robos posicoes rapidas saldos relatorios">Gerenciar APIs</button>
   </div>
   <div class="selected-account" id="selectedAccountText">Nenhuma API selecionada.</div>
+  <div class="cp-insight-tools" data-cp-pages="apis"><button type="button" class="cp-insight-btn" data-open-exchanges>Gerenciar outras corretoras</button><button type="button" class="cp-insight-btn" onclick="openLearnApi()">Aprender a cadastrar API</button></div>
 </section>
-<section class="stats" aria-label="Resumo da carteira">
+<section class="stats" data-cp-pages="overview" aria-label="Resumo da carteira">
   <div class="stat">
     <div class="stat-label" id="patrimonyLabel">Patrimônio</div>
-    <div class="stat-value" id="totalPatrimonio">US$ 0,00</div>
-    <div class="stat-value-brl" id="totalPatrimonioBRL">R$ 0,00</div>
+    <div class="stat-value" id="totalPatrimonio">—</div>
+    <div class="stat-value-brl" id="totalPatrimonioBRL">—</div>
     <div class="stat-sub" id="patrimonySub">Saldo total da API selecionada</div>
   </div>
 
   <div class="stat">
     <div class="stat-label" id="pnlLabel">P/L aberto</div>
-    <div class="stat-value" id="totalPnl">US$ 0,00</div>
-    <div class="stat-value-brl" id="totalPnlBRL">R$ 0,00</div>
-    <div class="stat-sub" id="pnlPercent">Resultado: 0,00%</div>
+    <div class="stat-value" id="totalPnl">—</div>
+    <div class="stat-value-brl" id="totalPnlBRL">—</div>
+    <div class="stat-sub" id="pnlPercent">Resultado: —</div>
   </div>
 
   <div class="stat">
     <div class="stat-label" id="availableLabel">USDT Spot livre</div>
-    <div class="stat-value" id="availableUSDT">US$ 0,00</div>
-    <div class="stat-value-brl" id="availableBRL">R$ 0,00</div>
+    <div class="stat-value" id="availableUSDT">—</div>
+    <div class="stat-value-brl" id="availableBRL">—</div>
     <div class="stat-sub" id="availableSub">Somente USDT negociável; outros ativos não são saldo de compra.</div>
   </div>
 
@@ -1001,7 +1009,7 @@ select.plan-locked{
     <div class="stat-sub" id="operationsSub">Limite por robô: 3</div>
   </div>
 </section>
-<section class="robot-control-card" id="robotControlCard">
+<section class="robot-control-card" id="robotControlCard" data-cp-pages="robos">
   <div class="dashboard-card-head">
     <div>
       <h2 class="dashboard-heading">Seus robôs</h2>
@@ -1021,35 +1029,49 @@ select.plan-locked{
   </div>
   <div class="robot-multi-list" id="robotSlotsList"><div class="empty-data">Carregando robôs do seu plano...</div></div>
 </section>
-<section class="cp-insight-card" id="cpInsights">
-  <h2>Carteira e desempenho</h2><p class="cp-insight-muted">Todas as APIs da sua conta, desempenho dos robôs Binance e histórico. Consulte os robôs das outras corretoras em Gerenciar APIs.</p>
-  <div class="cp-insight-tabs" role="tablist" aria-label="Análises">
+<section class="cp-insight-card" id="cpRobotHealth" data-cp-pages="saude" aria-labelledby="cpHealthHeading">
+  <div class="cp-security-head"><div><h2 id="cpHealthHeading">Saúde operacional</h2><p class="cp-insight-muted">Monitoramento do motor, registros de posições e necessidades de revisão. Não envia ordens.</p></div><button id="cpHealthRefresh" class="cp-insight-btn" type="button">Atualizar agora</button></div>
+  <div class="cp-insight-grid" id="cpHealthMetrics"></div>
+  <p id="cpHealthStatus" class="cp-insight-status" role="status">Aguardando consulta.</p>
+  <div id="cpHealthRows" class="cp-health-list"></div>
+  <p id="cpHealthConnections" class="cp-insight-muted">Conexão das APIs: consulte a aba Carteira para verificar os saldos e permissões.</p>
+  <p class="cp-insight-muted">Atividade do motor não garante execução ou proteção na corretora. Ordens sem identificador de alvo, erros e registros desatualizados precisam de conferência.</p>
+  <a class="cp-insight-btn" href="/index.html?pagina=posicoes">Ver posições abertas</a>
+</section>
+<section class="cp-insight-card" id="cpInsights" data-cp-pages="carteira relatorios">
+  <h2 id="cpInsightsHeading">Carteira e desempenho</h2><p id="cpInsightsDescription" class="cp-insight-muted">Todas as APIs da sua conta, desempenho dos robôs Binance e histórico. Consulte os robôs das outras corretoras em Gerenciar APIs.</p>
+  <div class="cp-insight-tabs" data-cp-pages="carteira" role="tablist" aria-label="Análises">
     <button type="button" role="tab" aria-selected="true" aria-controls="cp-insight-portfolio" data-insight-tab="portfolio">Carteira</button>
     <button type="button" role="tab" aria-selected="false" aria-controls="cp-insight-performance" data-insight-tab="performance">Desempenho</button>
-    <button type="button" role="tab" aria-selected="false" aria-controls="cp-insight-report" data-insight-tab="report">Relatórios</button>
+    <a class="cp-insight-btn" href="/index.html?pagina=relatorios">Relatórios</a>
   </div>
   <div id="cp-insight-portfolio" role="tabpanel">
     <div class="cp-insight-tools"><button type="button" class="cp-insight-btn" id="cpWalletRefresh">Atualizar saldos</button><button type="button" class="cp-insight-btn" data-open-exchanges>+ Outras corretoras</button><span class="cp-insight-status" id="cpWalletStatus" role="status">Consulte os saldos das corretoras cadastradas.</span></div>
     <div class="cp-insight-grid" id="cpWalletMetrics"></div>
+    <div class="cp-security-head"><h3>Evolução do patrimônio</h3><label for="cpHistoryCurrency">Moeda <select id="cpHistoryCurrency"><option value="totalBrl">R$</option><option value="totalUsdt">USDT</option></select></label></div>
+    <div id="cpHistorySummary" class="cp-insight-grid"></div><canvas id="cpHistoryChart" class="cp-history-chart" aria-label="Gráfico de amostras diárias do patrimônio" role="img" hidden></canvas>
+    <p id="cpHistoryStatus" class="cp-insight-muted" role="status">As amostras começam na primeira consulta completa.</p>
+    <details><summary>Últimas amostras registradas</summary><div id="cpHistoryRows" class="cp-table-wrap"></div></details>
+    <p class="cp-insight-muted">Saldo observado nas mesmas APIs ativas, não rentabilidade. Depósitos, retiradas, mudança de cotação e transferências afetam o saldo. Até 90 dias; sem preencher dias ausentes.</p>
     <h3>APIs e permissões</h3><div class="cp-table-wrap" id="cpAccountTable"></div><div id="cpApiDiagnostics" aria-live="polite"></div>
     <h3>Todos os ativos das contas consultadas</h3><p class="cp-insight-muted">Saldos agrupados por ticker. As contas unificadas podem incluir saldos de margem; o equivalente em USDT é estimado pelas cotações Spot e não inclui P/L de derivativos. Saldos livre/bloqueado podem não ser disponibilizados pela corretora.</p><div class="cp-insight-tools"><input id="cpAssetFilter" type="search" placeholder="Buscar moeda" aria-label="Buscar moeda"><select id="cpAssetAccount" aria-label="Filtrar API"><option value="">Todas as APIs</option></select></div>
     <div class="cp-table-wrap" id="cpAssetTable"></div>
   </div>
   <div id="cp-insight-performance" role="tabpanel" hidden>
-    <div class="cp-insight-tools"><label for="cpPerformanceDays">Período detalhado</label><select id="cpPerformanceDays"><option value="1">24 horas</option><option value="7">7 dias</option><option value="30" selected>30 dias</option><option value="90">90 dias</option></select><button type="button" class="cp-insight-btn" id="cpPerformanceRefresh">Atualizar</button></div>
+    <div class="cp-insight-tools"><label for="cpPerformanceDays">Período detalhado</label><select id="cpPerformanceDays"><option value="1">24 horas</option><option value="7">7 dias</option><option value="30" selected>30 dias</option><option value="90">90 dias</option></select><label for="cpPerformanceFee">Taxa estimada por lado (%)</label><input type="number" id="cpPerformanceFee" min="0" max="2" step="0.01" value="0.10" inputmode="decimal"><button type="button" class="cp-insight-btn" id="cpPerformanceRefresh">Atualizar</button></div>
     <p class="cp-insight-status" id="cpPerformanceStatus" role="status"></p><div id="cpPerformanceMetrics" class="cp-insight-grid"></div>
     <h3>Resultado por robô</h3><div id="cpRobotMetrics" class="cp-table-wrap"></div>
-    <h3>Resultado por dia (horário de Brasília)</h3><div id="cpPerformanceBars"></div>
-    <p class="cp-insight-muted">Somente operações registradas pelo CriptoPro; sem cálculo de taxas, transferências ou rentabilidade líquida. Retorno bruto = resultado sobre custo das operações fechadas com dados válidos.</p>
+    <h3>Resultado bruto por dia (horário de Brasília)</h3><div id="cpPerformanceBars"></div>
+    <p class="cp-insight-muted">Resultados dos robôs Binance registrados pelo CriptoPro. A taxa informada é uma hipótese aplicada sobre compra e venda; não altera nenhuma ordem. Valores líquidos são estimados, não incluem taxas externas não conciliadas nem representam rentabilidade da carteira.</p>
   </div>
   <div id="cp-insight-report" role="tabpanel" hidden>
-    <div class="cp-insight-tools"><label for="cpReportDays">Período</label><select id="cpReportDays"><option value="1">24 horas</option><option value="7">7 dias</option><option value="30" selected>30 dias</option><option value="90">90 dias</option></select><button type="button" class="cp-insight-btn" id="cpReportLoad">Gerar</button><button type="button" class="cp-insight-btn" id="cpReportCsv">Baixar CSV completo</button><button type="button" class="cp-insight-btn" id="cpReportPrint" disabled>Imprimir página / PDF</button></div>
+    <div class="cp-insight-tools"><label for="cpReportDays">Período</label><select id="cpReportDays"><option value="1">24 horas</option><option value="7">7 dias</option><option value="30" selected>30 dias</option><option value="90">90 dias</option></select><label for="cpReportFee">Taxa estimada por lado (%)</label><input type="number" id="cpReportFee" min="0" max="2" step="0.01" value="0.10" inputmode="decimal"><button type="button" class="cp-insight-btn" id="cpReportLoad">Gerar</button><button type="button" class="cp-insight-btn" id="cpReportCsv">Baixar CSV completo</button><button type="button" class="cp-insight-btn" id="cpReportPrint" disabled>Imprimir página / PDF</button></div>
     <p class="cp-insight-status" id="cpReportStatus" role="status"></p><div id="cpReportRows" class="cp-table-wrap"></div>
     <div class="cp-insight-tools"><button type="button" class="cp-insight-btn" id="cpReportPrev" disabled>Anterior</button><button type="button" class="cp-insight-btn" id="cpReportNext" disabled>Próxima</button></div>
-    <p class="cp-insight-muted">Histórico do robô, não extrato contábil da Binance. CSV inclui todo o período (até 20 mil registros); impressão inclui a página atual.</p>
+    <p class="cp-insight-muted">Histórico do robô, não extrato contábil da Binance. A conferência de taxas consulta apenas ordens identificadas, sem negociar. CSV inclui estimativas e todo o período (até 20 mil registros); impressão inclui a página atual.</p>
   </div>
 </section>
-<section class="robot-workspace" aria-label="Acompanhamento dos robôs">
+<section class="robot-workspace" data-cp-pages="robos" aria-label="Acompanhamento dos robôs">
   <div class="robot-map-column"><section class="operation-card" id="robotLiveCard" >
   <div class="operation-head"><div class="operation-title">Robô selecionado</div><div class="operation-badge" id="robotLiveBadge">PARADO</div></div>
   <div id="robotLiveContent" class="operation-empty">Configure o robô para esta API.</div>
@@ -1063,7 +1085,7 @@ select.plan-locked{
   <div id="robotRealtimeLog" class="robot-log" role="log" aria-live="off"><div style="color:#718096">Aguardando dados do robô...</div></div>
 </section></div>
 </section>
-<section class="operation-card" id="operationSection">
+<section class="operation-card" id="operationSection" data-cp-pages="posicoes">
   <div class="operation-head operation-position-head">
     <div class="operation-title" id="operationTitle">Posições abertas</div>
     <div class="operation-position-controls">
@@ -1117,7 +1139,7 @@ select.plan-locked{
     </section>
   </div>
 </section>
-<section class="quick-robot-panel" id="quickRobotPanel">
+<section class="quick-robot-panel" id="quickRobotPanel" data-cp-pages="rapidas">
   <div class="quick-robot-head">
     <div>
       <div class="quick-robot-title">⚡ Operações Rápidas — acompanhamento</div>
@@ -1149,7 +1171,7 @@ select.plan-locked{
 </section>
 
 
-<section class="chart-card" id="marketChartCard">
+<section class="chart-card" id="marketChartCard" data-cp-pages="noticias">
   <div class="chart-head">
     <div>
       <div class="chart-title">₿ BTC/USDT</div>
@@ -1161,7 +1183,7 @@ select.plan-locked{
   <div class="chart-status" id="btcStatus">Conectando à Binance...</div>
   <div class="chart-tv-note">Dados reais da Binance · candles, volume, escala de preço e atualização ao vivo.</div>
 </section>
-<section class="news-section" id="dashboardNews">
+<section class="news-section" id="dashboardNews" data-cp-pages="noticias">
   <div class="news-head">
     <div>
       <div class="news-title">📰 Jornal CriptoPro</div>
@@ -1185,7 +1207,7 @@ select.plan-locked{
     <div class="journal-loading">Carregando notícias...</div>
   </div>
 </section>
-<section id="dashboardResources" class="resources-section">
+<section id="dashboardResources" data-cp-pages="relatorios" class="resources-section">
   <div class="section-title" id="resourcesTitle">Recursos do Premium</div>
   <div class="modules">
     <button class="module" data-module="operation" onclick="openModule('operation')"><div class="module-icon">⚡</div><div class="module-title">Operação</div><div class="module-desc">Acompanhe suas posições, entradas, saídas e P/L.</div><span class="module-status">● ATIVO</span></button>
@@ -1203,7 +1225,7 @@ select.plan-locked{
     <button class="module" data-module="reports" onclick="openReports()"><div class="module-icon">📄</div><div class="module-title">Relatórios</div><div class="module-desc">Escolha o período e gere/imprima o relatório.</div><span class="module-status">● PERÍODO</span></button>
   </div>
 </section>
-<section class="operation-card" id="smallBalancesCard">
+<section class="operation-card" id="smallBalancesCard" data-cp-pages="saldos">
   <div class="operation-head">
     <div class="operation-title">Pequenos saldos</div>
     <div class="operation-badge">SPOT → USDT</div>
@@ -1230,11 +1252,11 @@ select.plan-locked{
     <p class="sb-note">A cotação é renovada antes do envio. Não opere a mesma carteira em outro aplicativo durante a conversão. A Binance pode limitar a conversão de poeira a uma por hora. As taxas e limites são definidos pela corretora; nenhum saldo de outras carteiras é utilizado.</p>
   </div>
 </section>
-<section id="accountPhoneCard" class="api-selector cp-account" aria-labelledby="cpAccountHeading">
+<section id="accountPhoneCard" data-cp-pages="conta" class="api-selector cp-account" aria-labelledby="cpAccountHeading">
   <header class="cp-account-head">
-    <div><h2 id="cpAccountHeading">Minha conta</h2><p>Perfil, contato e preferências de alertas.</p></div>
+    <div><h2 id="cpAccountHeading">Minha conta</h2><p>Perfil, segurança, contato e preferências de alertas.</p></div>
     <nav class="cp-account-nav" aria-label="Seções da minha conta">
-      <a href="#accountProfile">Perfil</a><a href="#notificationsCard">Configurar alertas</a><a href="#notificationInbox">Histórico <b class="cp-unread" hidden></b></a>
+      <a href="#accountProfile">Perfil</a><a href="#accountSecurity">Segurança</a><a href="#notificationsCard">Configurar alertas</a><a href="#notificationInbox">Histórico <b class="cp-unread" hidden></b></a>
     </nav>
   </header>
   <section id="accountProfile" class="cp-account-section" aria-labelledby="cpProfileHeading">
@@ -1252,6 +1274,19 @@ select.plan-locked{
     </form>
     <div id="accountPhoneMessage" class="message" role="status" aria-live="polite"></div>
     <div class="cp-account-links"><a href="/planos.html">Gerenciar assinatura</a><a href="/suporte.html?origem=%2Findex.html%23accountPhoneCard">Meus chamados</a></div>
+  </section>
+  <section id="accountSecurity" class="cp-account-section" aria-labelledby="cpSecurityHeading">
+    <div class="cp-security-head"><h3 id="cpSecurityHeading">Segurança e dispositivos</h3><span id="cpMfaBadge" class="cp-security-badge">Verificando…</span></div>
+    <p id="cpMfaRecoveryCount">Consulte a proteção da conta.</p>
+    <p id="cpSecurityLegacy" hidden>Esta sessão é anterior à atualização. Saia e entre novamente para ativar 2FA e gerenciar todos os acessos.</p>
+    <div id="cpSecurityPasswordBox" hidden><label for="cpSecurityPassword">Confirme sua senha atual</label><input type="password" id="cpSecurityPassword" autocomplete="current-password" maxlength="1024"></div>
+    <div id="cpMfaInstructions" hidden class="cp-security-setup"><strong>Configure no seu aplicativo autenticador</strong><p>Adicione uma conta manualmente, selecione código baseado em tempo (TOTP, 6 dígitos, 30 segundos) e informe a chave abaixo. Não compartilhe a chave.</p><code id="cpMfaSecret"></code><p>Depois informe o código gerado pelo aplicativo. A chave expira em 10 minutos se não for confirmada.</p></div>
+    <div id="cpSecurityCodeBox" hidden><label for="cpSecurityCode">Código do autenticador ou recuperação</label><input type="text" id="cpSecurityCode" autocomplete="one-time-code" maxlength="40"></div>
+    <div class="cp-account-contact"><button id="cpMfaSetup" type="button" class="btn btn-primary" data-security-action hidden>Configurar 2FA</button><button id="cpMfaFinish" type="button" class="btn btn-primary" data-security-action hidden>Confirmar e ativar</button><button id="cpMfaDisable" type="button" class="btn" data-security-action hidden>Desativar 2FA</button><button id="cpMfaRecovery" type="button" class="btn" data-security-action hidden>Gerar novos códigos de recuperação</button></div>
+    <div id="cpRecoveryBox" class="cp-security-setup" hidden><strong>Códigos de recuperação — guarde agora</strong><p>Cada código pode ser usado uma única vez com sua senha. Se perder o autenticador e todos os códigos, não poderá recuperar o acesso somente por e-mail.</p><ul id="cpRecoveryCodes"></ul><button type="button" id="cpRecoveryDone" class="btn">Já guardei os códigos</button></div>
+    <div class="cp-security-head"><h4>Sessões ativas</h4><div class="cp-account-contact"><button id="cpSecurityRefresh" type="button" class="btn">Atualizar</button><button id="cpSecurityRevokeOthers" type="button" class="btn" disabled>Encerrar outras sessões</button></div></div>
+    <p class="cp-account-hint">Dispositivos identificados pelo navegador; sessões antigas só aparecem depois de um novo login. Encerrar acessos não cancela ordens nem desliga robôs.</p>
+    <div id="cpSecuritySessions"></div><p id="cpSecurityStatus" role="status" aria-live="polite"></p>
   </section>
   <section id="notificationsCard" class="cp-account-section" aria-labelledby="cpNotifyHeading">
     <h3 id="cpNotifyHeading">Notificações do robô</h3>
@@ -1306,17 +1341,20 @@ select.plan-locked{
 </section>
 </main>
 <aside class="sidebar">
-  <nav class="side-nav" aria-label="Navegação do painel"><a href="#dashboardOverview" data-nav="dashboardOverview"><span class="nav-dot">⌂</span>Visão geral</a>
-<a href="#robotControlCard" data-nav="robotControlCard"><span class="nav-dot">◉</span>Meus robôs</a>
-<a href="#cpInsights" data-nav="cpInsights"><span class="nav-dot">▤</span>Carteira e desempenho</a>
-<a href="#operationSection" data-nav="operationSection"><span class="nav-dot">↗</span>Posições abertas</a>
-<a href="#quickRobotPanel" data-nav="quickRobotPanel"><span class="nav-dot">ϟ</span>Operações rápidas</a>
+  <nav class="side-nav" aria-label="Navegação do painel"><a href="/index.html" data-nav="dashboardOverview"><span class="nav-dot">⌂</span>Visão geral</a>
+<a href="/index.html?pagina=robos" data-nav="robotControlCard"><span class="nav-dot">◉</span>Meus robôs</a>
+<a href="/index.html?pagina=saude" data-nav="cpRobotHealth"><span class="nav-dot">◉</span>Saúde operacional</a>
+<a href="/index.html?pagina=carteira" data-nav="cpInsights"><span class="nav-dot">▤</span>Carteira e desempenho</a>
+<a href="/index.html?pagina=posicoes" data-nav="operationSection"><span class="nav-dot">↗</span>Posições abertas</a>
+<a href="/index.html?pagina=rapidas" data-nav="quickRobotPanel"><span class="nav-dot">ϟ</span>Operações rápidas</a>
 <a href="/mercado.html"><span class="nav-dot">⌁</span>Mercado</a>
 <a href="/grid-spot.html"><span class="nav-dot">▦</span>Grid Spot</a>
-<a href="#dashboardResources" data-nav="dashboardResources"><span class="nav-dot">▤</span>Recursos e relatórios</a>
-<a href="#smallBalancesCard" data-nav="smallBalancesCard"><span class="nav-dot">◈</span>Pequenos saldos</a>
-<a href="#accountPhoneCard" data-nav="accountPhoneCard"><span class="nav-dot">⚙</span>Minha conta</a></nav>
-  <div class="sidebar-settings"><div class="side-title" id="controlsTitle">Controles Premium</div>
+<a href="/index.html?pagina=relatorios" data-nav="dashboardResources"><span class="nav-dot">▤</span>Recursos e relatórios</a>
+<a href="/index.html?pagina=saldos" data-nav="smallBalancesCard"><span class="nav-dot">◈</span>Pequenos saldos</a>
+<a href="/index.html?pagina=apis" data-nav="dashboardAccount"><span class="nav-dot">⌘</span>Minhas APIs</a>
+<a href="/index.html?pagina=noticias" data-nav="dashboardNews"><span class="nav-dot">▤</span>Notícias</a>
+<a href="/index.html?pagina=conta" data-nav="accountPhoneCard"><span class="nav-dot">⚙</span>Minha conta</a></nav>
+  <div class="sidebar-settings" data-cp-pages="robos apis"><div class="side-title" id="controlsTitle">Controles Premium</div>
   <div class="side-sub" id="controlsSub">Gerencie suas APIs Binance, aprenda a cadastrá-las e configure o comportamento do seu robô.</div>
 
   <button class="action primary" onclick="openApiModal()">
@@ -1336,7 +1374,7 @@ select.plan-locked{
     <div class="action-title" id="robotActionTitle">Configurar Robô</div>
     <div class="action-desc" id="robotActionDesc">Configure entrada, Take Profit, Stop Loss, operações simultâneas e análise.</div>
   </button></div>
-  <div class="limit-box">
+  <div class="limit-box" data-cp-pages="robos apis">
     <div class="limit-title" id="limitTitle">Seu plano Premium</div>
     <div class="limit-row"><span id="limitAccountsLabel">Contas Binance</span><span id="limitAccounts">0/3</span></div>
     <div class="limit-row"><span id="limitOperationsLabel">Operações simultâneas</span><span id="limitOperations">3</span></div><div class="limit-row"><span id="limitRobotsLabel">Robôs ativos</span><span id="limitRobots">0/5</span></div>
@@ -1346,7 +1384,7 @@ select.plan-locked{
     <div class="limit-row"><span>Histórico</span><span>ATIVO</span></div>
   </div>
 
-  <div class="notice" id="securityNotice">🔒 Suas credenciais da Binance são processadas pelo servidor e não são exibidas no painel.<br><br>⚠️ Não habilite permissão de saque na API usada pelo CriptoPro.</div>
+  <div class="notice" id="securityNotice" data-cp-pages="apis">🔒 Suas credenciais da Binance são processadas pelo servidor e não são exibidas no painel.<br><br>⚠️ Não habilite permissão de saque na API usada pelo CriptoPro.</div>
 </aside>
 </div>
 
@@ -1716,7 +1754,7 @@ async function revisarPequenosSaldos(){
 async function apiFetch(url,options={}){
   const headers={...(options.headers||{}),"Authorization":"Bearer "+token,"Content-Type":"application/json"};
   const response=await fetch(url,{...options,headers});
-  if(response.status===401){logout();throw new Error("Sessão expirada.");}
+  if(response.status===401){if(localStorage.getItem("token")===token)logout();else window.location.reload();throw new Error("Sessão expirada.");}
   let data={}; try{data=await response.json()}catch(e){}
   if(response.status===403 && data.code==="PLAN_REQUIRED"){
     window.location.replace("/planos.html");
@@ -1979,6 +2017,7 @@ function updateCurrencyDisplays(usdt,pnl,available){
   document.getElementById("totalPatrimonioBRL").textContent=moneyBRL(usdt*usdBrl);
   document.getElementById("totalPnl").textContent=moneyUSDT(pnl);
   document.getElementById("totalPnlBRL").textContent=moneyBRL(pnl*usdBrl);
+  for(const id of ["totalPnl","totalPnlBRL"]){const e=document.getElementById(id);e.classList.remove("pnl-positive","pnl-negative","pnl-neutral");e.classList.add(pnl>0?"pnl-positive":pnl<0?"pnl-negative":"pnl-neutral");}
   document.getElementById("availableUSDT").textContent=moneyUSDT(available);
   document.getElementById("availableBRL").textContent=moneyBRL(available*usdBrl);
 
@@ -2121,6 +2160,9 @@ async function loadPendingAccount(){
     renderRobotSlots([]);
     renderRobotLive(null);
   }
+  if(String(id)!==String(selectedAccountId)&&window.cpDashboardPage==="overview"){
+    ["totalPatrimonio","totalPatrimonioBRL","totalPnl","totalPnlBRL","availableUSDT","availableBRL","pnlPercent","operationCount"].forEach(key=>document.getElementById(key).textContent="—");
+  }
   selectedAccountId=String(id);
   localStorage.setItem("selected_binance_account",selectedAccountId);
   renderAccountSelector();
@@ -2152,6 +2194,13 @@ async function selectAccount(id){
   await loadPendingAccount();
 }
 
+async function loadOverviewCount(accountId){
+  try{const d=await apiFetch("/api/panel/insights/overview?account="+encodeURIComponent(accountId));
+    if(String(accountId)!==String(selectedAccountId))return;
+    document.getElementById("operationCount").textContent=String(d.open);
+    document.getElementById("operationsSub").textContent=d.running+" robô(s) configurado(s) para funcionar";
+  }catch(e){if(String(accountId)===String(selectedAccountId))document.getElementById("operationCount").textContent="—";}
+}
 async function loadSelectedAccount(){
   if(!selectedAccountId)return;
   const newsAccount=String(selectedAccountId);
@@ -2173,6 +2222,14 @@ async function loadSelectedAccount(){
     operationContent.innerHTML='<div class="operation-empty">Carregando dados da conta Binance...</div>';
   }
 
+  const page=window.cpDashboardPage||"overview";
+  if(["apis","saldos"].includes(page)){
+    const account=accounts.find(a=>String(a.id)===newsAccount);
+    if(statusEl){statusEl.classList.remove("pending-account");statusEl.textContent=account?"Conta selecionada: "+account.name:"Nenhuma conta selecionada.";}
+    if(page==="robos"||page==="rapidas")await loadRobotInstances();
+    if(btn){btn.disabled=false;btn.textContent="↻ Carregar painel";}
+    return;
+  }
   // Consulta o BRL ANTES da rota pesada do painel.
   // Assim o saldo não depende de /api/panel/account/:id terminar.
   if(typeof window.refreshBrlUsdtConverter==="function"){
@@ -2204,6 +2261,14 @@ async function loadSelectedAccount(){
 
     const summary=data.summary||{};
     const assets=Array.isArray(data.ativos)?data.ativos:[];
+    if(page==="overview"){
+      document.getElementById("totalPatrimonio").textContent=moneyUSDT(summary.patrimonioUSDT);
+      document.getElementById("availableUSDT").textContent=moneyUSDT(summary.disponivelUSDT);
+      const fx=["binance","last-binance","usd-reference","last-usd-reference"].includes(usdBrlSource);
+      document.getElementById("totalPatrimonioBRL").textContent=fx?moneyBRL(Number(summary.patrimonioUSDT)*usdBrl):"R$ —";
+      document.getElementById("availableBRL").textContent=fx?moneyBRL(Number(summary.disponivelUSDT)*usdBrl):"R$ —";
+      document.getElementById("pnlPercent").textContent="Atualizando posições…";
+    }
 
     selectedAccountData={
       ...data,
@@ -2296,7 +2361,7 @@ async function loadSelectedAccount(){
 
     selectedAccountData.posicoes=positionData;
     selectedAccountData.pnlNaoRealizado=pnl;
-    syncPortfolioNews(newsAccount,positionData,results.some(item=>!item.op));
+    if(page==="noticias")syncPortfolioNews(newsAccount,positionData,results.some(item=>!item.op));
 
     window.currentPnlPercent=cost>0?(pnl/cost)*100:0;
 
@@ -2316,6 +2381,13 @@ async function loadSelectedAccount(){
       (locked>0?" · USDT bloqueado: "+moneyUSDT(locked):"");
     document.getElementById("operationCount").textContent="—";
 
+    if(page==="overview"){
+      const partial=results.some(item=>!item.op||(Number(item.op.totalQuantity)>0&&!(Number(item.op.averageEntry)>0)));
+      if(partial){document.getElementById("pnlPercent").textContent="Resultado parcial · posições sem consulta";}
+      if(assets.some(a=>a.priceUnavailable))document.getElementById("patrimonySub").textContent="Patrimônio parcial · ativos sem cotação";
+      else document.getElementById("patrimonySub").textContent="Saldo total da API selecionada";
+      if(!["binance","last-binance","usd-reference","last-usd-reference"].includes(usdBrlSource))["totalPatrimonioBRL","totalPnlBRL","availableBRL"].forEach(id=>document.getElementById(id).textContent="R$ —");
+    }
     const accountName=data.account?.name||"Binance";
 
     if(statusEl){
@@ -2325,9 +2397,9 @@ async function loadSelectedAccount(){
       statusEl.classList.remove("pending-account");
     }
 
-    await loadRobotInstances();
-
-    if(newsAccount===String(selectedAccountId))await renderOperation(assets,results,newsAccount);
+    if(page==="robos"||page==="rapidas")await loadRobotInstances();
+    else if(page==="overview")await loadOverviewCount(newsAccount);
+    if(page==="posicoes"&&newsAccount===String(selectedAccountId))await renderOperation(assets,results,newsAccount);
 
     /*
       Histórico não bloqueia o carregamento do painel.
@@ -2365,7 +2437,7 @@ async function loadSelectedAccount(){
     selectedAccountData=null;
     if(newsAccount===String(selectedAccountId))resetPortfolioNews(newsAccount,"unavailable");
     window.currentPnlPercent=0;
-    updateCurrencyDisplays(0,0,0);
+    ["totalPatrimonio","totalPatrimonioBRL","totalPnl","totalPnlBRL","availableUSDT","availableBRL","pnlPercent"].forEach(id=>document.getElementById(id).textContent="—");
     document.getElementById("operationCount").textContent="—";
     document.getElementById("availableSub").textContent="Carregue uma conta para consultar USDT Spot livre.";
   }finally{
@@ -3864,11 +3936,13 @@ function atualizarCardRoboVisual(running){
 }
 
 function showMessage(element,text,type){element.textContent=text;element.className="message show "+type}
-function scrollToOperation(){document.getElementById("operationSection").scrollIntoView({behavior:"smooth"})}
+function scrollToOperation(){if(window.cpDashboardPage!=="posicoes"){cpOpenDashboardPage("posicoes");return;}document.getElementById("operationSection").scrollIntoView({behavior:"smooth"})}
 updateRobotApiAccessState();
 
 function voltarPlanos(){window.location.href="/planos.html"}
 function logout(){
+  const saved=localStorage.getItem("token");
+  if(saved)void fetch("/api/auth/security/logout",{method:"POST",headers:{Authorization:"Bearer "+saved},keepalive:true}).catch(()=>{});
   localStorage.removeItem("token");localStorage.removeItem("user");localStorage.removeItem("selected_binance_account");
   window.location.href="/login.html";
 }
@@ -3877,7 +3951,7 @@ function changeLanguage(){
   const language=document.getElementById("language").value;
   localStorage.setItem("criptopro_language",language);
   const en=language==="en";
-  document.getElementById("welcomeText").textContent=en?"Monitor your portfolio and control your robots in one place.":"Acompanhe sua carteira e controle seus robôs em um só lugar.";
+  document.getElementById("welcomeText").textContent=en?"Monitor your portfolio and control your robots in one place.":"Resumo financeiro da conta selecionada.";
   document.getElementById("apiSelectorTitle").textContent=en?"Binance API in use":"API Binance em uso";
   document.getElementById("apiSelectorHelp").textContent=en?"Select which account will be displayed":"Selecione qual conta será exibida no painel";
   document.getElementById("manageApiBtn").textContent=en?"Manage APIs":"Gerenciar APIs";
@@ -4747,32 +4821,34 @@ function openRequestedApiManager(){
 async function init(){
   const lang=localStorage.getItem("criptopro_language");
   if(lang){document.getElementById("language").value=lang;changeLanguage()}
-  const navLinks=document.querySelectorAll('[data-nav]');
-  function setActiveNav(id){if(["accountProfile","notificationsCard","notificationInbox"].includes(id))id="accountPhoneCard";navLinks.forEach(link=>{const active=link.dataset.nav===id;link.classList.toggle('active-nav',active);if(active)link.setAttribute('aria-current','location');else link.removeAttribute('aria-current');});}
-  setActiveNav(location.hash.slice(1)||"dashboardOverview");
-  navLinks.forEach(link=>link.addEventListener('click',()=>setActiveNav(link.dataset.nav)));
-  window.addEventListener('hashchange',()=>setActiveNav(location.hash.slice(1)||"dashboardOverview"));
   await loadUser();
   await verificarAcessoAdmin();
   const active=await loadSubscription();
   if(!active)return;
-  const firstNewsLoad=loadCryptoNews();
-  await loadExchangeRate();
-  await loadAccounts();
+  const page=window.cpDashboardPage||"overview";
+  const needsAccount=!["conta","saude","carteira"].includes(page);
+  const managed=new URL(location.href).searchParams.get("manageApis");
+  if(needsAccount||managed){await loadExchangeRate();await loadAccounts();}
+  else if(page==="carteira")void loadExchangeRate();
   openRequestedApiManager();
-  await updateOperationRealtime();
-  await loadBtcChart(document.getElementById("btcInterval")?.value||"15m");
-  await firstNewsLoad;
+  if(page==="posicoes")await updateOperationRealtime();
+  if(page==="noticias"){await loadBtcChart(document.getElementById("btcInterval")?.value||"15m");await loadCryptoNews();}
+  let refreshBusy=false,operationBusy=false;
   refreshTimer=setInterval(async()=>{
+    if(document.hidden||refreshBusy)return;
+    refreshBusy=true;
+    try{
     try{const status=await apiFetch("/api/subscription/status");if(!status.active){window.location.replace("/planos.html");return;}}catch(e){console.error("ERRO ASSINATURA",e);return;}
-    await loadExchangeRate();
-    await loadAccounts();
-    await loadBtcChart(document.getElementById("btcInterval")?.value||"15m");
-    await loadCryptoNews();
+    if(needsAccount){await loadExchangeRate();await loadAccounts();}
+    else if(page==="carteira")await loadExchangeRate();
+    if(page==="noticias"){await loadBtcChart(document.getElementById("btcInterval")?.value||"15m");await loadCryptoNews();}
+    }finally{refreshBusy=false;}
   },30000);
 
   if(operationRealtimeTimer)clearInterval(operationRealtimeTimer);
-  operationRealtimeTimer=setInterval(async()=>{
+  if(page==="posicoes")operationRealtimeTimer=setInterval(async()=>{
+    if(document.hidden||operationBusy)return;
+    operationBusy=true;
     // Market variation has its own request and never blocks account updates.
     void refreshPositionMarketVariations();
     void refreshOperationCandles();
@@ -4780,12 +4856,12 @@ async function init(){
       await updateOperationRealtime();
     }catch(e){
       console.warn("OPERAÇÃO TEMPO REAL:",e);
-    }
+    }finally{operationBusy=false;}
   },5000);
 
   // Atualiza apenas o painel/log; não inicia nova análise na Binance.
   if(robotLogTimer)clearInterval(robotLogTimer);
-  robotLogTimer=setInterval(async()=>{
+  if(page==="robos"||page==="rapidas")robotLogTimer=setInterval(async()=>{
     if(document.hidden||!selectedAccountId||robotPollInProgress)return;
     robotPollInProgress=true;
     try{await loadRobotInstances();}catch(_e){}finally{robotPollInProgress=false;}
@@ -4825,7 +4901,9 @@ init();
 })();
 </script>
 
-<script src="/js/account-settings.js?v=20261228-1"></script>
+<script src="/js/account-settings.js?v=20261228-2"></script>
+<script src="/js/security-center.js?v=20261228-1"></script>
+<script src="/js/robot-health.js?v=20261228-1"></script>
 
 </body>
 </html>

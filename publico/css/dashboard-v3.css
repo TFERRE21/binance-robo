@@ -774,3 +774,59 @@ a.welcome-portfolio-headline:hover{text-decoration:underline}
   .cp-account-contact input{flex-basis:100%;font-size:16px}.cp-account-contact button{min-height:44px}
   .cp-inbox-filters input[type=search],.cp-inbox-filters select{font-size:16px}.cp-notify-device .notification-actions{width:100%}
 }
+
+/* Minha conta: proteção e sessões */
+.cp-account [hidden]{display:none!important}
+.cp-security-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0}
+.cp-security-badge{border:1px solid currentColor;border-radius:18px;padding:4px 10px;font-size:.8rem;color:#a16b13;font-weight:700}
+.cp-security-badge.cp-security-enabled{color:#138064}
+.cp-security-setup{padding:14px;border:1px solid #c9a74a;border-radius:10px;margin:12px 0}
+.cp-security-setup code{display:block;padding:12px 0;overflow-wrap:anywhere;font-size:1rem;letter-spacing:.06em}
+#cpRecoveryCodes{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;padding-left:24px;font:600 .9rem monospace}
+#cpSecurityPasswordBox,#cpSecurityCodeBox{max-width:420px;margin:12px 0}
+#cpSecurityPasswordBox label,#cpSecurityCodeBox label{display:block;margin-bottom:6px;font-weight:600}
+#cpSecurityPassword,#cpSecurityCode{width:100%;padding:11px;border-radius:8px;border:1px solid var(--cp-border,#ccd0d9);color:inherit;background:transparent}
+.cp-security-session{padding:12px 0;border-bottom:1px solid var(--cp-border,#d9dde5);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.cp-security-session small{display:block;margin-top:4px;opacity:.8}
+@media(max-width:600px){.cp-security-head .cp-account-contact{width:100%}.cp-security-session{align-items:flex-start}.cp-security-session small{font-size:.75rem}.cp-account-nav{flex-wrap:wrap}}
+.cp-health-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:10px;margin:14px 0}
+.cp-health-item{padding:13px;background:var(--soft);border:1px solid var(--line);border-radius:10px;min-width:0}
+.cp-health-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.cp-health-pill{font-size:11px;font-weight:700;background:var(--surface);padding:5px 8px;border-radius:6px;border:1px solid var(--line)}
+.cp-health-pill.is-warn{color:#b87c20;border-color:#b87c20}.cp-health-pill.is-ok{color:#13916e;border-color:#13916e}
+.cp-health-item dl{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:13px 0 0}
+.cp-health-item dt{font-size:.7rem;color:var(--muted)}.cp-health-item dd{margin:3px 0 0;font-size:.8rem;font-weight:600;overflow-wrap:anywhere}
+.cp-history-chart{width:100%;height:185px;display:block;border:1px solid var(--line);border-radius:10px}
+.cp-history-chart[hidden]{display:none}
+#cpHistoryCurrency{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
+#cpPerformanceFee,#cpReportFee{max-width:100px}
+.cp-fee-details{max-width:265px;white-space:normal;line-height:1.45}
+.cp-insight-metric .pnl-positive{color:#13916e!important}.cp-insight-metric .pnl-negative{color:#c84552!important}
+.cp-fee-details small{display:block;font-size:11px;opacity:.85;margin-top:3px}
+.cp-performance-row .cp-fee-details{text-align:right}
+
+/* Distinct, addressable dashboard pages. Only the selected view is displayed. */
+html[data-cp-page="overview"] [data-cp-pages]:not([data-cp-pages~="overview"]){display:none!important}
+html[data-cp-page="robos"] [data-cp-pages]:not([data-cp-pages~="robos"]){display:none!important}
+html[data-cp-page="saude"] [data-cp-pages]:not([data-cp-pages~="saude"]){display:none!important}
+html[data-cp-page="carteira"] [data-cp-pages]:not([data-cp-pages~="carteira"]){display:none!important}
+html[data-cp-page="posicoes"] [data-cp-pages]:not([data-cp-pages~="posicoes"]){display:none!important}
+html[data-cp-page="rapidas"] [data-cp-pages]:not([data-cp-pages~="rapidas"]){display:none!important}
+html[data-cp-page="relatorios"] [data-cp-pages]:not([data-cp-pages~="relatorios"]){display:none!important}
+html[data-cp-page="saldos"] [data-cp-pages]:not([data-cp-pages~="saldos"]){display:none!important}
+html[data-cp-page="conta"] [data-cp-pages]:not([data-cp-pages~="conta"]){display:none!important}
+html[data-cp-page="apis"] [data-cp-pages]:not([data-cp-pages~="apis"]){display:none!important}
+html[data-cp-page="noticias"] [data-cp-pages]:not([data-cp-pages~="noticias"]){display:none!important}
+.cp-page-title{margin:0 0 18px;padding:0}
+.cp-page-title h1{font-size:clamp(23px,2vw,30px);line-height:1.2;letter-spacing:-.6px;color:var(--ink);margin:0}
+html[data-cp-page="overview"] .welcome{display:block;padding:0;margin:0 0 18px;background:transparent;border:none;box-shadow:none}
+html[data-cp-page="overview"] .welcome-intro{max-width:none}
+html[data-cp-page="overview"] .stats{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:15px}
+html[data-cp-page="overview"] .stat{min-height:140px}
+html[data-cp-page="overview"] .stat-sub{line-height:1.45}
+html[data-cp-page="noticias"] #dashboardNews .welcome-news{margin-bottom:16px;max-width:none;width:100%}
+html[data-cp-page="relatorios"] #cp-insight-report{display:block!important}
+html[data-cp-page="relatorios"] #cp-insight-portfolio,html[data-cp-page="relatorios"] #cp-insight-performance{display:none!important}
+html[data-cp-page="carteira"] #cp-insight-report{display:none!important}
+@media(max-width:900px){html[data-cp-page="overview"] .stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){html[data-cp-page="overview"] .stat{min-height:112px}.cp-page-title{margin-bottom:12px}}

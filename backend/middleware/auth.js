@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const security = require('../services/accountSecurity');
 const { getUserAccess, canOperate } = require('../services/accessPolicy');
 
 async function authMiddleware(req, res, next) {
@@ -8,7 +9,7 @@ async function authMiddleware(req, res, next) {
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
       return res.status(401).json({ success: false, message: 'Token de acesso não informado.' });
     }
-    decoded = jwt.verify(authHeader.substring(7), process.env.JWT_SECRET);
+    decoded = jwt.verify(authHeader.substring(7), process.env.JWT_SECRET,{algorithms:['HS256']});
   } catch (error) {
     return res.status(401).json({ success: false, message: 'Token inválido ou expirado.' });
   }
@@ -17,6 +18,10 @@ async function authMiddleware(req, res, next) {
   if (!id) return res.status(401).json({ success: false, message: 'Usuário não identificado.' });
   req.user = decoded;
   try {
+    if(!req.sessionChecked){
+      if(!await security.checkSession(decoded))return res.status(401).json({success:false,message:'Sessão encerrada ou expirada.'});
+      req.sessionChecked=true;
+    }
     const access = req.userAccess || await getUserAccess(id);
     req.userAccess = access;
     if (!access || access.access_state === 'INATIVA') {

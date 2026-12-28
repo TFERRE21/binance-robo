@@ -9,7 +9,7 @@ test('all dashboard market shortcuts navigate directly, and no embedded market b
  assert.doesNotMatch(dashboard,/src="\/js\/spot-market\.js/);
  assert.doesNotMatch(dashboard,/href="\/css\/spot-market\.css/);
  assert.match(dashboard,/location\.hash==="#spotMarketSection"\)location\.replace\("\/mercado\.html"\)/);
- assert.match(dashboard,/<section class="chart-card" id="marketChartCard">/);
+ assert.match(dashboard,/<section class="chart-card" id="marketChartCard" data-cp-pages="noticias">/);
  assert.match(dashboard,/id="operationSection"/);
 });
 test('standalone page has the market controls, independent scripts and no duplicate IDs',()=>{
@@ -25,7 +25,7 @@ test('standalone page has the market controls, independent scripts and no duplic
 test('the direct API-management links reuse dashboard managers, and new page is no-cache',()=>{
  assert.match(page,/href="\/index\.html\?manageApis=binance#dashboardAccount"/);
  assert.match(page,/href="\/index\.html\?manageApis=external#dashboardAccount"/);
- assert.match(dashboard,/await loadAccounts\(\);\s*openRequestedApiManager\(\);/);
+ assert.match(dashboard,/if\(needsAccount\|\|managed\)\{await loadExchangeRate\(\);await loadAccounts\(\);\}/);assert.match(dashboard,/openRequestedApiManager\(\);/);
  assert.match(dashboard,/if\(kind==="binance"\)openApiModal\(\);/);
  assert.match(dashboard,/querySelector\('\[data-open-exchanges\]'\)\?\.click\(\)/);
  assert.match(server,/const noCache = \[[\s\S]*?"\/mercado\.html"/);

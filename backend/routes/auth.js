@@ -1,6 +1,6 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
+const security = require('../services/accountSecurity');
 const crypto = require('crypto');
 const db = require('../services/db');
 const { ensureTrialRegistry, recordRegistration } = require('../services/trialRegistry');
@@ -28,7 +28,7 @@ router.get('/teste', (req, res) => {
 // CADASTRO
 // ============================================================
 
-router.post('/register', async (req, res) => {
+router.post('/register', security.limit('register',5,3600,40), async (req, res) => {
   let client;
   try {
     const { name, email, password, whatsapp } = req.body;
@@ -82,100 +82,26 @@ router.post('/register', async (req, res) => {
 // LOGIN
 // ============================================================
 
-router.post('/login', async (req, res) => {
-  try {
-
-    const { email, password } = req.body;
-
-    if (!email || !password) {
-      return res.status(400).json({
-        success: false,
-        message: 'E-mail e senha são obrigatórios.'
-      });
-    }
-
-    const emailNormalizado =
-      email.trim().toLowerCase();
-
-    const result = await db.query(
-      `SELECT
-        id,
-        name,
-        email,
-        password_hash,
-        whatsapp,
-        active
-       FROM users
-       WHERE email = $1`,
-      [emailNormalizado]
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(401).json({
-        success: false,
-        message: 'E-mail ou senha inválidos.'
-      });
-    }
-
-    const user = result.rows[0];
-
-    if (!user.active) {
-      return res.status(403).json({
-        success: false,
-        message: 'Usuário inativo.'
-      });
-    }
-
-    const passwordOk =
-      await bcrypt.compare(
-        password,
-        user.password_hash
-      );
-
-    if (!passwordOk) {
-      return res.status(401).json({
-        success: false,
-        message: 'E-mail ou senha inválidos.'
-      });
-    }
-
-    const token =
-      jwt.sign(
-        {
-          id: user.id,
-          name: user.name,
-          email: user.email
-        },
-        process.env.JWT_SECRET,
-        {
-          expiresIn: '7d'
-        }
-      );
-
-    return res.json({
-      success: true,
-      message: 'Login realizado com sucesso.',
-      token,
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        whatsapp: user.whatsapp || ""
+router.post('/login',security.limit('login',15,900),async(req,res)=>{
+  try{
+    const {email,password,code}=req.body||{};
+    if(typeof email!=='string'||typeof password!=='string'||email.length>254||password.length>1024||!email.trim()||!password)return res.status(400).json({success:false,message:'E-mail e senha são obrigatórios.'});
+    const initial=(await db.query('SELECT id,password_hash FROM users WHERE LOWER(email)=$1 LIMIT 1',[email.trim().toLowerCase()])).rows[0];
+    if(!initial||!await bcrypt.compare(password,initial.password_hash))return res.status(401).json({success:false,message:'E-mail ou senha inválidos.'});
+    const result=await security.transaction(async c=>{
+      const row=await security.lockedUser(c,initial.id);
+      if(!row||row.user.password_hash!==initial.password_hash)return {status:401,message:'E-mail ou senha inválidos.'};
+      if(!row.user.active)return {status:403,message:'Usuário inativo.'};
+      if(row.security.mfa_secret){
+        if(!code)return {status:401,code:'MFA_REQUIRED',message:'Informe o código do autenticador ou um código de recuperação.'};
+        if(typeof code!=='string'||code.length>40||!await security.validateFactor(c,row.security,code))return {status:401,code:'MFA_INVALID',message:'Código inválido ou já utilizado.'};
       }
+      const user=row.user;
+      const token=await security.issueSession(c,user,req.get('user-agent'));
+      return {status:200,success:true,token,user:{id:user.id,name:user.name,email:user.email,whatsapp:user.whatsapp||''}};
     });
-
-  } catch (error) {
-
-    console.error(
-      'ERRO NO LOGIN:',
-      error
-    );
-
-    return res.status(500).json({
-      success: false,
-      message: 'Erro interno ao realizar login.'
-    });
-  }
+    return res.status(result.status).json(result);
+  }catch(error){console.error('ERRO NO LOGIN:',error.code||error.name);return res.status(500).json({success:false,message:'Não foi possível realizar login.'});}
 });
 
 
@@ -278,7 +204,7 @@ router.get('/me', authMiddleware, async (req, res) => {
 // RECUPERAÇÃO DE SENHA
 // ============================================================
 
-router.post('/forgot-password', async (req, res) => {
+router.post('/forgot-password', security.limit('forgot',3,900,40), async (req, res) => {
 
   try {
 
@@ -429,15 +355,8 @@ router.post('/forgot-password', async (req, res) => {
     // MONTAR LINK
     // --------------------------------------------------------
 
-    const host =
-      req.get('host');
-
-    const protocolo =
-      req.headers['x-forwarded-proto'] ||
-      'https';
-
-    const linkRecuperacao =
-      `${protocolo}://${host}/reset-password.html?token=${encodeURIComponent(resetToken)}`;
+    const origin = new URL(process.env.CP_PUBLIC_ORIGIN || 'https://criptoprobot.com.br').origin;
+    const linkRecuperacao = origin+'/reset-password.html?token='+encodeURIComponent(resetToken);
 
 
     // --------------------------------------------------------
@@ -524,7 +443,7 @@ router.post('/forgot-password', async (req, res) => {
 // REDEFINIR SENHA
 // ============================================================
 
-router.post('/reset-password', async (req, res) => {
+router.post('/reset-password', security.limit('reset',12,900,60), async (req, res) => {
 
   try {
 
@@ -703,48 +622,18 @@ router.post('/reset-password', async (req, res) => {
     // ALTERAR SENHA
     // --------------------------------------------------------
 
-    await db.query(
-      `
-      UPDATE users
-      SET
-        password_hash = $1,
-        updated_at = NOW()
-      WHERE id = $2
-      `,
-      [
-        passwordHash,
-        reset.user_id
-      ]
-    );
-
-
-    // --------------------------------------------------------
-    // INVALIDAR TOKEN UTILIZADO
-    // --------------------------------------------------------
-
-    await db.query(
-      `
-      UPDATE password_resets
-      SET used = TRUE
-      WHERE id = $1
-      `,
-      [reset.id]
-    );
-
-
-    // --------------------------------------------------------
-    // INVALIDAR OUTROS TOKENS DO USUÁRIO
-    // --------------------------------------------------------
-
-    await db.query(
-      `
-      UPDATE password_resets
-      SET used = TRUE
-      WHERE user_id = $1
-      AND used = FALSE
-      `,
-      [reset.user_id]
-    );
+    const changed=await security.transaction(async c=>{
+      const row=await security.lockedUser(c,reset.user_id);
+      if(!row?.user.active)return false;
+      const pr=(await c.query('SELECT id FROM password_resets WHERE id=$1 AND user_id=$2 AND used=FALSE AND expires_at>NOW() FOR UPDATE',[reset.id,reset.user_id])).rows[0];
+      if(!pr)return false;
+      await c.query('UPDATE users SET password_hash=$1,updated_at=NOW() WHERE id=$2',[passwordHash,reset.user_id]);
+      await c.query('UPDATE password_resets SET used=TRUE WHERE user_id=$1 AND used=FALSE',[reset.user_id]);
+      await security.revokeOthers(c,reset.user_id);
+      // Preserves the second factor even after email/password recovery.
+      return true;
+    });
+    if(!changed)return res.status(400).json({success:false,message:'Link de recuperação inválido ou expirado.'});
 
 
     // --------------------------------------------------------

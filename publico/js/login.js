@@ -1,6 +1,9 @@
 const loginForm = document.getElementById("loginForm");
 const message = document.getElementById("message");
 
+document.getElementById("email").addEventListener("input",()=>{
+  const field=document.getElementById("loginMfaCode");if(field){field.value="";field.required=false;document.getElementById("cpLoginMfa").hidden=true;}
+});
 loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
 
@@ -12,6 +15,9 @@ loginForm.addEventListener("submit", async (event) => {
     return;
   }
 
+  const submit=loginForm.querySelector('button[type=submit]');
+  if(submit.disabled)return;
+  submit.disabled=true;
   message.textContent = "Entrando...";
 
   try {
@@ -22,13 +28,18 @@ loginForm.addEventListener("submit", async (event) => {
       },
       body: JSON.stringify({
         email,
-        password
+        password,
+        code: document.getElementById("loginMfaCode")?.value.trim() || ""
       })
     });
 
     const data = await response.json();
 
     if (!response.ok || !data.success) {
+      if(data.code==='MFA_REQUIRED'||data.code==='MFA_INVALID'){
+        document.getElementById('cpLoginMfa').hidden=false;
+        const field=document.getElementById('loginMfaCode');field.required=true;field.value='';field.focus();
+      }
       message.textContent =
         data.message || "Não foi possível realizar o login.";
       return;
@@ -77,5 +88,5 @@ loginForm.addEventListener("submit", async (event) => {
     message.textContent =
       "Erro de conexão com o servidor.";
 
-  }
+  } finally {submit.disabled=false;}
 });

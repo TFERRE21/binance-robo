@@ -833,6 +833,7 @@ if (logoutButton) {
     "click",
     () => {
 
+      if(token)void fetch("/api/auth/security/logout",{method:"POST",headers:{Authorization:"Bearer "+token},keepalive:true}).catch(()=>{});
       localStorage.removeItem("token");
 
       window.location.href =

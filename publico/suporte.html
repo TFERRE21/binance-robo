@@ -1271,7 +1271,7 @@ src="https://www.facebook.com/tr?id=1869366867779995&ev=PageView&noscript=1"
       window.location.href = "/index.html";
     }
 
-    function logout() {
+    function logout() {const saved=localStorage.getItem("token");if(saved)void fetch("/api/auth/security/logout",{method:"POST",headers:{Authorization:"Bearer "+saved},keepalive:true}).catch(()=>{});
       localStorage.removeItem("token");
       localStorage.removeItem("authToken");
       localStorage.removeItem("accessToken");

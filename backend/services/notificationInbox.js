@@ -39,8 +39,8 @@ async function channelOutcome(userId,id,results){
   await db.query(`UPDATE notification_inbox SET email_state=CASE WHEN $3='rate_limited_or_duplicate' AND email_state='accepted' THEN email_state ELSE COALESCE($3,email_state) END,whatsapp_state=CASE WHEN $4='rate_limited_or_duplicate' AND whatsapp_state='accepted' THEN whatsapp_state ELSE COALESCE($4,whatsapp_state) END,native_state=CASE WHEN $5='rate_limited_or_duplicate' AND native_state='accepted' THEN native_state ELSE COALESCE($5,native_state) END
     WHERE user_id=$1 AND id=$2`,[userId,id,state('email'),state('whatsapp'),state('native')]);
 }
-async function list(userId){
-  const r=await db.query(`SELECT id,kind,title,body,created_at,read_at,push_state,email_state,whatsapp_state,native_state FROM notification_inbox
+async function list(userId,countOnly=false){
+  const r=countOnly?{rows:[]}:await db.query(`SELECT id,kind,title,body,created_at,read_at,push_state,email_state,whatsapp_state,native_state FROM notification_inbox
     WHERE user_id=$1 AND created_at>NOW()-INTERVAL '30 days' ORDER BY created_at DESC,id DESC LIMIT 100`,[userId]);
   const count=await db.query(`SELECT COUNT(*)::int AS unread FROM notification_inbox WHERE user_id=$1 AND read_at IS NULL AND created_at>NOW()-INTERVAL '30 days'`,[userId]);
   return {items:r.rows,unread:Number(count.rows[0]?.unread||0)};

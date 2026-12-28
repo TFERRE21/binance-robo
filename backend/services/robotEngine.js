@@ -1,3 +1,4 @@
+const {pulse:healthPulse}=require('./robotHealth');
 const Binance = require('binance-api-node').default;
 const capitalAllocation = require('../../publico/js/robot-capital');
 const db = require('../services/db');
@@ -1731,11 +1732,13 @@ async function loop(userId,accountId,robotId=1){
           config,
           robotId
         );
+        if(runner.healthPhase!=='blocked_plan')healthPulse(runner,userId,accountId,robotId,'monitor',runner.healthPhase!=='monitor');
 
         /*
          * 2. VERIFICA QUANTAS OPERAÃÃES ESTÃO ABERTAS
          */
-        if(!await hasOperationalAccess(userId)){await sleep(15000);continue;}
+        if(!await hasOperationalAccess(userId)){healthPulse(runner,userId,accountId,robotId,'blocked_plan',runner.healthPhase!=='blocked_plan');await sleep(15000);continue;}
+        if(runner.healthPhase==='blocked_plan')healthPulse(runner,userId,accountId,robotId,'monitor',true);
         const limit=Math.max(
           1,
           Number(config.max_operations)||1
@@ -1829,12 +1832,14 @@ async function loop(userId,accountId,robotId=1){
           /*
            * PESQUISA DAS MOEDAS
            */
+          healthPulse(runner,userId,accountId,robotId,'scan',true);
           const setups=await scan(
             userId,
             account,
             config,
             robotId
           );
+          healthPulse(runner,userId,accountId,robotId,'scan_complete',true);
 
           /*
            * EXECUÃÃO DAS ENTRADAS APROVADAS
@@ -1889,6 +1894,7 @@ async function loop(userId,accountId,robotId=1){
         }
 
       }catch(e){
+        healthPulse(runner,userId,accountId,robotId,'error',true);
 
         robotLog(
           userId,

@@ -635,6 +635,8 @@ app.use("/api/panel/exchanges", require("./routes/exchanges"));
 app.use("/api/panel/spot-market", require("./routes/spotMarket"));
 app.use("/api/panel/grid-spot", require("./routes/gridSpot"));
 app.use("/api/panel/insights", require("./routes/insights"));
+app.use("/api/panel/controls", require("./routes/controlCenter").router);
+app.use("/api/admin/referrals", require("./routes/controlCenter").admin);
 app.use("/api/panel", panelRoutes);
 app.use("/api/subscription", subscriptionRoutes);
 app.use("/api/admin", adminRoutes);
@@ -665,6 +667,8 @@ notificationService.ensureSchema().catch((error) => console.error("[NOTIFICATION
 require("./services/externalRobotEngine").run();
 require("./services/gridSpotStore").run();
 require("./services/gridSpotReal").run();
+require("./services/proactiveAlerts").run();
+require("./services/accountRisk").ensure().catch(()=>console.warn("[ACCOUNT RISK] aguardando banco."));
 
 /*
  * CRIPTOPRO V7 - RECUPERAR ROBOS ATIVOS

@@ -11,10 +11,15 @@
     conta:{anchor:'accountPhoneCard',title:'Minha conta'},
     apis:{anchor:'dashboardAccount',title:'Minhas APIs'},
     guias:{anchor:'cpApiGuide',title:'Como configurar API'},
+    inicio:{anchor:'cpOnboarding',title:'Primeiros passos'},
+    planejamento:{anchor:'cpPlanning',title:'Calendário e metas'},
+    testes:{anchor:'cpBacktest',title:'Testar estratégias'},
+    risco:{anchor:'cpRiskLimits',title:'Controle de risco'},
+    indicacoes:{anchor:'cpReferrals',title:'Indicações'},
     noticias:{anchor:'dashboardNews',title:'Jornal CriptoPro'}
   };
   const anchors=Object.fromEntries(Object.entries(pages).map(([name,p])=>[p.anchor,name]));
-  Object.assign(anchors,{accountProfile:'conta',accountSecurity:'conta',notificationsCard:'conta',notificationInbox:'conta',
+  Object.assign(anchors,{accountProfile:'conta',accountSecurity:'conta',notificationsCard:'conta',notificationInbox:'conta',cpPriceAlerts:'conta',
     'cp-insight-performance':'carteira','cp-insight-portfolio':'carteira','cp-insight-report':'relatorios',
     robotLiveCard:'robos',robotRealtimeLogCard:'robos',operationChartPanel:'posicoes',marketChartCard:'noticias'});
   for(const id of ['binance','bybit','okx','kucoin','bitget'])anchors['guia-'+id]='guias';

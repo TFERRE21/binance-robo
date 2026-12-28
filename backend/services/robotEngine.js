@@ -1159,6 +1159,8 @@ async function buy(userId,account,config,symbol,robotId=1){
   );
 
   if(!await hasOperationalAccess(userId))throw new Error('Teste encerrado ou plano vencido: novas compras bloqueadas.');
+  const denied=await require('./accountRisk').check(userId,'binance',account.id,value);
+  if(denied)throw new Error(denied);
   const order=await client.order({
     symbol,
     side:'BUY',

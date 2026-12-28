@@ -27,6 +27,16 @@ router.post('/setup',s.limit('mfa-setup',5,900),wrap(async(req,res)=>{
   });
   if(result.error)return reply(res,400,result.error);res.json({success:true,...result});
 }));
+router.post('/cancel-setup',s.limit('mfa-cancel-setup',8,900),wrap(async(req,res)=>{
+  if(!req.user.sid)return reply(res,409,'Entre novamente para configurar a segurança.');
+  const cancelled=await s.transaction(async c=>{
+    const row=await s.lockedUser(c,req.user.id);
+    if(!row?.user.active||!await s.activeSession(c,req.user.id,req.user.sid))return false;
+    await c.query(`UPDATE cp_account_security SET pending_secret=NULL,pending_session=NULL,pending_expires=NULL WHERE user_id=$1 AND pending_session=$2 AND mfa_secret IS NULL`,[req.user.id,req.user.sid]);
+    return true;
+  });
+  if(!cancelled)return reply(res,401,'Sessão encerrada.');res.json({success:true});
+}));
 router.post('/enable',s.limit('mfa-enable',8,900),wrap(async(req,res)=>{
   if(!req.user.sid)return reply(res,409,'Entre novamente para configurar a segurança.');
   const result=await s.transaction(async c=>{

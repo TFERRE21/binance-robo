@@ -31,7 +31,7 @@ router.get('/teste', (req, res) => {
 router.post('/register', security.limit('register',5,3600,40), async (req, res) => {
   let client;
   try {
-    const { name, email, password, whatsapp } = req.body;
+    const { name, email, password, whatsapp, referral } = req.body;
     if (typeof name !== 'string' || !name.trim() ||
         typeof email !== 'string' || !email.trim() ||
         typeof password !== 'string') {
@@ -45,6 +45,8 @@ router.post('/register', security.limit('register',5,3600,40), async (req, res) 
       return res.status(400).json({ success:false, message:'A senha deve ter pelo menos 6 caracteres.' });
     }
     await ensureTrialRegistry();
+    const referrals=require('../services/referrals');
+    if(referrals.validCode(referral))await referrals.ensure();
     const passwordHash = await bcrypt.hash(password, 12);
     const whatsappNormalizado = String(whatsapp || "").replace(/\D/g, "").trim();
     client = await db.connect();
@@ -65,6 +67,7 @@ router.post('/register', security.limit('register',5,3600,40), async (req, res) 
     `,[name.trim(),emailNormalizado,passwordHash,whatsappNormalizado||null]);
     const user=result.rows[0];
     await recordRegistration(client,user);
+    await referrals.register(client,user,referral);
     await client.query("COMMIT");
     return res.status(201).json({success:true,message:"Usuário criado com sucesso.",user});
   } catch(error){

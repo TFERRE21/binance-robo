@@ -321,7 +321,7 @@ async function notifyUser(userId, type, title, body, extra = {}) {
   };
 
   await ensureSchema();
-  const itemId=await inbox.add(userId,type,payload).catch(error=>{console.warn("[INBOX] alerta",error.message);return null;});
+  const itemId=await inbox.add(userId,type,payload,extra.eventKey||null).catch(error=>{console.warn("[INBOX] alerta",error.message);return null;});
   const results = await Promise.allSettled([
     sendPush(userId, payload),
     alternate.send(userId,type,"event:"+String(itemId||require("node:crypto").randomUUID()))

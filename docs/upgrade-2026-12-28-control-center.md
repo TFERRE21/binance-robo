@@ -1,0 +1,20 @@
+# Central de controle CriptoPro — 28/12/2026
+
+## Navegação
+A Visão geral continua dedicada ao resumo financeiro. Novas páginas: Primeiros passos, Calendário e metas, Testes de estratégia, Controle de risco e Indicações. Saúde operacional apresenta as verificações de API; Minha conta contém 2FA, notificações e alertas de preço. Administração → Indicações administra comissões.
+
+## Dados e segurança
+- Primeiro acesso: checklist consultado no servidor; nenhum robô ou operação é ativado automaticamente.
+- 2FA: reutiliza o serviço TOTP existente, validado pelo servidor com senha, códigos de recuperação de uso único e revogação de sessões. Em Minha conta → Autenticação em dois fatores, copie a chave para seu autenticador, confirme a senha e o código, e guarde os códigos de recuperação offline. O cancelamento de configuração limpa somente a ativação pendente daquela sessão. Não desativa uma proteção ativa.
+- Calendário: operações encerradas registradas pelo robô. Origens distintas para Binance, demais corretoras reais e simulação. Taxa Binance por lado configurável, não comprovação da comissão efetiva. Outros motores: custo/recebimento contabilizados, taxas em outros ativos não valorizadas. Conversão em reais pela cotação atual, não histórica. Dados insuficientes não viram lucro zero nem ranqueiam. Grid e operações manuais ficam fora, com atalho para histórico do Grid. Meta por mês/origem, não ordem nem promessa de retorno.
+- Backtest de modelos EMA 9/21 e EMA + RSI/volume: até 180 candles públicos fechados, incluindo aquecimento, sem envio de ordens; execução virtual no próximo candle, custos e deslizamento estimados e prioridade conservadora de stop se alvo/stop coexistirem. Não reproduz integralmente o motor em produção ou seu histórico de sinais. O drawdown usa fechamentos.
+- Limites de risco opcionais por conta: pausa, máximo por compra automatizada, exposição contabilizada. Novas compras de robôs Binance, robôs externos reais e Grid Spot real verificam esses parâmetros, inclusive reposições do Grid; vendas de proteção não são bloqueadas. Grid considera capital total configurado. Não cancela ordens preexistentes ou mede posições externas/manuais não registradas, e não garante perda máxima. Falhas na consulta de risco impedem novas compras verificadas.
+- Alertas: regras únicas de preço Binance Spot USDT; caixa de entrada persistente, canais conforme preferências de mercado; nenhuma negociação. Worker a cada minuto (até 300 regras, 6 contas por rodada); leitura de API aproximadamente a cada 30 minutos, dependente da fila. Duas falhas consecutivas ou recuperação geram alertas. Dados com mais de 90 minutos são marcados desatualizados. Não é feed em tempo real.
+- Indicações: vínculo no primeiro cadastro elegível, um comprovante único e uma comissão por indicação. Programa desabilitado até administrador definir percentual. Conferência manual de pagamento real em BRL, aprovação e registro de quitação externa; não há saque/transferência automática. Confirmar que o pagamento é elegível e não estornado no provedor.
+
+## Implantação e verificação
+Tabelas adicionais criadas idempotentemente pelo servidor (PostgreSQL; usuário de banco precisa das permissões de criação). Sem migração destrutiva, sem configuração adicional de segredo ou alteração de credenciais. O worker usa lock PostgreSQL para evitar execução simultânea entre instâncias. Requer conectividade de leitura às corretoras e configuração já existente para canais de notificação.
+
+Executar `node --test`. Em staging, validar criação de usuário por indicação, TOTP em conta de teste, isolamento por conta, consultas reais somente de leitura, calendário, backtest, persistência e estados de alerta, e painéis desktop/mobile. Verificar implantação e logs do servidor antes de habilitar comissões/limites; não é necessário enviar ordens reais para esta verificação.
+
+Nenhuma ordem real, transferência, cadastro de API ou ativação de 2FA de uma conta de usuário foi efetuada durante o desenvolvimento.

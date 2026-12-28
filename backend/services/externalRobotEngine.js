@@ -194,6 +194,7 @@ async function sendBuy(q,client,c,setup,slots){
   if(number(m.maxQty)>0&&Number(amount)/price>number(m.maxQty))return;
   if(!canOperate(await getUserAccess(c.user_id))||!(await config(q,c.user_id,c.account_id,c.robot_id))?.running)return;
   if(c.mode==='live'&&!liveAllowed())return;
+  if(c.mode==='live'){const denied=await require('./accountRisk').check(c.user_id,'external',c.account_id,Number(amount),{q});if(denied){await message(q,c,denied);return;}}
   const buyId=id(),tp=c.strategy==='rapido'?S.quickTakeProfit(setup):number(c.take_profit);
   const p=(await q.query(`INSERT INTO external_robot_positions(user_id,account_id,robot_id,mode,symbol,status,buy_client_id,requested_value,tp_percent,sl_percent)
     VALUES($1,$2,$3,$4,$5,'BUY_PENDING',$6,$7,$8,$9) RETURNING *`,[c.user_id,c.account_id,c.robot_id,c.mode,setup.symbol,buyId,amount,tp,c.stop_loss])).rows[0];

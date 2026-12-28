@@ -14,6 +14,7 @@
     $('cpMfaDisable').hidden=!enabled||legacy;
     $('cpMfaRecovery').hidden=!enabled||legacy;
     $('cpMfaFinish').hidden=!configured;
+    $('cpMfaCancel').hidden=!configured;
     $('cpSecurityPasswordBox').hidden=legacy;
     $('cpSecurityCodeBox').hidden=legacy||(!enabled&&!configured);
     $('cpSecurityRevokeOthers').disabled=busy||legacy;
@@ -46,6 +47,9 @@
   $('cpSecurityRefresh').addEventListener('click',()=>work(async()=>{render(await call());status('Atualizado.');}));
   $('cpMfaSetup').addEventListener('click',()=>work(async()=>{
     const d=await post('/setup',creds());$('cpMfaSecret').textContent=d.secret;$('cpMfaInstructions').hidden=false;configured=true;status('Cadastre a chave no autenticador e confirme o código.');controls();
+  }));
+  $('cpMfaCancel').addEventListener('click',()=>work(async()=>{
+    await post('/cancel-setup');configured=false;$('cpMfaSecret').textContent='';$('cpMfaInstructions').hidden=true;clear();render(await call());status('Configuração cancelada. Você pode iniciar de novo.');
   }));
   $('cpMfaFinish').addEventListener('click',()=>work(async()=>{
     const d=await post('/enable',creds());configured=false;enabled=true;$('cpMfaSecret').textContent='';$('cpMfaInstructions').hidden=true;clear();

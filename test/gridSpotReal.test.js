@@ -7,7 +7,7 @@ const real=require('../backend/services/gridSpotReal'),paper=require('../backend
 const body={mode:'real',confirmation:'INICIAR GRID REAL',symbol:'ETHUSDT',accountId:'47',capital:200,down:10,up:10,grids:4,fee:.1,stop:0,target:0,trail:0,trailStart:0};
 const pair={id:'ETHUSDT',base:'ETH',quote:'USDT',tick:'0.01',step:'0.001',minQty:'0.001',maxQty:'100000',minCost:'5',maxCost:'1000000',minPrice:'0.01',maxPrice:'10000000',limit:true};
 const make=()=>{const state=real.plan(real.realConfig(body),pair,100,Date.now());state.fingerprint='finger';state.accountName='Test';return {id:'test',user_id:7,account_id:47,state};};
-const deps=(client,records)=>({getAccount:async()=>({fingerprint:'finger',client:{accountInfo:async()=>({canTrade:true,balances:[{asset:'USDT',free:'200'},{asset:'ETH',free:'5'}]}),...client}}),marketData:{market:async()=>pair,ticker:async()=>({last:'100'})},access:async()=>({access_state:'PLANO_ATIVO'}),isEnabled:()=>true,persist:async(_q,_r,s)=>records.push(structuredClone(s))});
+const deps=(client,records)=>({checkRisk:async()=>null,getAccount:async()=>({fingerprint:'finger',client:{accountInfo:async()=>({canTrade:true,balances:[{asset:'USDT',free:'200'},{asset:'ETH',free:'5'}]}),...client}}),marketData:{market:async()=>pair,ticker:async()=>({last:'100'})},access:async()=>({access_state:'PLANO_ATIVO'}),isEnabled:()=>true,persist:async(_q,_r,s)=>records.push(structuredClone(s))});
 const newOrder=(p,status='NEW',id='123')=>({symbol:p.symbol,side:p.side,clientOrderId:p.newClientOrderId,orderId:id,status,origQty:p.quantity,price:p.price,executedQty:'0',cummulativeQuoteQty:'0'});
 test('paper configuration uses selected pair, supports tiny fixed prices and legacy sessions',()=>{
  const c=paper.config({...body,mode:'paper',rangeMode:'price',symbol:'PEPEUSDT',rangeLow:0.000003,rangeHigh:0.000006});
@@ -224,4 +224,12 @@ test('manual stop with protection enabled never initiates a market sale',async()
  row.state.slots[0].qty=.5;row.state.slots[0].cash-=45;row.state.slots[0].cost=45;
  await real.poll(null,row,riskDeps({order:async()=>{throw Error('must not send');}},records,70));
  assert.equal(row.state.status,'STOPPED');assert.equal(row.state.base,.5);
+});
+
+test('account risk pause prevents new grid buys without blocking existing sell slot',async()=>{
+ const row=make(),records=[],sent=[];const client={order:async p=>{sent.push(p);return newOrder(p);}};
+ const d={...deps(client,records),checkRisk:async()=> 'Proteção de risco: novas compras automatizadas pausadas.'};
+ await real.poll(null,row,d);assert.equal(sent.length,0);assert.match(records.at(-1).note,/pausadas/);
+ const slot=row.state.slots[0];slot.qty=1;slot.cost=85;slot.phase='WAIT_SELL';
+ await real.poll(null,row,d);assert.equal(sent.length,1);assert.equal(sent[0].side,'SELL');
 });

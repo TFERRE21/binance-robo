@@ -294,7 +294,7 @@ async function protectExit(q,row,s,a,marketData,persist){
   const response=await a.client.order({symbol,side:'SELL',type:'MARKET',quantity:qty,newClientOrderId:clientId,newOrderRespType:'RESULT'});
   exit.order.id=verified(response,exit,symbol);exit.order.status=response.status;await persist(q,row,s);
 }
-async function poll(q,row,{getAccount=account,marketData=market,access=getUserAccess,isEnabled=enabledForAccount,persist=write}={}){
+async function poll(q,row,{getAccount=account,marketData=market,access=getUserAccess,isEnabled=enabledForAccount,persist=write,checkRisk=require('./accountRisk').check}={}){
   const s=row.state,symbol=s.config.symbol,a=await getAccount(q,row.user_id,row.account_id);
   if(a.fingerprint!==s.fingerprint)throw safe('Credencial alterada. Confira as ordens na conta Binance original.');
   if(s.status==='RUNNING'&&(!await isEnabled(row.user_id,row.account_id,a,q)||!canOperate(await access(row.user_id)))){s.status='STOPPING';s.note='Acesso encerrado. Cancelando somente ordens do grid.';await persist(q,row,s);}
@@ -340,7 +340,12 @@ async function poll(q,row,{getAccount=account,marketData=market,access=getUserAc
   const qty=floor(sell?slot.qty*.99:Math.min(slot.cash,slot.budget)/n(limit)/(1+Math.max(s.config.fee,.01)),p.step);
   if(sell){
     if(!p.limit||n(qty)>n(free)||n(qty)<n(p.minQty||0)||n(p.maxQty||0)>0&&n(qty)>n(p.maxQty)||n(qty)*n(limit)<n(p.minCost||0)||n(p.maxCost||0)>0&&n(qty)*n(limit)>n(p.maxCost)||n(p.minPrice||0)>0&&n(limit)<n(p.minPrice)||n(p.maxPrice||0)>0&&n(limit)>n(p.maxPrice)||dec(limit)%dec(p.tick))throw safe('Saldo ou filtros da ordem de venda alterados. Confira manualmente.');
-  }else validateBuy(p,{type:'LIMIT',quantity:qty,price:limit},free,floor(price,p.tick));
+  }else{
+    validateBuy(p,{type:'LIMIT',quantity:qty,price:limit},free,floor(price,p.tick));
+    let denied;try{denied=await checkRisk(row.user_id,'binance',row.account_id,n(qty)*n(limit),{q,gridCapital:n(s.config.capital)});}catch(_){denied='Proteção de risco indisponível: novas compras aguardando.';}
+    if(denied){s.note=denied;await persist(q,row,s);return;}
+    if(String(s.note||'').startsWith('Proteção de risco'))s.note='';
+  }
   const clientId='cpg'+crypto.randomBytes(15).toString('hex');
   slot.order={clientId,side,quantity:qty,price:limit,status:'SENDING'};
   await persist(q,row,s); // durable before POST; failure leaves an identifiable uncertain order.

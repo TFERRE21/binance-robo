@@ -4,7 +4,7 @@
 <!-- CRIPTOPRO BUILD 2026-10-06-BRL01 -->
 <meta charset="UTF-8">
 <script>if(location.hash==="#spotMarketSection")location.replace("/mercado.html");</script>
-<script src="/js/dashboard-pages.js?v=20261228-2"></script>
+<script src="/js/dashboard-pages.js?v=20261228-3"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" href="/icons/criptopro-192.png">
@@ -880,7 +880,7 @@ select.plan-locked{
 .robot-strategy-tab[data-strategy="avancado"]{border-color:rgba(177,105,255,.48)}
 .robot-strategy-tab[data-strategy="elite"]{border-color:rgba(255,112,112,.48)}
 </style>
-<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261228-5">
+<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261228-6">
 <link rel="stylesheet" href="/css/small-balances.css?v=20261225-1">
 </head>
 
@@ -892,6 +892,11 @@ select.plan-locked{
     <div class="cp-more-links">
       <a href="/index.html?pagina=apis" data-nav="dashboardAccount">Minhas APIs</a>
       <a href="/index.html?pagina=guias" data-nav="cpApiGuide">Como configurar API</a>
+      <a href="/index.html?pagina=inicio" data-nav="cpOnboarding">Primeiros passos</a>
+      <a href="/index.html?pagina=planejamento" data-nav="cpPlanning">Calendário e metas</a>
+      <a href="/index.html?pagina=testes" data-nav="cpBacktest">Testar estratégias</a>
+      <a href="/index.html?pagina=risco" data-nav="cpRiskLimits">Controle de risco</a>
+      <a href="/index.html?pagina=indicacoes" data-nav="cpReferrals">Indicações</a>
       <a href="/index.html?pagina=saude" data-nav="cpRobotHealth">Saúde operacional</a>
       <a href="/index.html?pagina=carteira" data-nav="cpInsights">Carteira e desempenho</a>
       <a href="/index.html?pagina=rapidas" data-nav="quickRobotPanel">Operações rápidas</a>
@@ -957,16 +962,21 @@ select.plan-locked{
 <a href="/index.html?pagina=robos" data-nav="robotControlCard"><span class="nav-dot">◉</span>Meus robôs</a>
 <a href="/index.html?pagina=saude" data-nav="cpRobotHealth"><span class="nav-dot">◉</span>Saúde operacional</a>
 <a href="/index.html?pagina=carteira" data-nav="cpInsights"><span class="nav-dot">▤</span>Carteira e desempenho</a>
+<a href="/index.html?pagina=planejamento" data-nav="cpPlanning"><span class="nav-dot" aria-hidden="true">▤</span>Calendário e metas</a>
 <a href="/index.html?pagina=posicoes" data-nav="operationSection"><span class="nav-dot">↗</span>Posições abertas</a>
 <a href="/index.html?pagina=rapidas" data-nav="quickRobotPanel"><span class="nav-dot">ϟ</span>Operações rápidas</a>
 <a href="/mercado.html"><span class="nav-dot">⌁</span>Mercado</a>
 <a href="/grid-spot.html"><span class="nav-dot">▦</span>Grid Spot</a>
+<a href="/index.html?pagina=testes" data-nav="cpBacktest"><span class="nav-dot" aria-hidden="true">▦</span>Testar estratégias</a>
+<a href="/index.html?pagina=risco" data-nav="cpRiskLimits"><span class="nav-dot" aria-hidden="true">◇</span>Controle de risco</a>
 <a href="/index.html?pagina=relatorios" data-nav="dashboardResources"><span class="nav-dot">▤</span>Recursos e relatórios</a>
 <a href="/index.html?pagina=saldos" data-nav="smallBalancesCard"><span class="nav-dot">◈</span>Pequenos saldos</a>
 <a href="/index.html?pagina=apis" data-nav="dashboardAccount"><span class="nav-dot">⌘</span>Minhas APIs</a>
 <a href="/index.html?pagina=guias" data-nav="cpApiGuide"><span class="nav-dot" aria-hidden="true">▤</span>Como configurar API</a>
+<a href="/index.html?pagina=inicio" data-nav="cpOnboarding"><span class="nav-dot" aria-hidden="true">✓</span>Primeiros passos</a>
 <a href="/index.html?pagina=noticias" data-nav="dashboardNews"><span class="nav-dot">▤</span>Notícias</a>
-<a href="/index.html?pagina=conta" data-nav="accountPhoneCard"><span class="nav-dot">⚙</span>Minha conta</a></nav>
+<a href="/index.html?pagina=conta" data-nav="accountPhoneCard"><span class="nav-dot">⚙</span>Minha conta</a>
+<a href="/index.html?pagina=indicacoes" data-nav="cpReferrals"><span class="nav-dot" aria-hidden="true">↗</span>Indicações</a></nav>
 <section class="api-selector account-panel" id="dashboardAccount" data-cp-pages="overview robos posicoes rapidas saldos relatorios apis noticias">
   <div class="api-selector-top">
     <div class="api-selector-title" id="apiSelectorTitle">API Binance em uso</div>
@@ -1015,7 +1025,7 @@ select.plan-locked{
 <section class="cp-insight-card cp-api-guide-teaser" id="cpApiGuideTeaser" data-cp-pages="overview apis" aria-labelledby="cpApiGuideTeaserTitle">
   <div class="cp-api-guide-head">
     <div><h2 id="cpApiGuideTeaserTitle">Como configurar API</h2><p class="cp-insight-muted">Escolha sua corretora e siga o passo a passo para conectar sua conta.</p></div>
-    <a href="/index.html?pagina=guias" class="cp-guide-all">Ver todos os guias →</a>
+    <div class="cp-control-shortcuts"><a href="/index.html?pagina=inicio" class="cp-guide-all">Primeiros passos →</a><a href="/index.html?pagina=conta#accountSecurity" class="cp-guide-all">Segurança (2FA) →</a><a href="/index.html?pagina=guias" class="cp-guide-all">Ver todos os guias →</a></div>
   </div>
   <div class="cp-api-guide-grid" aria-label="Guias por corretora">
     <a class="cp-guide-tile" href="/index.html?pagina=guias#guia-binance"><span class="cp-guide-name">Binance</span><span>Passo a passo <span aria-hidden="true">↗</span></span></a>
@@ -1113,6 +1123,72 @@ select.plan-locked{
   </div>
 </section>
 
+<section class="cp-insight-card cp-controls" id="cpOnboarding" data-cp-pages="inicio" aria-labelledby="cpOnboardTitle">
+ <div class="cp-api-guide-head"><div><h1 id="cpOnboardTitle">Primeiros passos</h1><p class="cp-insight-muted">Prepare sua conta antes de operar. Você pode fazer cada etapa no seu ritmo.</p></div><button type="button" class="cp-insight-btn" id="cpOnboardRefresh">Atualizar</button></div>
+ <div id="cpOnboardProgress" class="cp-control-overview"></div><div id="cpOnboardSteps" class="cp-control-list"></div>
+ <p id="cpOnboardStatus" class="cp-insight-status" role="status"></p>
+ <a href="/grid-spot.html" class="cp-insight-btn">Experimentar a simulação Grid Spot</a>
+</section>
+<section class="cp-insight-card cp-controls" id="cpPlanning" data-cp-pages="planejamento" aria-labelledby="cpPlanningTitle">
+ <div class="cp-api-guide-head"><div><h1 id="cpPlanningTitle">Calendário e metas</h1><p class="cp-insight-muted">Resultados registrados dos robôs por dia de fechamento, em horário de Brasília.</p></div><a class="cp-insight-btn" href="/index.html?pagina=relatorios">Relatório detalhado →</a></div>
+ <form id="cpCalendarForm" class="cp-control-form">
+  <label>Origem<select id="cpCalScope"><option value="binance">Binance · robôs reais</option><option value="external-live">Outras corretoras · real</option><option value="external-paper">Outras corretoras · simulação</option></select></label><label>Mês<input id="cpCalMonth" type="month" required></label>
+  <label id="cpCalFeeLabel">Taxa estimada por lado (%)<input id="cpCalFee" type="number" value="0.10" min="0" max="2" step="0.01" required></label>
+  <button class="cp-insight-btn cp-control-primary" type="submit">Consultar</button>
+ </form>
+ <p id="cpCalStatus" class="cp-insight-status" role="status">Aguardando consulta.</p>
+ <div id="cpCalSummary" class="cp-insight-grid"></div>
+ <div class="cp-control-divider"><h2>Meta mensal</h2><p class="cp-insight-muted">Acompanhe a meta definida por você, sem modificar ordens ou estratégias.</p>
+  <form id="cpGoalForm" class="cp-control-form"><label>Moeda<select id="cpGoalCurrency"><option value="BRL">R$</option><option value="USDT">USDT</option></select></label><label>Resultado desejado no mês<input id="cpGoalAmount" type="number" min="0.01" max="1000000000" step="0.01" required placeholder="Valor da meta"></label><button class="cp-insight-btn cp-control-primary" type="submit">Salvar meta</button><button class="cp-insight-btn" type="button" id="cpGoalRemove">Remover</button></form>
+  <div id="cpGoalProgress" class="cp-control-overview"></div>
+ </div>
+ <div class="cp-control-divider"><h2>Calendário de operações</h2><p class="cp-insight-muted">Resultado e retorno sobre o custo registrado de compras fechadas. Para Binance, as taxas são estimadas. Valores em R$ usam apenas a cotação atual quando disponível.</p>
+  <div class="cp-cal-wrap"><div id="cpCalGrid" class="cp-cal-grid" aria-label="Calendário mensal"></div></div>
+ </div>
+ <div class="cp-control-divider"><h2>Ranking dos robôs no mês</h2><p class="cp-insight-muted">Ordenado pelo resultado em USDT dentro da origem escolhida, somente com dados completos das operações encerradas do período. Não é previsão de retorno.</p>
+  <div id="cpCalRank" class="cp-table-wrap"></div><p id="cpCalCoverage" class="cp-insight-muted"></p><a href="/grid-spot.html" class="cp-insight-btn">Consultar histórico separado do Grid Spot →</a>
+ </div>
+</section>
+<section class="cp-insight-card cp-controls" id="cpBacktest" data-cp-pages="testes" aria-labelledby="cpBacktestTitle">
+ <div class="cp-api-guide-head"><div><h1 id="cpBacktestTitle">Testar estratégias</h1><p class="cp-insight-muted">Comparação técnica com candles históricos fechados da Binance. Sem operações reais.</p></div><a class="cp-insight-btn" href="/grid-spot.html">Backtest Grid Spot →</a></div>
+ <form id="cpBacktestForm" class="cp-control-form cp-control-backtest">
+  <label>Par Spot / USDT<input id="cpBtSymbol" required value="BTCUSDT" maxlength="29" autocomplete="off"></label>
+  <label>Intervalo<select id="cpBtInterval"><option value="15m">15 min</option><option value="1h" selected>1 hora</option><option value="4h">4 horas</option><option value="1d">1 dia</option></select></label>
+  <label>Capital virtual (USDT)<input id="cpBtCapital" type="number" min="10" max="10000000" step=".01" value="100" required></label>
+  <label>Take Profit (%)<input id="cpBtTP" type="number" min=".1" max="100" step=".1" value="3" required></label>
+  <label>Stop Loss (%)<input id="cpBtSL" type="number" min=".1" max="99" step=".1" value="2" required></label>
+  <label>Taxa por lado (%)<input id="cpBtFee" type="number" min="0" max="2" step=".01" value=".1" required></label>
+  <label>Deslizamento por lado (%)<input id="cpBtSlip" type="number" min="0" max="2" step=".01" value=".05" required></label>
+  <button class="cp-insight-btn cp-control-primary" type="submit">Executar backtest</button>
+ </form>
+ <p class="cp-insight-muted">Parâmetros ilustrativos, editáveis. Teste de EMA 9/21 (cruzamento) e EMA + filtro RSI/volume; não reproduz integralmente os robôs de produção, notícias, liquidez ou regras de corretora. Uma posição por vez; entrada na abertura seguinte, perda priorizada quando alvo e stop ocorrem na mesma vela. Até 180 candles, queda máxima por fechamento.</p>
+ <p id="cpBtStatus" role="status" class="cp-insight-status"></p>
+ <div id="cpBtResults" class="cp-control-bt-results"></div><div id="cpBtChartBox" hidden><canvas id="cpBtChart" class="cp-history-chart" role="img" aria-label="Evolução simulada do capital"></canvas></div>
+ <div id="cpBtTrades" class="cp-control-list"></div>
+</section>
+<section class="cp-insight-card cp-controls" id="cpRiskLimits" data-cp-pages="risco" aria-labelledby="cpRiskTitle">
+ <div class="cp-api-guide-head"><div><h1 id="cpRiskTitle">Controle de risco</h1><p class="cp-insight-muted">Limites opcionais por API para novas compras automatizadas reais.</p></div><button id="cpRiskRefresh" type="button" class="cp-insight-btn">Atualizar contas</button></div>
+ <p class="cp-guide-safety">Os limites não cancelam ordens abertas nem bloqueiam saídas de proteção. Não controlam compras manuais, mercados externos ao CriptoPro ou outros ativos. O limite de exposição é calculado sobre posições registradas e capital integral do Grid. Ordens já enviadas podem executar mesmo depois de pausar. Não é garantia de perda máxima.</p>
+ <form id="cpRiskForm" class="cp-control-form">
+  <label>Conta / corretora<select id="cpRiskAccount" required><option value="">Carregando…</option></select></label>
+  <label>Máximo por compra (USDT)<input id="cpRiskEntry" type="number" min=".01" max="1000000000" step=".01" placeholder="Sem limite"></label>
+  <label>Exposição máxima registrada (USDT)<input id="cpRiskExposure" type="number" min=".01" max="1000000000" step=".01" placeholder="Sem limite"></label>
+  <label class="cp-control-check"><input id="cpRiskPause" type="checkbox"> Pausar novas compras automatizadas</label>
+  <button class="cp-insight-btn cp-control-primary" type="submit">Salvar limites</button>
+ </form>
+ <p class="cp-insight-muted">Campos vazios = sem limite adicional. Os limites por plano e os filtros da corretora continuam aplicados.</p>
+ <p id="cpRiskStatus" role="status" class="cp-insight-status"></p>
+ <div id="cpRiskList" class="cp-control-list"></div>
+</section>
+<section class="cp-insight-card cp-controls" id="cpReferrals" data-cp-pages="indicacoes" aria-labelledby="cpReferralTitle">
+ <div class="cp-api-guide-head"><div><h1 id="cpReferralTitle">Indicações</h1><p class="cp-insight-muted">Convide novos clientes e acompanhe o status das comissões registradas.</p></div><button class="cp-insight-btn" id="cpRefRefresh" type="button">Atualizar</button></div>
+ <p id="cpRefProgram" class="cp-guide-safety">Consultando condições do programa…</p>
+ <div class="cp-control-form"><label>Seu link de indicação<input id="cpRefLink" readonly placeholder="Carregando…"></label><button id="cpRefCopy" type="button" disabled class="cp-insight-btn cp-control-primary">Copiar link</button></div>
+ <div id="cpRefSummary" class="cp-insight-grid"></div><p id="cpRefStatus" role="status" class="cp-insight-status"></p>
+ <h2>Histórico de comissões</h2><div id="cpRefList" class="cp-table-wrap"></div>
+ <p class="cp-insight-muted">Indicação registrada no primeiro cadastro, sem autoindicação. Quando o programa estiver habilitado, uma comissão por indicação depende de pagamento real conferido e aprovação administrativa. Não é saldo de carteira e não há saque ou pagamento automático.</p>
+</section>
+
 <section class="robot-control-card" id="robotControlCard" data-cp-pages="robos">
   <div class="dashboard-card-head">
     <div>
@@ -1138,7 +1214,7 @@ select.plan-locked{
   <div class="cp-insight-grid" id="cpHealthMetrics"></div>
   <p id="cpHealthStatus" class="cp-insight-status" role="status">Aguardando consulta.</p>
   <div id="cpHealthRows" class="cp-health-list"></div>
-  <p id="cpHealthConnections" class="cp-insight-muted">Conexão das APIs: consulte a aba Carteira para verificar os saldos e permissões.</p>
+  <div class="cp-control-divider"><div class="cp-api-guide-head"><div><h2>Conexões das APIs</h2><p class="cp-insight-muted">Verificações de leitura automáticas, em lotes, a cada cerca de 30 minutos por conta elegível. Falhas consecutivas e recuperação geram avisos na central; não são testes de envio de ordens.</p></div><button type="button" id="cpMonitorRefresh" class="cp-insight-btn">Atualizar registros</button></div><p id="cpHealthConnections" class="cp-insight-muted">A carteira também permite conferir os saldos e permissões.</p><p id="cpMonitorStatus" role="status" class="cp-insight-status"></p><div id="cpMonitorList" class="cp-control-list"></div><a href="/index.html?pagina=apis">Gerenciar APIs →</a></div>
   <p class="cp-insight-muted">Atividade do motor não garante execução ou proteção na corretora. Ordens sem identificador de alvo, erros e registros desatualizados precisam de conferência.</p>
   <a class="cp-insight-btn" href="/index.html?pagina=posicoes">Ver posições abertas</a>
 </section>
@@ -1360,7 +1436,7 @@ select.plan-locked{
   <header class="cp-account-head">
     <div><h2 id="cpAccountHeading">Minha conta</h2><p>Perfil, segurança, contato e preferências de alertas.</p></div>
     <nav class="cp-account-nav" aria-label="Seções da minha conta">
-      <a href="#accountProfile">Perfil</a><a href="#accountSecurity">Segurança</a><a href="#notificationsCard">Configurar alertas</a><a href="#notificationInbox">Histórico <b class="cp-unread" hidden></b></a>
+      <a href="#accountProfile">Perfil</a><a href="#accountSecurity">Segurança</a><a href="#notificationsCard">Configurar alertas</a><a href="#cpPriceAlerts">Alertas de preço</a><a href="#notificationInbox">Histórico <b class="cp-unread" hidden></b></a>
     </nav>
   </header>
   <section id="accountProfile" class="cp-account-section" aria-labelledby="cpProfileHeading">
@@ -1380,19 +1456,24 @@ select.plan-locked{
     <div class="cp-account-links"><a href="/planos.html">Gerenciar assinatura</a><a href="/suporte.html?origem=%2Findex.html%23accountPhoneCard">Meus chamados</a></div>
   </section>
   <section id="accountSecurity" class="cp-account-section" aria-labelledby="cpSecurityHeading">
-    <div class="cp-security-head"><h3 id="cpSecurityHeading">Segurança e dispositivos</h3><span id="cpMfaBadge" class="cp-security-badge">Verificando…</span></div>
+    <div class="cp-security-head"><h3 id="cpSecurityHeading">Autenticação em dois fatores (2FA) e dispositivos</h3><span id="cpMfaBadge" class="cp-security-badge">Verificando…</span></div>
     <p id="cpMfaRecoveryCount">Consulte a proteção da conta.</p>
     <p id="cpSecurityLegacy" hidden>Esta sessão é anterior à atualização. Saia e entre novamente para ativar 2FA e gerenciar todos os acessos.</p>
     <div id="cpSecurityPasswordBox" hidden><label for="cpSecurityPassword">Confirme sua senha atual</label><input type="password" id="cpSecurityPassword" autocomplete="current-password" maxlength="1024"></div>
     <div id="cpMfaInstructions" hidden class="cp-security-setup"><strong>Configure no seu aplicativo autenticador</strong><p>Adicione uma conta manualmente, selecione código baseado em tempo (TOTP, 6 dígitos, 30 segundos) e informe a chave abaixo. Não compartilhe a chave.</p><code id="cpMfaSecret"></code><p>Depois informe o código gerado pelo aplicativo. A chave expira em 10 minutos se não for confirmada.</p></div>
     <div id="cpSecurityCodeBox" hidden><label for="cpSecurityCode">Código do autenticador ou recuperação</label><input type="text" id="cpSecurityCode" autocomplete="one-time-code" maxlength="40"></div>
-    <div class="cp-account-contact"><button id="cpMfaSetup" type="button" class="btn btn-primary" data-security-action hidden>Configurar 2FA</button><button id="cpMfaFinish" type="button" class="btn btn-primary" data-security-action hidden>Confirmar e ativar</button><button id="cpMfaDisable" type="button" class="btn" data-security-action hidden>Desativar 2FA</button><button id="cpMfaRecovery" type="button" class="btn" data-security-action hidden>Gerar novos códigos de recuperação</button></div>
+    <div class="cp-account-contact"><button id="cpMfaSetup" type="button" class="btn btn-primary" data-security-action hidden>Configurar 2FA</button><button id="cpMfaFinish" type="button" class="btn btn-primary" data-security-action hidden>Confirmar e ativar</button><button id="cpMfaCancel" type="button" class="btn" data-security-action hidden>Cancelar configuração</button><button id="cpMfaDisable" type="button" class="btn" data-security-action hidden>Desativar 2FA</button><button id="cpMfaRecovery" type="button" class="btn" data-security-action hidden>Gerar novos códigos de recuperação</button></div>
     <div id="cpRecoveryBox" class="cp-security-setup" hidden><strong>Códigos de recuperação — guarde agora</strong><p>Cada código pode ser usado uma única vez com sua senha. Se perder o autenticador e todos os códigos, não poderá recuperar o acesso somente por e-mail.</p><ul id="cpRecoveryCodes"></ul><button type="button" id="cpRecoveryDone" class="btn">Já guardei os códigos</button></div>
     <div class="cp-security-head"><h4>Sessões ativas</h4><div class="cp-account-contact"><button id="cpSecurityRefresh" type="button" class="btn">Atualizar</button><button id="cpSecurityRevokeOthers" type="button" class="btn" disabled>Encerrar outras sessões</button></div></div>
     <p class="cp-account-hint">Dispositivos identificados pelo navegador; sessões antigas só aparecem depois de um novo login. Encerrar acessos não cancela ordens nem desliga robôs.</p>
     <div id="cpSecuritySessions"></div><p id="cpSecurityStatus" role="status" aria-live="polite"></p>
   </section>
-  <section id="notificationsCard" class="cp-account-section" aria-labelledby="cpNotifyHeading">
+  <section class="cp-account-section cp-controls" id="cpPriceAlerts" aria-labelledby="cpPriceTitle">
+  <div class="cp-api-guide-head"><div><h3 id="cpPriceTitle">Alertas personalizados de preço</h3><p class="cp-insight-muted">Cotação Spot Binance em USDT. O aviso dispara uma vez quando o preço observado atende à condição, sem executar ordens.</p></div><button type="button" id="cpPriceRefresh" class="cp-insight-btn">Atualizar</button></div>
+  <form id="cpPriceForm" class="cp-control-form"><label>Par USDT<input id="cpPriceSymbol" type="text" placeholder="BTCUSDT" maxlength="29" required></label><label>Condição<select id="cpPriceDirection"><option value="above">Maior ou igual</option><option value="below">Menor ou igual</option></select></label><label>Preço alvo (USDT)<input id="cpPriceTarget" type="number" min="0.000000000001" step="any" max="10000000000" required placeholder="Preço"></label><button type="submit" class="cp-insight-btn cp-control-primary">Criar alerta</button></form>
+  <p id="cpPriceStatus" role="status" class="cp-insight-status"></p><div id="cpPriceList" class="cp-control-list"></div><p class="cp-insight-muted">Verificação periódica em lotes enquanto houver acesso ativo; movimentos entre consultas podem não ser detectados. A entrega no dispositivo depende das preferências e do serviço de push.</p>
+ </section>
+ <section id="notificationsCard" class="cp-account-section" aria-labelledby="cpNotifyHeading">
     <h3 id="cpNotifyHeading">Notificações do robô</h3>
     <p>Resumos às 08:00 e 20:00 (horário de Brasília) e alertas de compra, venda e mercado. Ative neste aparelho para receber notificações mesmo com o painel fechado.</p>
     <div class="cp-notify-groups">
@@ -1449,16 +1530,21 @@ select.plan-locked{
 <a href="/index.html?pagina=robos" data-nav="robotControlCard"><span class="nav-dot">◉</span>Meus robôs</a>
 <a href="/index.html?pagina=saude" data-nav="cpRobotHealth"><span class="nav-dot">◉</span>Saúde operacional</a>
 <a href="/index.html?pagina=carteira" data-nav="cpInsights"><span class="nav-dot">▤</span>Carteira e desempenho</a>
+<a href="/index.html?pagina=planejamento" data-nav="cpPlanning"><span class="nav-dot" aria-hidden="true">▤</span>Calendário e metas</a>
 <a href="/index.html?pagina=posicoes" data-nav="operationSection"><span class="nav-dot">↗</span>Posições abertas</a>
 <a href="/index.html?pagina=rapidas" data-nav="quickRobotPanel"><span class="nav-dot">ϟ</span>Operações rápidas</a>
 <a href="/mercado.html"><span class="nav-dot">⌁</span>Mercado</a>
 <a href="/grid-spot.html"><span class="nav-dot">▦</span>Grid Spot</a>
+<a href="/index.html?pagina=testes" data-nav="cpBacktest"><span class="nav-dot" aria-hidden="true">▦</span>Testar estratégias</a>
+<a href="/index.html?pagina=risco" data-nav="cpRiskLimits"><span class="nav-dot" aria-hidden="true">◇</span>Controle de risco</a>
 <a href="/index.html?pagina=relatorios" data-nav="dashboardResources"><span class="nav-dot">▤</span>Recursos e relatórios</a>
 <a href="/index.html?pagina=saldos" data-nav="smallBalancesCard"><span class="nav-dot">◈</span>Pequenos saldos</a>
 <a href="/index.html?pagina=apis" data-nav="dashboardAccount"><span class="nav-dot">⌘</span>Minhas APIs</a>
 <a href="/index.html?pagina=guias" data-nav="cpApiGuide"><span class="nav-dot" aria-hidden="true">▤</span>Como configurar API</a>
+<a href="/index.html?pagina=inicio" data-nav="cpOnboarding"><span class="nav-dot" aria-hidden="true">✓</span>Primeiros passos</a>
 <a href="/index.html?pagina=noticias" data-nav="dashboardNews"><span class="nav-dot">▤</span>Notícias</a>
-<a href="/index.html?pagina=conta" data-nav="accountPhoneCard"><span class="nav-dot">⚙</span>Minha conta</a></nav>
+<a href="/index.html?pagina=conta" data-nav="accountPhoneCard"><span class="nav-dot">⚙</span>Minha conta</a>
+<a href="/index.html?pagina=indicacoes" data-nav="cpReferrals"><span class="nav-dot" aria-hidden="true">↗</span>Indicações</a></nav>
   <div class="sidebar-settings" data-cp-pages="robos apis"><div class="side-title" id="controlsTitle">Controles Premium</div>
   <div class="side-sub" id="controlsSub">Gerencie suas APIs Binance, aprenda a cadastrá-las e configure o comportamento do seu robô.</div>
 
@@ -4895,7 +4981,7 @@ async function init(){
   const active=await loadSubscription();
   if(!active)return;
   const page=window.cpDashboardPage||"overview";
-  const needsAccount=!["conta","saude","carteira","guias"].includes(page);
+  const needsAccount=!["conta","saude","carteira","guias","inicio","planejamento","testes","risco","indicacoes"].includes(page);
   const managed=new URL(location.href).searchParams.get("manageApis");
   if(needsAccount||managed){await loadExchangeRate();await loadAccounts();}
   else if(page==="carteira")void loadExchangeRate();
@@ -4971,7 +5057,8 @@ init();
 </script>
 
 <script src="/js/account-settings.js?v=20261228-2"></script>
-<script src="/js/security-center.js?v=20261228-1"></script>
+<script src="/js/security-center.js?v=20261228-2"></script>
+<script src="/js/control-center.js?v=20261228-1"></script>
 <script src="/js/robot-health.js?v=20261228-1"></script>
 
 </body>

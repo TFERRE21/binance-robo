@@ -9,13 +9,14 @@ function route(path){
   return {page:win.cpDashboardPage,dataset,replaced,url:win.cpDashboardUrl};
 }
 test('each menu opens a distinct page URL and existing deep links resolve to the correct page',()=>{
-  for(const page of ['robos','saude','carteira','posicoes','rapidas','relatorios','saldos','conta','apis','guias','noticias']){
+  for(const page of ['robos','saude','carteira','posicoes','rapidas','relatorios','saldos','conta','apis','guias','inicio','planejamento','testes','risco','indicacoes','noticias']){
     const r=route('/index.html?pagina='+page);assert.equal(r.page,page);assert.equal(r.url(page),'/index.html?pagina='+page);
     assert.ok(html.includes('href="/index.html?pagina='+page+'"'));assert.ok(css.includes('data-cp-page="'+page+'"'));
   }
   assert.equal(route('/index.html').page,'overview');
   assert.equal(route('/index.html#operationSection').page,'posicoes');
   assert.equal(route('/index.html#notificationsCard').page,'conta');
+  assert.equal(route('/index.html#cpPriceAlerts').page,'conta');
   const deep=route('/index.html?manageApis=external#dashboardAccount');assert.equal(deep.page,'apis');assert.match(deep.replaced,/manageApis=external/);
   assert.equal(route('/index.html?pagina=unknown').page,'overview');
 });
@@ -26,7 +27,7 @@ test('overview contains introduction, API selector, summary values and compact t
   assert.match(html,/id="cpApiGuideTeaser" data-cp-pages="overview apis"/);
   assert.equal(route('/index.html?pagina=guias#guia-okx').page,'guias');
   assert.equal(route('/index.html#guia-bybit').page,'guias');
-  for(const id of ['robotControlCard','cpRobotHealth','cpInsights','operationSection','quickRobotPanel','marketChartCard','dashboardNews','dashboardResources','smallBalancesCard','accountPhoneCard','cpApiGuide']){
+  for(const id of ['robotControlCard','cpRobotHealth','cpInsights','operationSection','quickRobotPanel','marketChartCard','dashboardNews','dashboardResources','smallBalancesCard','accountPhoneCard','cpApiGuide','cpOnboarding','cpPlanning','cpBacktest','cpRiskLimits','cpReferrals']){
     const m=html.match(new RegExp('id="'+id+'" data-cp-pages="([^"]+)"'));
     assert.ok(m,id);assert.ok(!m[1].split(' ').includes('overview'),id);
   }

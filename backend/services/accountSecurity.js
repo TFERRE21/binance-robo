@@ -26,6 +26,12 @@ function matchStep(secret,code,last=-1,now=Date.now()){
     if(crypto.timingSafeEqual(Buffer.from(otp(secret,step)),Buffer.from(code)))return step;
   }return null;
 }
+// A pending enrollment belongs to the session that authenticated with the password.
+function pendingExpiry(a,sid,now=Date.now()){
+  if(!sid||!a||a.mfa_secret||!a.pending_secret||a.pending_session!==sid)return null;
+  const expires=new Date(a.pending_expires||0).getTime();
+  return Number.isFinite(expires)&&expires>now?expires:null;
+}
 const normalizeCode=value=>String(value??'').trim().replace(/-/g,'').toUpperCase();
 function recoveryCodes(){return Array.from({length:10},()=>crypto.randomBytes(10).toString('hex').toUpperCase().match(/.{1,5}/g).join('-'));}
 let schema;
@@ -125,4 +131,4 @@ function limit(action,max,seconds,globalMax=180){
     }catch(e){res.status(503).json({success:false,message:'Verificação de segurança indisponível. Tente novamente.'});}
   };
 }
-module.exports={ensure,transaction,lockedUser,issueSession,checkSession,activeSession,revokeOthers,validateFactor,takeLimit,limit,base32,otp,matchStep,recoveryCodes,normalizeCode,sha,deviceName,legacyAllowed,encrypt,decrypt,secret:()=>base32(crypto.randomBytes(20))};
+module.exports={pendingExpiry,ensure,transaction,lockedUser,issueSession,checkSession,activeSession,revokeOthers,validateFactor,takeLimit,limit,base32,otp,matchStep,recoveryCodes,normalizeCode,sha,deviceName,legacyAllowed,encrypt,decrypt,secret:()=>base32(crypto.randomBytes(20))};

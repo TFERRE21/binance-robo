@@ -950,3 +950,25 @@ html[data-cp-page="indicacoes"] [data-cp-pages]:not([data-cp-pages~="indicacoes"
 .cp-grid-order-nav{display:flex;justify-content:center;align-items:center;gap:10px;margin:10px 0;color:var(--muted);font-size:12px;flex-wrap:wrap}
 @media(max-width:850px){.cp-grid-test-inputs{grid-template-columns:1fr 1fr}.cp-grid-result-main,.cp-grid-compare{grid-template-columns:1fr 1fr}.cp-grid-major:last-child{grid-column:1/-1}}
 @media(max-width:540px){.cp-grid-test{padding:12px}.cp-grid-test-inputs,.cp-grid-result-main,.cp-grid-compare{grid-template-columns:1fr}.cp-grid-test-inputs input,.cp-grid-test-inputs select{font-size:16px}.cp-grid-money-input input{font-size:23px}.cp-grid-test #cpGridTestRun{width:100%}.cp-grid-advanced summary span{display:block;margin-left:0}.cp-grid-chart-tabs button{font-size:12px}}
+
+/* Two-factor setup: confirmation stays beside the private QR, not below it. */
+.cp-security-status{margin:8px 0;min-height:0;line-height:1.5;font-size:13px;font-weight:600;color:var(--muted)}
+.cp-security-status:empty{display:none}
+.cp-mfa-enrollment{border-color:var(--line);background:var(--surface);padding:18px}
+.cp-mfa-enrollment-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.cp-mfa-enrollment-head h4,.cp-mfa-enrollment-grid h4{margin:0;font-size:15px}
+.cp-mfa-enrollment-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px;align-items:start}
+.cp-mfa-qr-step,.cp-mfa-confirm-step{min-width:0;margin:0}
+.cp-mfa-qr-step p,.cp-mfa-confirm-step p{line-height:1.5;margin:8px 0;font-size:13px}
+.cp-mfa-confirm-step{border:1px solid var(--brand-border,#bca54a);border-radius:12px;background:var(--soft);padding:16px}
+.cp-mfa-confirm-step label{display:block;font-weight:700;margin:12px 0 5px}
+#cpMfaActivationCode{display:block;width:100%;max-width:320px;min-height:50px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font:700 24px monospace;letter-spacing:.25em;text-align:center}
+#cpMfaActivationCode:focus{outline:2px solid #b99a34;outline-offset:2px}
+#cpMfaCodeHint{display:block;margin:6px 0 12px;color:var(--muted)}
+.cp-mfa-primary{display:block;width:100%;min-height:46px;font-size:14px;white-space:normal}
+#cpMfaCancel{font-size:12px;width:100%;min-height:40px;white-space:normal}
+#cpMfaQrContent #cpMfaQr{max-width:min(100%,260px);height:auto}
+#cpMfaManual{margin:8px 0;font-size:12px;line-height:1.5}
+#cpMfaManual summary{cursor:pointer;color:var(--muted);font-weight:700}
+#cpMfaResume{border:1px dashed var(--line);padding:12px;border-radius:9px}
+@media(max-width:700px){.cp-mfa-enrollment{padding:12px}.cp-mfa-enrollment-grid{grid-template-columns:1fr;gap:12px}.cp-mfa-confirm-step{order:-1;padding:12px}#cpMfaActivationCode{max-width:none}.cp-mfa-enrollment-head h4{font-size:14px}}

@@ -880,7 +880,7 @@ select.plan-locked{
 .robot-strategy-tab[data-strategy="avancado"]{border-color:rgba(177,105,255,.48)}
 .robot-strategy-tab[data-strategy="elite"]{border-color:rgba(255,112,112,.48)}
 </style>
-<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261228-8">
+<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261228-9">
 <link rel="stylesheet" href="/css/small-balances.css?v=20261225-1">
 </head>
 
@@ -1509,14 +1509,36 @@ select.plan-locked{
     <div class="cp-security-head"><h3 id="cpSecurityHeading">Autenticação em dois fatores (2FA) e dispositivos</h3><span id="cpMfaBadge" class="cp-security-badge">Verificando…</span></div>
     <p id="cpMfaRecoveryCount">Consulte a proteção da conta.</p>
     <p id="cpSecurityLegacy" hidden>Esta sessão é anterior à atualização. Saia e entre novamente para ativar 2FA e gerenciar todos os acessos.</p>
+    <p id="cpSecurityStatus" class="cp-security-status" role="status" aria-live="polite"></p>
     <div id="cpSecurityPasswordBox" hidden><label for="cpSecurityPassword">Confirme sua senha atual</label><input type="password" id="cpSecurityPassword" autocomplete="current-password" maxlength="1024"></div>
-    <div id="cpMfaInstructions" hidden class="cp-security-setup"><strong>Configure no seu aplicativo autenticador</strong><p>1. Escaneie o QR Code pelo Google Authenticator, Microsoft Authenticator ou outro autenticador TOTP.</p><canvas id="cpMfaQr" hidden role="img" aria-label="QR Code privado para configurar o autenticador"></canvas><p>Se preferir configurar manualmente, use a chave abaixo (TOTP, 6 dígitos, 30 segundos). Não compartilhe o QR Code nem a chave.</p><code id="cpMfaSecret"></code><button type="button" class="btn" id="cpMfaCopy">Copiar chave</button><p>Depois informe o código gerado pelo aplicativo. A chave expira em 10 minutos se não for confirmada.</p></div>
+    <div class="cp-account-contact"><button id="cpMfaSetup" type="button" class="btn btn-primary" data-security-action hidden>Configurar 2FA</button></div>
+    <div id="cpMfaInstructions" hidden class="cp-security-setup cp-mfa-enrollment">
+      <div class="cp-mfa-enrollment-head"><h4>Ative a proteção em dois fatores</h4><span id="cpMfaCountdown" class="cp-security-badge" aria-live="off"></span></div>
+      <div class="cp-mfa-enrollment-grid">
+        <div class="cp-mfa-qr-step">
+          <h4>1. Adicione no celular</h4><p>Escaneie o QR Code no Google Authenticator, Microsoft Authenticator ou outro aplicativo TOTP.</p>
+          <div id="cpMfaQrContent" hidden>
+            <canvas id="cpMfaQr" hidden role="img" aria-label="QR Code privado para configurar o autenticador"></canvas>
+            <details id="cpMfaManual"><summary>Usar chave manual</summary><p>Selecione TOTP (6 dígitos, 30 segundos). Não compartilhe a chave ou o QR Code.</p><code id="cpMfaSecret"></code><button type="button" class="btn" id="cpMfaCopy" data-security-action>Copiar chave</button></details>
+          </div>
+          <div id="cpMfaResume" hidden><p>Já adicionou a conta no aplicativo? Pode confirmar diretamente no passo 2.</p><button id="cpMfaShowQr" type="button" class="btn" data-security-action>Exibir o mesmo QR Code</button></div>
+        </div>
+        <form id="cpMfaActivationForm" class="cp-mfa-confirm-step" autocomplete="off">
+          <h4>2. Confirme no CriptoPro</h4><p>Abra o autenticador e digite o código de 6 números que aparece para o CriptoPro. Use a senha atual no campo acima.</p>
+          <label for="cpMfaActivationCode">Código de 6 dígitos</label><input id="cpMfaActivationCode" name="mfa_activation_code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required enterkeyhint="go" aria-describedby="cpMfaCodeHint">
+          <small id="cpMfaCodeHint">O aplicativo renova o código a cada 30 segundos.</small>
+          <button id="cpMfaFinish" type="submit" class="btn btn-primary cp-mfa-primary" data-security-action>Confirmar código e ativar 2FA</button>
+          <p id="cpMfaInlineStatus" class="cp-security-status"></p>
+          <button id="cpMfaCancel" type="button" class="btn" data-security-action>Cancelar configuração / gerar novo QR</button>
+        </form>
+      </div>
+    </div>
     <div id="cpSecurityCodeBox" hidden><label for="cpSecurityCode">Código do autenticador ou recuperação</label><input type="text" id="cpSecurityCode" autocomplete="one-time-code" maxlength="40"></div>
-    <div class="cp-account-contact"><button id="cpMfaSetup" type="button" class="btn btn-primary" data-security-action hidden>Configurar 2FA</button><button id="cpMfaFinish" type="button" class="btn btn-primary" data-security-action hidden>Confirmar e ativar</button><button id="cpMfaCancel" type="button" class="btn" data-security-action hidden>Cancelar configuração</button><button id="cpMfaDisable" type="button" class="btn" data-security-action hidden>Desativar 2FA</button><button id="cpMfaRecovery" type="button" class="btn" data-security-action hidden>Gerar novos códigos de recuperação</button></div>
+    <div class="cp-account-contact"><button id="cpMfaDisable" type="button" class="btn btn-primary" data-security-action hidden>Desativar 2FA</button><button id="cpMfaRecovery" type="button" class="btn" data-security-action hidden>Gerar novos códigos de recuperação</button></div>
     <div id="cpRecoveryBox" class="cp-security-setup" hidden><strong>Códigos de recuperação — guarde agora</strong><p>Cada código pode ser usado uma única vez com sua senha. Se perder o autenticador e todos os códigos, não poderá recuperar o acesso somente por e-mail.</p><ul id="cpRecoveryCodes"></ul><button type="button" id="cpRecoveryDone" class="btn">Já guardei os códigos</button></div>
     <div class="cp-security-head"><h4>Sessões ativas</h4><div class="cp-account-contact"><button id="cpSecurityRefresh" type="button" class="btn">Atualizar</button><button id="cpSecurityRevokeOthers" type="button" class="btn" disabled>Encerrar outras sessões</button></div></div>
     <p class="cp-account-hint">Dispositivos identificados pelo navegador; sessões antigas só aparecem depois de um novo login. Encerrar acessos não cancela ordens nem desliga robôs.</p>
-    <div id="cpSecuritySessions"></div><div class="cp-control-divider"><div class="cp-security-head"><h4>Atividades recentes de segurança</h4><button type="button" class="btn" id="cpActivityRefresh">Atualizar histórico</button></div><p class="cp-account-hint">Até 100 registros dos últimos 90 dias. Novos navegadores ou aplicativos são reconhecidos por um identificador, não por localização. A primeira entrada após esta atualização pode gerar aviso por e-mail.</p><div id="cpActivityList"></div><p id="cpActivityStatus" role="status"></p></div><p id="cpSecurityStatus" role="status" aria-live="polite"></p>
+    <div id="cpSecuritySessions"></div><div class="cp-control-divider"><div class="cp-security-head"><h4>Atividades recentes de segurança</h4><button type="button" class="btn" id="cpActivityRefresh">Atualizar histórico</button></div><p class="cp-account-hint">Até 100 registros dos últimos 90 dias. Novos navegadores ou aplicativos são reconhecidos por um identificador, não por localização. A primeira entrada após esta atualização pode gerar aviso por e-mail.</p><div id="cpActivityList"></div><p id="cpActivityStatus" role="status"></p></div>
   </section>
   <section class="cp-account-section cp-controls" id="cpPriceAlerts" aria-labelledby="cpPriceTitle">
   <div class="cp-api-guide-head"><div><h3 id="cpPriceTitle">Alertas personalizados de preço</h3><p class="cp-insight-muted">Cotação Spot Binance em USDT. O aviso dispara uma vez quando o preço observado atende à condição, sem executar ordens.</p></div><button type="button" id="cpPriceRefresh" class="cp-insight-btn">Atualizar</button></div>
@@ -5107,7 +5129,7 @@ init();
 </script>
 
 <script src="/js/account-settings.js?v=20261228-2"></script>
-<script src="/js/security-center.js?v=20261228-3"></script>
+<script src="/js/security-center.js?v=20261228-4"></script>
 <script src="/js/control-center.js?v=20261228-3"></script>
 <script src="/js/grid-strategy-simulator.js?v=20261228-1"></script>
 <script src="/js/robot-health.js?v=20261228-1"></script>

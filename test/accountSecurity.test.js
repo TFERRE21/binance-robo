@@ -34,3 +34,14 @@ test('device labels do not return arbitrary user agent strings or identify exact
   assert.equal(s.deviceName('Mozilla Android Chrome/100'),'Android · Chrome');
   assert.equal(s.deviceName('<script>alert(1)</script>'),'Dispositivo · Navegador/app');
 });
+test('pending enrollment may resume only in the original session before expiration',()=>{
+  const now=Date.now(),expires=new Date(now+120123),sid='session-1';
+  const pending={pending_secret:'encrypted',pending_session:sid,pending_expires:expires};
+  assert.equal(s.pendingExpiry(pending,sid,now),expires.getTime());
+  assert.equal(s.pendingExpiry(pending,'different-session',now),null);
+  assert.equal(s.pendingExpiry(pending,null,now),null);
+  assert.equal(s.pendingExpiry(pending,sid,expires.getTime()),null);
+  assert.equal(s.pendingExpiry({...pending,mfa_secret:'enabled'},sid,now),null);
+  assert.equal(s.pendingExpiry({...pending,pending_secret:null},sid,now),null);
+  assert.equal(s.pendingExpiry({...pending,pending_expires:'invalid'},sid,now),null);
+});

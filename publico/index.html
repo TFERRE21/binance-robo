@@ -4,7 +4,7 @@
 <!-- CRIPTOPRO BUILD 2026-10-06-BRL01 -->
 <meta charset="UTF-8">
 <script>if(location.hash==="#spotMarketSection")location.replace("/mercado.html");</script>
-<script src="/js/dashboard-pages.js?v=20261228-4"></script>
+<script src="/js/dashboard-pages.js?v=20261228-5"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" href="/icons/criptopro-192.png">
@@ -880,7 +880,7 @@ select.plan-locked{
 .robot-strategy-tab[data-strategy="avancado"]{border-color:rgba(177,105,255,.48)}
 .robot-strategy-tab[data-strategy="elite"]{border-color:rgba(255,112,112,.48)}
 </style>
-<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261228-10">
+<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261228-11">
 <link rel="stylesheet" href="/css/small-balances.css?v=20261225-1">
 </head>
 
@@ -1024,6 +1024,13 @@ select.plan-locked{
   </div>
 </section>
 
+<section class="cp-insight-card cp-wallet-overview" id="cpWalletOverview" data-cp-pages="overview" aria-labelledby="cpWalletOverviewTitle">
+ <div class="cp-api-guide-head"><div><h2 id="cpWalletOverviewTitle">Meu calendário financeiro</h2><p class="cp-insight-muted" id="cpWalletOverviewStatus" role="status">Consultando patrimônio da corretora…</p></div><a id="cpWalletOpen" class="cp-insight-btn" href="/index.html?pagina=planejamento">Calendário e metas →</a></div>
+ <label class="cp-wallet-mini-selector">Conta do calendário<select id="cpWalletOverviewScope" aria-label="Conta do calendário"></select></label>
+ <div id="cpWalletOverviewTotals" class="cp-insight-grid"></div>
+ <div id="cpWalletOverviewGrid" class="cp-cal-grid cp-wallet-mini-grid" aria-label="Calendário de variação patrimonial"></div>
+ <p class="cp-insight-muted">Variação de saldo, incluindo valorização, depósitos e retiradas. Hoje é parcial. — significa sem dados comparáveis.</p>
+</section>
 <section class="cp-insight-card cp-api-guide-teaser" id="cpApiGuideTeaser" data-cp-pages="overview apis" aria-labelledby="cpApiGuideTeaserTitle">
   <div class="cp-api-guide-head">
     <div><h2 id="cpApiGuideTeaserTitle">Como configurar API</h2><p class="cp-insight-muted">Escolha sua corretora e siga o passo a passo para conectar sua conta.</p></div>
@@ -1131,8 +1138,27 @@ select.plan-locked{
  <p id="cpOnboardStatus" class="cp-insight-status" role="status"></p>
  <a href="/grid-spot.html" class="cp-insight-btn">Experimentar a simulação Grid Spot</a>
 </section>
-<section class="cp-insight-card cp-controls" id="cpPlanning" data-cp-pages="planejamento" aria-labelledby="cpPlanningTitle">
- <div class="cp-api-guide-head"><div><h1 id="cpPlanningTitle">Calendário e metas</h1><p class="cp-insight-muted">Resultados registrados dos robôs por dia de fechamento, em horário de Brasília.</p></div><a class="cp-insight-btn" href="/index.html?pagina=relatorios">Relatório detalhado →</a></div>
+<section class="cp-insight-card cp-controls" id="cpPlanning" data-cp-pages="planejamento" aria-labelledby="cpWalletTitle">
+ <div class="cp-api-guide-head"><div><h1 id="cpWalletTitle">Calendário e metas da carteira</h1><p class="cp-insight-muted">Patrimônio real das APIs conectadas, independente dos robôs.</p></div><a class="cp-insight-btn" href="/index.html">Visão geral →</a></div>
+ <form id="cpWalletForm" class="cp-control-form">
+  <label>Corretora / conta<select id="cpWalletScope" required></select></label>
+  <label>Mês<input id="cpWalletMonth" type="month" required></label>
+  <button class="cp-insight-btn cp-control-primary" type="submit" id="cpWalletCalendarRefresh">Atualizar saldo</button><button class="cp-insight-btn" type="button" id="cpWalletImport" hidden>Importar histórico Binance</button><button class="cp-insight-btn" type="button" id="cpWalletCsv" disabled>Baixar CSV (Excel)</button>
+ </form>
+ <p id="cpWalletCalendarStatus" class="cp-insight-status" role="status">Consultando contas…</p>
+ <div id="cpWalletTotals" class="cp-insight-grid"></div>
+ <div class="cp-cal-key"><span><i class="cp-cal-win"></i> Saldo aumentou</span><span><i class="cp-cal-loss"></i> Saldo diminuiu</span><span><i class="cp-cal-unknown"></i> Sem comparação</span><span>Clique em um dia para conferir.</span></div>
+ <div id="cpWalletGrid" class="cp-cal-grid cp-wallet-grid" aria-label="Calendário patrimonial"></div>
+ <div id="cpWalletDay" class="cp-cal-detail" hidden></div>
+ <p class="cp-insight-muted" id="cpWalletCoverage"></p>
+ <div class="cp-control-divider"><h2>Meta mensal da carteira</h2><p class="cp-insight-muted">Meta de crescimento do saldo, não de lucro realizado. Aportes ou retiradas influenciam esta medida.</p>
+  <form id="cpWalletGoalForm" class="cp-control-form"><label>Moeda<select id="cpWalletGoalCurrency"><option value="BRL">R$</option><option value="USDT">USDT</option></select></label><label>Meta de crescimento<input id="cpWalletGoalTarget" type="number" min=".01" max="1000000000" step=".01" required></label><button class="cp-insight-btn cp-control-primary" id="cpWalletGoalSave" type="submit" disabled>Salvar meta</button><button class="cp-insight-btn" id="cpWalletGoalRemove" type="button" disabled>Remover</button></form>
+  <div id="cpWalletGoalProgress" class="cp-control-overview"></div>
+ </div>
+ <a class="cp-insight-btn" href="/index.html?pagina=resultado-robos">Consultar resultado dos robôs separadamente</a>
+</section>
+<section class="cp-insight-card cp-controls" id="cpRobotPlanning" data-cp-pages="resultado-robos" aria-labelledby="cpPlanningTitle">
+ <div class="cp-api-guide-head"><div><h1 id="cpPlanningTitle">Resultados dos robôs</h1><p class="cp-insight-muted">Resultados registrados dos robôs por dia de fechamento, em horário de Brasília.</p></div><a class="cp-insight-btn" href="/index.html?pagina=relatorios">Relatório detalhado →</a></div>
  <form id="cpCalendarForm" class="cp-control-form">
   <label>Origem<select id="cpCalScope"><option value="binance">Binance · robôs reais</option><option value="external-live">Outras corretoras · real</option><option value="external-paper">Outras corretoras · simulação</option></select></label><label>Mês<input id="cpCalMonth" type="month" required></label>
   <label id="cpCalFeeLabel">Taxa estimada por lado (%)<input id="cpCalFee" type="number" value="0.10" min="0" max="2" step="0.01" required></label>
@@ -2330,6 +2356,7 @@ async function loadAccounts(){
 
     // A primeira conta continua carregando automaticamente na abertura.
     // Depois, ao trocar no seletor, o usuário confirma pelo botão "Carregar painel".
+    window.dispatchEvent(new CustomEvent("cp-wallet-account",{detail:selectedAccountId}));
     await loadSelectedAccount();
   }catch(e){
     console.error(e);
@@ -2422,6 +2449,7 @@ async function loadPendingAccount(){
   selectedAccountId=String(id);
   localStorage.setItem("selected_binance_account",selectedAccountId);
   renderAccountSelector();
+  window.dispatchEvent(new CustomEvent("cp-wallet-account",{detail:selectedAccountId}));
 
   // Atualiza o BRL imediatamente ao selecionar/carregar a conta.
   // Aqui apiFetch já está disponível porque esta função só roda após a página carregar.
@@ -5081,7 +5109,7 @@ async function init(){
   const active=await loadSubscription();
   if(!active)return;
   const page=window.cpDashboardPage||"overview";
-  const needsAccount=!["conta","saude","carteira","guias","inicio","planejamento","testes","radar","risco","indicacoes"].includes(page);
+  const needsAccount=!["conta","saude","carteira","guias","inicio","planejamento","resultado-robos","testes","radar","risco","indicacoes"].includes(page);
   const managed=new URL(location.href).searchParams.get("manageApis");
   if(needsAccount||managed){await loadExchangeRate();await loadAccounts();}
   else if(page==="carteira")void loadExchangeRate();
@@ -5127,7 +5155,7 @@ init();
 </script>
 
 <!-- CRIPTOPRO - SUPORTE IA -->
-<script src="/js/support.js?v=20261228-1"></script>
+<script src="/js/support.js?v=20261228-2"></script>
 <script id="cp-theme-js-v2">
 (function(){
   function initThemeButton(){
@@ -5158,8 +5186,9 @@ init();
 
 <script src="/js/account-settings.js?v=20261228-2"></script>
 <script src="/js/security-center.js?v=20261228-4"></script>
+<script src="/js/wallet-calendar.js?v=20261228-1"></script>
 <script src="/js/calendar-insights.js?v=20261228-1"></script>
-<script src="/js/control-center.js?v=20261228-4"></script>
+<script src="/js/control-center.js?v=20261228-5"></script>
 <script src="/js/grid-radar.js?v=20261228-1"></script>
 <script src="/js/grid-strategy-simulator.js?v=20261228-2"></script>
 <script src="/js/robot-health.js?v=20261228-1"></script>

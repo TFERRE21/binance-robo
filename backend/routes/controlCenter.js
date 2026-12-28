@@ -14,6 +14,14 @@ router.get('/onboarding',wrap(async req=>{
  EXISTS(SELECT 1 FROM push_subscriptions WHERE user_id=$1) AS device`,[id])).rows[0];
  return {steps:row};
 }));
+const wallet=require('../services/walletCalendar');
+router.get('/wallet-scopes',security.limit('wallet-scopes',30,60,300),wrap(async req=>({scopes:(await wallet.scopes(req.user.id)).map(({id,name,exchange,coverage})=>({id,name,exchange,coverage}))})));
+router.get('/wallet-calendar',security.limit('wallet-calendar',30,60,300),wrap(req=>wallet.calendar(req.user.id,req.query.month||localMonth(),req.query.scope||'all',req.query.refresh==='1')));
+router.post('/wallet-import',security.limit('wallet-import',3,900,15),wrap(req=>wallet.importBinance(req.user.id,req.body.scope)));
+router.put('/wallet-goal',security.limit('wallet-goal',15,60),wrap(async req=>({goal:await wallet.saveGoal(req.user.id,req.body)})));
+router.delete('/wallet-goal',security.limit('wallet-goal',15,60),wrap(async req=>{await wallet.removeGoal(req.user.id,req.query.month,req.query.scope);return {};}));
+router.put('/wallet-flow',security.limit('wallet-flow',20,60),wrap(async req=>{await wallet.saveFlow(req.user.id,req.body);return {};}));
+router.delete('/wallet-flow',security.limit('wallet-flow',20,60),wrap(async req=>{await wallet.removeFlow(req.user.id,req.query.scope,req.query.day);return {};}));
 router.get('/calendar',security.limit('control-calendar',30,60,300),wrap(req=>planning.calendar(req.user.id,req.query.month||localMonth(),req.query.fee,req.query.scope)));
 router.get('/monthly-pdf',security.limit('control-pdf',6,60,80),async(req,res)=>{
  try{const data=await planning.calendar(req.user.id,req.query.month||localMonth(),req.query.fee,req.query.scope);const pdf=require('../services/monthlyReport').report(data);

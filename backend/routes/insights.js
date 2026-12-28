@@ -4,32 +4,11 @@ const db=require('../services/db');
 const auth=require('../middleware/auth');
 const cryptoService=require('../services/cryptoService');
 const robotEngine=require('../services/robotEngine');
-const {buildPortfolio}=require('../services/portfolioInsights');
-const exchangeAccounts=require('../services/exchangeAccounts');
-const exchangeAdapters=require('../services/exchangeAdapters');
 const {parseDays,mapMetric,reportCsv,metricsSql,feeRate,estimateTrade}=require('../services/robotPerformance');
 const health=require('../services/robotHealth');
-const history=require('../services/portfolioHistory');
 const router=express.Router();
 router.use(auth);
-const cache=new Map();
-exchangeAccounts.events.on("change",userId=>cache.delete(String(userId)));
-async function portfolio(userId){
-  const key=String(userId),now=Date.now();
-  const existing=cache.get(key);
-  if(existing&&now-existing.at<45000)return existing.promise;
-  for(const [k,v] of cache)if(now-v.at>120000)cache.delete(k);
-  if(cache.size>=256)cache.delete(cache.keys().next().value);
-  const promise=(async()=>{
-    const binance=(await db.query('SELECT id,name,active,api_key_encrypted,api_secret_encrypted FROM binance_accounts WHERE user_id=$1 ORDER BY id',[userId])).rows.map(a=>({...a,exchange:'binance',scope:'Spot Binance'}));
-    const external=await exchangeAccounts.portfolioAccounts(userId);
-    const p=await buildPortfolio({accounts:[...binance,...external],readPrices:()=>Binance().prices(),readExchangePrices:exchangeAdapters.readPrices,readInfo:a=>a.exchange!=='binance'?exchangeAccounts.read(a):Binance({apiKey:cryptoService.decrypt(a.api_key_encrypted),apiSecret:cryptoService.decrypt(a.api_secret_encrypted),recvWindow:10000}).accountInfo()});
-    try{p.history=await history.saveAndRead(userId,p,[...binance,...external]);}catch(e){p.history=null;}
-    return p;
-  })();
-  cache.set(key,{at:now,promise});promise.catch(()=>{if(cache.get(key)?.promise===promise)cache.delete(key);});
-  return promise;
-}
+const {portfolio}=require('../services/portfolioReader');
 router.get('/portfolio',async(req,res)=>{
   try{res.json({success:true,...await portfolio(req.user.id)});}
   catch(error){console.error('[INSIGHTS] carteira',error.message);res.status(503).json({success:false,message:'Carteira indisponível. Tente novamente.'});}

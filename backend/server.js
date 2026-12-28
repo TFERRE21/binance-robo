@@ -75,6 +75,7 @@ app.use(express.static(path.join(__dirname, "../publico"), {
 }));
 
 const supportChatGuard=require("./services/supportChatGuard").createSupportChatGuard();
+const supportTopics=require("../publico/js/support");
 app.post("/api/support/chat", async function (req, res) {
   const permit=supportChatGuard.acquire(req.body?.message);
   if(!permit.ok){
@@ -83,14 +84,14 @@ app.post("/api/support/chat", async function (req, res) {
   }
   try {
     const mensagem=permit.message;
+    const local=supportTopics.answerQuestion(mensagem);
+    const unavailable=()=>{const d=supportTopics.fallback();return res.json({ok:true,resposta:d.text,links:d.links,source:"guides"});};
+    if(local)return res.json({ok:true,resposta:local.text,links:local.links,source:"guides"});
 
     const apiKey = process.env.OPENAI_API_KEY;
 
     if (!apiKey) {
-      return res.status(500).json({
-        ok: false,
-        erro: "Atendimento automático temporariamente indisponível."
-      });
+      return unavailable();
     }
 
     const respostaOpenAI = await fetch(
@@ -111,7 +112,7 @@ app.post("/api/support/chat", async function (req, res) {
                 "Você é o assistente oficial de suporte do CRIPTOPRO. " +
                 "Responda em português do Brasil, de forma clara, objetiva " +
                 "e amigável. Ajude o usuário com dúvidas sobre o painel, " +
-                "Binance, robôs, planos e funcionalidades do CRIPTOPRO. " +
+                "Binance, Bybit, OKX, KuCoin, Bitget, robôs, planos e funcionalidades do CRIPTOPRO. " +
                 "Não solicite senhas, chaves de API, códigos de verificação ou dados de cartão; " +
                 "não prometa rentabilidade nem autorize transações."
             },
@@ -131,20 +132,14 @@ app.post("/api/support/chat", async function (req, res) {
     if (!respostaOpenAI.ok) {
       console.error("CRIPTOPRO SUPORTE - ERRO OPENAI:", respostaOpenAI.status);
 
-      return res.status(500).json({
-        ok: false,
-        erro: "Atendimento automático indisponível. Tente novamente."
-      });
+      return unavailable();
     }
 
     const texto =
       dados?.choices?.[0]?.message?.content?.trim();
 
     if (!texto) {
-      return res.status(500).json({
-        ok: false,
-        erro: "A OpenAI não retornou uma resposta."
-      });
+      return unavailable();
     }
 
     return res.json({
@@ -155,10 +150,8 @@ app.post("/api/support/chat", async function (req, res) {
   } catch (erro) {
     console.error("CRIPTOPRO SUPORTE - ERRO:", erro?.name || "Error");
 
-    return res.status(500).json({
-      ok: false,
-      erro: "Não foi possível processar o atendimento."
-    });
+    const d=supportTopics.fallback();
+    return res.json({ok:true,resposta:d.text,links:d.links,source:"guides"});
   } finally {
     permit.release();
   }
@@ -668,6 +661,7 @@ require("./services/externalRobotEngine").run();
 require("./services/gridSpotStore").run();
 require("./services/gridSpotReal").run();
 require("./services/proactiveAlerts").run();
+require("./services/walletCalendar").run();
 require("./services/accountRisk").ensure().catch(()=>console.warn("[ACCOUNT RISK] aguardando banco."));
 
 /*

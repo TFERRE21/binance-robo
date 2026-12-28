@@ -871,6 +871,7 @@ html[data-cp-page="guias"] [data-cp-pages]:not([data-cp-pages~="guias"]){display
 
 /* Independent management pages: clarity on mobile and desktop. */
 html[data-cp-page="inicio"] [data-cp-pages]:not([data-cp-pages~="inicio"]),
+html[data-cp-page="resultado-robos"] [data-cp-pages]:not([data-cp-pages~="resultado-robos"]),
 html[data-cp-page="planejamento"] [data-cp-pages]:not([data-cp-pages~="planejamento"]),
 html[data-cp-page="radar"] [data-cp-pages]:not([data-cp-pages~="radar"]),
 html[data-cp-page="testes"] [data-cp-pages]:not([data-cp-pages~="testes"]),
@@ -1002,3 +1003,20 @@ button.cp-cal-day[aria-pressed="true"]{outline:2px solid #b58a23;outline-offset:
 #cpRiskDailyStatus{margin:12px 0}
 @media(max-width:900px){.cp-radar-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.cp-radar-cards{grid-template-columns:1fr}.cp-grid-test-actions>*{flex:1 1 100%}.cp-cal-key{gap:8px}.cp-cal-detail{padding:10px}}
+
+#cpWalletDay[hidden]{display:none!important}
+.cp-wallet-mini-selector{display:flex;gap:10px;align-items:center;font-size:12px;color:var(--muted);margin:10px 0;flex-wrap:wrap}
+.cp-wallet-mini-selector select{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:9px;min-width:160px;max-width:100%}
+.cp-wallet-grid,.cp-wallet-mini-grid{margin-top:12px;min-width:0}
+.cp-wallet-mini-grid .cp-cal-day{min-height:52px;padding:7px}
+.cp-wallet-mini-grid a.cp-cal-day{text-decoration:none;color:var(--ink)}
+.cp-wallet-mini-grid a.win{background:color-mix(in srgb,#15956e 10%,var(--surface));border-color:#15956e55}
+.cp-wallet-mini-grid a.loss{background:color-mix(in srgb,#c43f61 10%,var(--surface));border-color:#c43f6155}
+.cp-wallet-grid .cp-cal-day{min-height:92px}
+.cp-wallet-grid .cp-cal-day.future,.cp-wallet-mini-grid .cp-cal-day.future{opacity:.45}
+.cp-wallet-grid .cp-cal-day .cp-wallet-day-value{font-size:13px}
+.cp-wallet-mini-grid .cp-cal-day .cp-wallet-day-value{font-size:12px}
+.cp-wallet-overview .cp-insight-grid{margin:8px 0}
+.cp-wallet-day-form{margin:12px 0 0}
+.cp-wallet-day-info{font-size:12px;color:var(--muted)}
+@media(max-width:600px){.cp-wallet-grid,.cp-wallet-mini-grid{gap:3px}.cp-wallet-grid .cp-cal-day,.cp-wallet-mini-grid .cp-cal-day{padding:4px;min-height:55px}.cp-wallet-grid .cp-cal-day .cp-wallet-day-value,.cp-wallet-mini-grid .cp-cal-day .cp-wallet-day-value{font-size:10px}.cp-wallet-grid .cp-cal-return,.cp-wallet-mini-grid .cp-cal-return{display:block;font-size:9px}.cp-wallet-mini-selector select{font-size:16px;flex:1;min-width:0}}

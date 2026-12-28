@@ -40,17 +40,44 @@ function run(c,bars,interval){
  // Price chart intentionally retains full requested window even after a virtual stop; equity ends at stop.
  return {state:{...s,events:undefined,points:undefined,slots:undefined,eventLimit:undefined},chart,series,trades,markers,finalExitFee,feesIncludingVirtualExit:s.fees+finalExitFee,from:chart[0].time,to:chart.at(-1).time,observations:chart.length,interval};
 }
-async function simulate(body,market){
- const request=input(body),period=PERIODS[request.period],p=await market.market('binance',request.options.symbol);
+async function context(request,market){
+ const period=PERIODS[request.period],p=await market.market('binance',request.options.symbol);
  if(p.quote!=='USDT'||p.limit!==true)throw safe('Selecione um par Spot USDT com ordens limite disponíveis.');
  const fx=await market.ticker('binance','USDTBRL').then(t=>positive(t.last)?Number(t.last):null).catch(()=>null);
  if(request.currency==='BRL'&&fx===null)throw safe('Cotação USDT/BRL indisponível. Tente novamente ou informe o capital em USDT.',503);
- const min=Number(p.minCost||0),max=Number(p.maxCost||0),config=setup(request,fx,min,max),perGrid=config.capital/config.grids/(1+config.fee);
+ return {period,fx,min:Number(p.minCost||0),max:Number(p.maxCost||0)};
+}
+function checkedSetup(request,fx,min,max){
+ const config=setup(request,fx,min,max),perGrid=config.capital/config.grids/(1+config.fee);
  if(min>0&&perGrid<min)throw safe('Capital por grid abaixo do mínimo atual da Binance ('+min+' USDT). Reduza as grades ou aumente o capital virtual.');
  if(max>0&&perGrid>max)throw safe('Capital por grid acima do máximo atual da Binance. Aumente as grades ou reduza o capital virtual.');
+ return config;
+}
+async function simulate(body,market){
+ const request=input(body),{period,fx,min,max}=await context(request,market),config=checkedSetup(request,fx,min,max);
  const bars=await market.binanceHistory(config.symbol,period.interval,period.count);
  if(bars.length!==period.count)throw safe('Histórico incompleto. Escolha outro período.',422);
  const result=run(config,bars,period.interval);
  return {...result,request:{currency:request.currency,amount:request.amount,period:request.period,autoGrids:request.autoGrids},brlRate:fx,orderMin:min>0?min:null,source:'Binance Spot · candles fechados'};
 }
-module.exports={PERIODS,input,setup,run,simulate};
+// Same closed price window, capital, fees and stop/target; each variation runs independently.
+async function compare(body,market){
+ const req=input(body);
+ if(!req.autoGrids&&(!Number.isInteger(req.options.grids)||req.options.grids<2||req.options.grids>20))throw safe('Comparação disponível para 2 a 20 grids.');
+ const {period,fx,min,max}=await context(req,market),base=req.options;
+ const variants=[['Atual',req],['Menos grids',{...req,autoGrids:false,options:{...base,grids:4}}],['Mais grids',{...req,autoGrids:false,options:{...base,grids:12}}]];
+ if(base.rangeMode==='percent')for(const width of [3,10])variants.push(['Faixa ±'+width+'%',{...req,options:{...base,down:width,up:width}}]);
+ const bars=await market.binanceHistory(base.symbol,period.interval,period.count);
+ if(bars.length!==period.count)throw safe('Histórico incompleto. Escolha outro período.',422);
+ const seen=new Set(),results=[];
+ for(const [label,variant] of variants){
+  try{
+   const c=checkedSetup(variant,fx,min,max),key=JSON.stringify(c);
+   if(seen.has(key))continue;seen.add(key);
+   const d=run(c,bars,period.interval),s=d.state;
+   results.push({label,valid:true,config:{grids:c.grids,down:c.down,up:c.up,rangeMode:c.rangeMode,rangeLow:c.rangeLow,rangeHigh:c.rangeHigh},capital:c.capital,pnl:s.pnl,roi:s.roi,drawdown:s.drawdown,cycles:s.completedGridCycles,fees:d.feesIncludingVirtualExit,status:s.status,lastTime:s.lastTime});
+  }catch(e){if(!e.safe)throw e;results.push({label,valid:false,reason:e.message});}
+ }
+ return {symbol:base.symbol,brlRate:fx,from:(bars[0].time+INTERVALS[period.interval])*1000,to:(bars.at(-1).time+INTERVALS[period.interval])*1000,observations:bars.length,results};
+}
+module.exports={PERIODS,input,setup,run,simulate,compare};

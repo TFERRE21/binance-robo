@@ -872,6 +872,7 @@ html[data-cp-page="guias"] [data-cp-pages]:not([data-cp-pages~="guias"]){display
 /* Independent management pages: clarity on mobile and desktop. */
 html[data-cp-page="inicio"] [data-cp-pages]:not([data-cp-pages~="inicio"]),
 html[data-cp-page="planejamento"] [data-cp-pages]:not([data-cp-pages~="planejamento"]),
+html[data-cp-page="radar"] [data-cp-pages]:not([data-cp-pages~="radar"]),
 html[data-cp-page="testes"] [data-cp-pages]:not([data-cp-pages~="testes"]),
 html[data-cp-page="risco"] [data-cp-pages]:not([data-cp-pages~="risco"]),
 html[data-cp-page="indicacoes"] [data-cp-pages]:not([data-cp-pages~="indicacoes"]){display:none!important}
@@ -972,3 +973,32 @@ html[data-cp-page="indicacoes"] [data-cp-pages]:not([data-cp-pages~="indicacoes"
 #cpMfaManual summary{cursor:pointer;color:var(--muted);font-weight:700}
 #cpMfaResume{border:1px dashed var(--line);padding:12px;border-radius:9px}
 @media(max-width:700px){.cp-mfa-enrollment{padding:12px}.cp-mfa-enrollment-grid{grid-template-columns:1fr;gap:12px}.cp-mfa-confirm-step{order:-1;padding:12px}#cpMfaActivationCode{max-width:none}.cp-mfa-enrollment-head h4{font-size:14px}}
+
+/* Radar, historical comparison, and daily risk results. */
+#cpRadarResults[hidden], #cpGridCompareResult[hidden], #cpCalDayDetail[hidden]{display:none!important}
+.cp-radar-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
+.cp-radar-card{padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface,#fff);min-width:0;display:flex;flex-direction:column;gap:10px}
+.cp-radar-card.eligible{border-top:3px solid #16916a}
+.cp-radar-card h3{margin:0;font-size:17px;overflow-wrap:anywhere}
+.cp-radar-top{display:flex;justify-content:space-between;align-items:start;gap:8px}
+.cp-radar-price{font-size:21px;font-weight:800;overflow-wrap:anywhere}
+.cp-radar-metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+.cp-radar-metrics span{display:block;color:var(--muted);font-size:11px}
+.cp-radar-metrics strong{display:block;font-size:13px;overflow-wrap:anywhere}
+.cp-radar-card .cp-insight-btn{margin-top:auto;text-align:center;text-decoration:none}
+.cp-radar-card p{margin:0;font-size:12px;line-height:1.5;color:var(--muted)}
+.cp-grid-test-actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.cp-cal-highlights{margin:14px 0}
+.cp-cal-key{display:flex;flex-wrap:wrap;align-items:center;gap:12px;font-size:12px;color:var(--muted);margin:12px 0}
+.cp-cal-key i{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:4px}
+.cp-cal-win{background:#15956e}.cp-cal-loss{background:#c43f61}.cp-cal-unknown{background:#b58a23}
+button.cp-cal-day{font:inherit;text-align:left;cursor:pointer;color:var(--ink);width:100%;min-width:0}
+button.cp-cal-day.win{background:color-mix(in srgb,#15956e 9%,var(--surface,#fff));border-color:color-mix(in srgb,#15956e 35%,var(--line))}
+button.cp-cal-day.loss{background:color-mix(in srgb,#c43f61 8%,var(--surface,#fff));border-color:color-mix(in srgb,#c43f61 35%,var(--line))}
+button.cp-cal-day.partial{background:color-mix(in srgb,#b58a23 9%,var(--surface,#fff))}
+button.cp-cal-day[aria-pressed="true"]{outline:2px solid #b58a23;outline-offset:1px}
+.cp-cal-detail{margin-top:12px;padding:14px;border:1px solid var(--line);background:var(--soft);border-radius:12px}
+.cp-cal-detail h3{margin:0 0 9px}
+#cpRiskDailyStatus{margin:12px 0}
+@media(max-width:900px){.cp-radar-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.cp-radar-cards{grid-template-columns:1fr}.cp-grid-test-actions>*{flex:1 1 100%}.cp-cal-key{gap:8px}.cp-cal-detail{padding:10px}}

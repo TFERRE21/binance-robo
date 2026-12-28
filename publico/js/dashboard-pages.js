@@ -13,6 +13,7 @@
     guias:{anchor:'cpApiGuide',title:'Como configurar API'},
     inicio:{anchor:'cpOnboarding',title:'Primeiros passos'},
     planejamento:{anchor:'cpPlanning',title:'Calendário e metas'},
+    radar:{anchor:'cpGridRadar',title:'Radar Grid Spot'},
     testes:{anchor:'cpBacktest',title:'Testar estratégias'},
     risco:{anchor:'cpRiskLimits',title:'Controle de risco'},
     indicacoes:{anchor:'cpReferrals',title:'Indicações'},

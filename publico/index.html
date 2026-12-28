@@ -4,7 +4,7 @@
 <!-- CRIPTOPRO BUILD 2026-10-06-BRL01 -->
 <meta charset="UTF-8">
 <script>if(location.hash==="#spotMarketSection")location.replace("/mercado.html");</script>
-<script src="/js/dashboard-pages.js?v=20261228-3"></script>
+<script src="/js/dashboard-pages.js?v=20261228-4"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" href="/icons/criptopro-192.png">
@@ -880,7 +880,7 @@ select.plan-locked{
 .robot-strategy-tab[data-strategy="avancado"]{border-color:rgba(177,105,255,.48)}
 .robot-strategy-tab[data-strategy="elite"]{border-color:rgba(255,112,112,.48)}
 </style>
-<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261228-9">
+<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261228-10">
 <link rel="stylesheet" href="/css/small-balances.css?v=20261225-1">
 </head>
 
@@ -894,6 +894,7 @@ select.plan-locked{
       <a href="/index.html?pagina=guias" data-nav="cpApiGuide">Como configurar API</a>
       <a href="/index.html?pagina=inicio" data-nav="cpOnboarding">Primeiros passos</a>
       <a href="/index.html?pagina=planejamento" data-nav="cpPlanning">Calendário e metas</a>
+      <a href="/index.html?pagina=radar" data-nav="cpGridRadar">Radar Grid Spot</a>
       <a href="/index.html?pagina=testes" data-nav="cpBacktest">Testar estratégias</a>
       <a href="/index.html?pagina=risco" data-nav="cpRiskLimits">Controle de risco</a>
       <a href="/index.html?pagina=indicacoes" data-nav="cpReferrals">Indicações</a>
@@ -967,6 +968,7 @@ select.plan-locked{
 <a href="/index.html?pagina=rapidas" data-nav="quickRobotPanel"><span class="nav-dot">ϟ</span>Operações rápidas</a>
 <a href="/mercado.html"><span class="nav-dot">⌁</span>Mercado</a>
 <a href="/grid-spot.html"><span class="nav-dot">▦</span>Grid Spot</a>
+<a href="/index.html?pagina=radar" data-nav="cpGridRadar"><span class="nav-dot" aria-hidden="true">◎</span>Radar Grid Spot</a>
 <a href="/index.html?pagina=testes" data-nav="cpBacktest"><span class="nav-dot" aria-hidden="true">▦</span>Testar estratégias</a>
 <a href="/index.html?pagina=risco" data-nav="cpRiskLimits"><span class="nav-dot" aria-hidden="true">◇</span>Controle de risco</a>
 <a href="/index.html?pagina=relatorios" data-nav="dashboardResources"><span class="nav-dot">▤</span>Recursos e relatórios</a>
@@ -1134,7 +1136,7 @@ select.plan-locked{
  <form id="cpCalendarForm" class="cp-control-form">
   <label>Origem<select id="cpCalScope"><option value="binance">Binance · robôs reais</option><option value="external-live">Outras corretoras · real</option><option value="external-paper">Outras corretoras · simulação</option></select></label><label>Mês<input id="cpCalMonth" type="month" required></label>
   <label id="cpCalFeeLabel">Taxa estimada por lado (%)<input id="cpCalFee" type="number" value="0.10" min="0" max="2" step="0.01" required></label>
-  <button class="cp-insight-btn cp-control-primary" type="submit">Consultar</button><button class="cp-insight-btn" type="button" id="cpCalPdf" disabled>Baixar PDF</button>
+  <button class="cp-insight-btn cp-control-primary" type="submit">Consultar</button><button class="cp-insight-btn" type="button" id="cpCalPdf" disabled>Baixar PDF</button><button class="cp-insight-btn" type="button" id="cpCalCsv" disabled>Baixar CSV (Excel)</button>
  </form>
  <p id="cpCalStatus" class="cp-insight-status" role="status">Aguardando consulta.</p>
  <div id="cpCalSummary" class="cp-insight-grid"></div>
@@ -1143,13 +1145,35 @@ select.plan-locked{
   <div id="cpGoalProgress" class="cp-control-overview"></div>
  </div>
  <div class="cp-control-divider"><h2>Calendário de operações</h2><p class="cp-insight-muted">Resultado e retorno sobre o custo registrado de compras fechadas. Para Binance, as taxas são estimadas. Valores em R$ usam apenas a cotação atual quando disponível.</p>
+  <div id="cpCalHighlights" class="cp-insight-grid cp-cal-highlights"></div>
+  <div class="cp-cal-key"><span><i class="cp-cal-win"></i> Dia positivo</span><span><i class="cp-cal-loss"></i> Dia negativo</span><span><i class="cp-cal-unknown"></i> Dados incompletos</span><span>Selecione um dia para detalhar.</span></div>
   <div class="cp-cal-wrap"><div id="cpCalGrid" class="cp-cal-grid" aria-label="Calendário mensal"></div></div>
+  <div id="cpCalDayDetail" class="cp-cal-detail" hidden></div>
  </div>
  <div class="cp-control-divider"><h2>Ranking dos robôs no mês</h2><p class="cp-insight-muted">Ordenado pelo resultado em USDT dentro da origem escolhida, somente com dados completos das operações encerradas do período. Não é previsão de retorno.</p>
   <div id="cpCalRank" class="cp-table-wrap"></div><p id="cpCalCoverage" class="cp-insight-muted"></p><a href="/grid-spot.html" class="cp-insight-btn">Consultar histórico separado do Grid Spot →</a>
  </div>
  <div class="cp-control-divider"><div class="cp-api-guide-head"><div><h2>Comparar corretoras</h2><p class="cp-insight-muted">Resultados dos robôs registrados neste mês. Dados reais e simulados são mostrados separadamente; não é uma classificação de qualidade das corretoras.</p></div><button type="button" class="cp-insight-btn" id="cpCompareRefresh">Consultar comparação</button></div>
  <p id="cpCompareStatus" role="status" class="cp-insight-status"></p><div id="cpCompareRows"></div></div>
+</section>
+<section class="cp-insight-card cp-controls" id="cpGridRadar" data-cp-pages="radar" aria-labelledby="cpRadarTitle">
+ <div class="cp-api-guide-head"><div><h1 id="cpRadarTitle">Radar Grid Spot</h1><p class="cp-insight-muted">Encontre pares Spot com filtros compatíveis com o capital que você informar.</p></div><a class="cp-insight-btn" href="/grid-spot.html">Painel Grid Spot →</a></div>
+ <form id="cpRadarForm" class="cp-control-form" autocomplete="off">
+  <label>Capital para analisar<input id="cpRadarAmount" type="number" min=".01" max="1000000" step=".01" value="500" required></label>
+  <label>Moeda<select id="cpRadarCurrency"><option value="BRL">R$</option><option value="USDT">USDT</option></select></label>
+  <label>Faixa simétrica (%)<input id="cpRadarWidth" type="number" min=".5" max="50" step=".1" value="5" required></label>
+  <label>Grids<input id="cpRadarCount" type="number" min="2" max="20" step="1" value="8" required></label>
+  <label>Taxa por ordem (%)<input id="cpRadarFee" type="number" min="0" max="1" step=".01" value=".10" required></label>
+  <button id="cpRadarRun" class="cp-insight-btn cp-control-primary" type="submit">Consultar mercado</button>
+ </form>
+ <p id="cpRadarStatus" class="cp-insight-status" role="status">Informe seu capital e consulte os pares.</p>
+ <div id="cpRadarResults" hidden>
+  <div id="cpRadarSummary" class="cp-insight-grid"></div>
+  <div class="cp-control-form"><label>Pesquisar par<input type="search" id="cpRadarSearch" placeholder="BTC, ETH, SOL…"></label><label>Ordenar por<select id="cpRadarSort"><option value="volume">Volume 24h</option><option value="range24h">Amplitude 24h</option><option value="change">Maior alta 24h</option><option value="fall">Maior baixa 24h</option><option value="symbol">Nome do par</option></select></label><label class="cp-control-check"><input id="cpRadarOnly" type="checkbox" checked> Mostrar só capital compatível</label></div>
+  <div class="cp-radar-cards" id="cpRadarCards"></div>
+  <div class="cp-grid-order-nav"><button type="button" id="cpRadarPrev" class="cp-insight-btn">Anterior</button><span id="cpRadarPage"></span><button type="button" id="cpRadarNext" class="cp-insight-btn">Próxima</button></div>
+  <p class="cp-insight-muted">A amplitude é (máxima ÷ mínima − 1) em 24h, não previsão de volatilidade. Verde indica estimativa de compatibilidade dos filtros de compra e venda, incluindo reservas e incrementos; não é recomendação, garantia de lucro ou autorização para operar. A faixa usa a cotação atual; o teste histórico usa o início da amostra.</p>
+ </div>
 </section>
 <section class="cp-insight-card cp-controls" id="cpBacktest" data-cp-pages="testes" aria-labelledby="cpBacktestTitle">
  <div class="cp-api-guide-head"><div><h1 id="cpBacktestTitle">Testar estratégias</h1><p class="cp-insight-muted">Comparação técnica com candles históricos fechados da Binance. Sem operações reais.</p></div><a class="cp-insight-btn" href="/grid-spot.html">Abrir painel Grid Spot →</a></div>
@@ -1180,10 +1204,11 @@ select.plan-locked{
      <label>Meta de lucro global (%)<input id="cpGridTarget" type="number" min="0" max="500" step=".1" value="0" required></label>
     </div><p class="cp-insight-muted">Faixa percentual calculada sobre o primeiro fechamento histórico. Zero desativa o stop ou a meta global. Ajuste as grades se o capital por ordem for insuficiente.</p>
    </details>
-   <button type="submit" id="cpGridTestRun" class="cp-insight-btn cp-control-primary">Executar simulação Grid</button>
+   <div class="cp-grid-test-actions"><button type="submit" id="cpGridTestRun" class="cp-insight-btn cp-control-primary">Executar simulação Grid</button><button type="button" id="cpGridCompareRun" class="cp-insight-btn">Comparar configurações</button><a class="cp-insight-btn" href="/index.html?pagina=radar">Radar de pares</a></div>
    <p class="cp-insight-muted">Histórico público da Binance, sem saldo real nem API do usuário.</p>
   </form>
   <p id="cpGridTestStatus" class="cp-insight-status" role="status" aria-live="polite"></p>
+  <section id="cpGridCompareResult" class="cp-control-divider" hidden><h3>Comparação histórica de grids</h3><p id="cpGridComparePeriod" class="cp-insight-muted"></p><div id="cpGridCompareTable" class="cp-table-wrap"></div><p class="cp-insight-muted">Mesmo capital, período, taxas e regras de parada. O maior retorno da amostra não prevê desempenho futuro. Aplique uma configuração apenas ao simulador.</p></section>
   <div id="cpGridTestResult" hidden>
    <div class="cp-grid-test-resulthead"><div><h2 id="cpGridResultTitle">Resultado do período</h2><p id="cpGridResultPeriod" class="cp-insight-muted"></p></div><span id="cpGridResultState" class="cp-control-label"></span></div>
    <div id="cpGridResultMain" class="cp-grid-result-main"></div>
@@ -1223,10 +1248,12 @@ select.plan-locked{
   <label>Conta / corretora<select id="cpRiskAccount" required><option value="">Carregando…</option></select></label>
   <label>Máximo por compra (USDT)<input id="cpRiskEntry" type="number" min=".01" max="1000000000" step=".01" placeholder="Sem limite"></label>
   <label>Exposição máxima registrada (USDT)<input id="cpRiskExposure" type="number" min=".01" max="1000000000" step=".01" placeholder="Sem limite"></label>
+  <label>Limite de perda diária registrada (USDT)<input id="cpRiskDailyLoss" type="number" min=".01" max="1000000000" step=".01" placeholder="Sem limite"></label>
   <label class="cp-control-check"><input id="cpRiskPause" type="checkbox"> Pausar novas compras automatizadas</label>
   <button class="cp-insight-btn cp-control-primary" type="submit">Salvar limites</button>
  </form>
- <p class="cp-insight-muted">Campos vazios = sem limite adicional. Os limites por plano e os filtros da corretora continuam aplicados.</p>
+ <p class="cp-insight-muted">Campos vazios = sem limite adicional. A perda diária usa o resultado agregado de robôs encerrados hoje (Brasília), bruto na Binance ou contabilizado nas demais corretoras reais. Não inclui resultados de Grid, posições abertas, operações manuais ou taxas não contabilizadas. Bloqueia novas compras automatizadas quando o limite é atingido ou o resultado diário não é confirmado; não cancela ordens existentes. Os limites por plano continuam aplicados.</p>
+ <div id="cpRiskDailyStatus" class="cp-control-overview" role="status"></div>
  <p id="cpRiskStatus" role="status" class="cp-insight-status"></p>
  <div id="cpRiskList" class="cp-control-list"></div>
 </section>
@@ -1607,6 +1634,7 @@ select.plan-locked{
 <a href="/index.html?pagina=rapidas" data-nav="quickRobotPanel"><span class="nav-dot">ϟ</span>Operações rápidas</a>
 <a href="/mercado.html"><span class="nav-dot">⌁</span>Mercado</a>
 <a href="/grid-spot.html"><span class="nav-dot">▦</span>Grid Spot</a>
+<a href="/index.html?pagina=radar" data-nav="cpGridRadar"><span class="nav-dot" aria-hidden="true">◎</span>Radar Grid Spot</a>
 <a href="/index.html?pagina=testes" data-nav="cpBacktest"><span class="nav-dot" aria-hidden="true">▦</span>Testar estratégias</a>
 <a href="/index.html?pagina=risco" data-nav="cpRiskLimits"><span class="nav-dot" aria-hidden="true">◇</span>Controle de risco</a>
 <a href="/index.html?pagina=relatorios" data-nav="dashboardResources"><span class="nav-dot">▤</span>Recursos e relatórios</a>
@@ -5053,7 +5081,7 @@ async function init(){
   const active=await loadSubscription();
   if(!active)return;
   const page=window.cpDashboardPage||"overview";
-  const needsAccount=!["conta","saude","carteira","guias","inicio","planejamento","testes","risco","indicacoes"].includes(page);
+  const needsAccount=!["conta","saude","carteira","guias","inicio","planejamento","testes","radar","risco","indicacoes"].includes(page);
   const managed=new URL(location.href).searchParams.get("manageApis");
   if(needsAccount||managed){await loadExchangeRate();await loadAccounts();}
   else if(page==="carteira")void loadExchangeRate();
@@ -5130,8 +5158,10 @@ init();
 
 <script src="/js/account-settings.js?v=20261228-2"></script>
 <script src="/js/security-center.js?v=20261228-4"></script>
-<script src="/js/control-center.js?v=20261228-3"></script>
-<script src="/js/grid-strategy-simulator.js?v=20261228-1"></script>
+<script src="/js/calendar-insights.js?v=20261228-1"></script>
+<script src="/js/control-center.js?v=20261228-4"></script>
+<script src="/js/grid-radar.js?v=20261228-1"></script>
+<script src="/js/grid-strategy-simulator.js?v=20261228-2"></script>
 <script src="/js/robot-health.js?v=20261228-1"></script>
 
 </body>

@@ -10,7 +10,7 @@ router.get('/onboarding',wrap(async req=>{
  const row=(await db.query(`SELECT EXISTS(SELECT 1 FROM cp_account_security WHERE user_id=$1 AND mfa_secret IS NOT NULL) AS mfa,
  EXISTS(SELECT 1 FROM binance_accounts WHERE user_id=$1 AND active) OR EXISTS(SELECT 1 FROM external_exchange_accounts WHERE user_id=$1 AND active) AS api,
  EXISTS(SELECT 1 FROM robot_configs WHERE user_id=$1) OR EXISTS(SELECT 1 FROM external_robot_configs WHERE user_id=$1) AS robot,
- EXISTS(SELECT 1 FROM cp_account_risk WHERE user_id=$1 AND (paused OR max_entry IS NOT NULL OR max_exposure IS NOT NULL)) AS risk,
+ EXISTS(SELECT 1 FROM cp_account_risk WHERE user_id=$1 AND (paused OR max_entry IS NOT NULL OR max_exposure IS NOT NULL OR max_daily_loss IS NOT NULL)) AS risk,
  EXISTS(SELECT 1 FROM push_subscriptions WHERE user_id=$1) AS device`,[id])).rows[0];
  return {steps:row};
 }));
@@ -29,12 +29,15 @@ router.get('/compare',security.limit('control-compare',10,60,120),wrap(async req
 router.put('/goal',security.limit('control-goal',15,60),wrap(async req=>({goal:await planning.saveGoal(req.user.id,req.body.month,req.body)})));
 router.delete('/goal',security.limit('control-goal',15,60),wrap(async req=>{await planning.removeGoal(req.user.id,req.query.month,req.query.scope);return {};}));
 router.get('/risk',wrap(async req=>({accounts:await risk.accountList(req.user.id)})));
+router.get('/risk/:kind/:id/daily',security.limit('control-daily-risk',30,60,200),wrap(async req=>({day:await risk.dailyStatus(req.user.id,req.params.kind,req.params.id)})));
 router.put('/risk/:kind/:id',security.limit('control-risk',20,60),wrap(async req=>({policy:await security.transaction(async c=>{const policy=await risk.save(req.user.id,req.params.kind,req.params.id,req.body,c);await require('../services/securityActivity').record(c,req.user.id,'RISK_UPDATED',security.deviceName(req.get('user-agent')));return policy;})})));
 router.get('/monitor',wrap(async req=>({accounts:await alerts.monitor(req.user.id)})));
 router.get('/alerts',wrap(async req=>({alerts:await alerts.list(req.user.id)})));
 router.post('/alerts',security.limit('control-alerts',15,60),wrap(async req=>({alert:await alerts.create(req.user.id,req.body)})));
 router.delete('/alerts/:id',security.limit('control-alerts',15,60),wrap(async req=>({removed:await alerts.remove(req.user.id,req.params.id)})));
 router.get('/grid-pairs',security.limit('control-grid-pairs',10,60,120),wrap(async()=>({pairs:(await planning.market.catalog('binance')).filter(p=>p.quote==='USDT'&&p.limit).map(p=>({symbol:p.id,base:p.base,price:p.ticker?.last??null,change:p.ticker?.change??null})).sort((a,b)=>a.symbol.localeCompare(b.symbol))})));
+router.post('/grid-radar',security.limit('control-grid-radar',10,60,120),wrap(req=>require('../services/gridRadar').scan(req.body,planning.market)));
+router.post('/grid-compare',security.limit('control-grid-compare',4,60,40),wrap(req=>require('../services/gridStrategyBacktest').compare(req.body,planning.market)));
 router.post('/grid-backtest',security.limit('control-grid-backtest',6,60,100),wrap(req=>require('../services/gridStrategyBacktest').simulate(req.body,planning.market)));
 router.post('/backtest',security.limit('control-backtest',6,60,100),wrap(async req=>{
  const c=backtest.configuration(req.body);const p=await planning.market.market('binance',c.symbol);if(p.quote!=='USDT')throw Object.assign(Error('Par Spot USDT inválido.'),{safe:true,status:400});

@@ -1,7 +1,7 @@
 (function(){
  'use strict';
  if(window.cpDashboardPage!=='testes')return;
- const $=id=>document.getElementById(id),form=$('cpGridTestForm'),runButton=$('cpGridTestRun'),panel=$('cpGridTest'),canvas=$('cpGridTestChart');
+ const $=id=>document.getElementById(id),form=$('cpGridTestForm'),runButton=$('cpGridTestRun'),compareButton=$('cpGridCompareRun'),panel=$('cpGridTest'),canvas=$('cpGridTestChart');
  if(!form||!panel||!canvas)return;
  let result=null,chartType='price',page=0,revision=0,busy=false,pairsLoaded=false,plot=null;
  const num=(v,n=2)=>v!=null&&Number.isFinite(Number(v))?Number(v).toLocaleString('pt-BR',{minimumFractionDigits:n,maximumFractionDigits:n}):'—';
@@ -32,7 +32,7 @@
   $('cpGridCount').disabled=$('cpGridAuto').checked;
   $('cpGridSettingsSummary').textContent=(absolute?'Faixa em USDT':'−'+$('cpGridDown').value+'% / +'+$('cpGridUp').value+'%')+' · '+($('cpGridAuto').checked?'grids automáticos':$('cpGridCount').value+' grids')+' · '+num($('cpGridFee').value)+'% por lado';
  }
- function invalidate(){revision++;result=null;plot=null;$('cpGridTestResult').hidden=true;status('');summary();}
+ function invalidate(){revision++;result=null;plot=null;$('cpGridTestResult').hidden=true;$('cpGridCompareResult').hidden=true;status('');summary();}
  form.addEventListener('input',invalidate);form.addEventListener('change',invalidate);
  document.querySelectorAll('[data-grid-amount]').forEach(b=>b.onclick=()=>{$('cpGridAmount').value=b.dataset.gridAmount;invalidate();});
  function payload(){
@@ -117,11 +117,46 @@
   e.preventDefault();if(busy)return;
   // A closed advanced section can hide an invalid input; open before native validity feedback.
   if(!form.checkValidity()){$('cpGridAdvanced').open=true;form.reportValidity();return;}
-  const v=payload(),rev=++revision;busy=true;runButton.disabled=true;result=null;$('cpGridTestResult').hidden=true;status('Carregando candles fechados e simulando compras e vendas…');
+  const v=payload(),rev=++revision;$('cpGridCompareResult').hidden=true;busy=true;runButton.disabled=true;compareButton.disabled=true;result=null;$('cpGridTestResult').hidden=true;status('Carregando candles fechados e simulando compras e vendas…');
   try{const d=await request('/grid-backtest',v);if(rev!==revision)return;render(d);status('Simulação concluída · nenhum dinheiro movimentado.');}
   catch(e){if(rev===revision){status(e.message,true);if(/grid|faixa|taxa|ordem/i.test(e.message))$('cpGridAdvanced').open=true;}}
-  finally{busy=false;runButton.disabled=false;}
+  finally{busy=false;runButton.disabled=false;compareButton.disabled=false;}
  });
  form.addEventListener('invalid',()=>{$('cpGridAdvanced').open=true;},true);
+ function compareRender(d){
+  $('cpGridComparePeriod').textContent=d.symbol+' · '+dt(d.from)+' a '+dt(d.to)+' · '+d.observations+' fechamentos. R$ pelo câmbio atual'+(d.brlRate==null?' (indisponível).':'.');
+  const table=text('table','','cp-insight-table'),head=text('thead',''),hr=text('tr','');
+  ['Configuração','Faixa / grids','Resultado USDT','R$ est.','ROI','Queda máx.','Ciclos','Taxas USDT','Encerramento',''].forEach(v=>hr.append(text('th',v)));head.append(hr);table.append(head);
+  const body=text('tbody','');
+  for(const r of d.results){
+   const tr=text('tr','');tr.append(text('td',r.label));
+   if(!r.valid){const td=text('td',r.reason);td.colSpan=9;tr.append(td);}
+   else{
+    const c=r.config,range=c.rangeMode==='price'?quote(c.rangeLow)+' – '+quote(c.rangeHigh):'−'+num(c.down)+'% / +'+num(c.up)+'%';
+    [range+' · '+c.grids+' grids',money(r.pnl),d.brlRate==null?'—':'R$ '+num(r.pnl*d.brlRate),percent(r.roi),percent(r.drawdown),String(r.cycles),money(r.fees),states[r.status]||r.status].forEach((v,i)=>tr.append(text('td',v,[1,2,3].includes(i)?tone(r.pnl):'')));
+    const cell=text('td',''),b=text('button','Usar no teste','cp-insight-btn');b.type='button';b.onclick=()=>{
+     $('cpGridRangeMode').value=c.rangeMode;$('cpGridDown').value=c.down;$('cpGridUp').value=c.up;
+     if(c.rangeMode==='price'){$('cpGridLow').value=c.rangeLow;$('cpGridHigh').value=c.rangeHigh;}
+     $('cpGridAuto').checked=false;$('cpGridCount').value=c.grids;invalidate();status('Configuração carregada no simulador. Execute o teste individual.');form.scrollIntoView({block:'nearest'});
+    };cell.append(b);tr.append(cell);
+   }body.append(tr);
+  }table.append(body);$('cpGridCompareTable').replaceChildren(table);$('cpGridCompareResult').hidden=false;
+ }
+ compareButton.onclick=async()=>{
+  if(busy)return;if(!form.checkValidity()){$('cpGridAdvanced').open=true;form.reportValidity();return;}
+  const rev=++revision,v=payload();busy=true;runButton.disabled=true;compareButton.disabled=true;result=null;$('cpGridTestResult').hidden=true;$('cpGridCompareResult').hidden=true;status('Comparando configurações na mesma amostra histórica…');
+  try{const d=await request('/grid-compare',v);if(rev!==revision)return;compareRender(d);status('Comparação virtual concluída.');}
+  catch(e){if(rev===revision)status(e.message,true);}
+  finally{busy=false;runButton.disabled=false;compareButton.disabled=false;}
+ };
+ // Only validated, non-executing parameters from the Radar are imported.
+ if(typeof location!=='undefined'){
+  const q=new URLSearchParams(location.search),pair=q.get('grid');
+  if(pair&&/^[\p{L}\p{N}._-]{1,56}USDT$/u.test(pair))$('cpGridSymbol').value=pair;
+  if(['BRL','USDT'].includes(q.get('currency')))$('cpGridCurrency').value=q.get('currency');
+  for(const [key,id,min,max,integer] of [['amount','cpGridAmount',.01,1000000,false],['width','cpGridDown',.5,50,false],['width','cpGridUp',.5,50,false],['grids','cpGridCount',2,20,true],['fee','cpGridFee',0,1,false]]){
+   const raw=q.get(key),n=Number(raw);if(raw!==null&&raw!==''&&Number.isFinite(n)&&n>=min&&n<=max&&(!integer||Number.isInteger(n))){$(id).value=String(n);if(key==='grids')$('cpGridAuto').checked=false;}
+  }
+ }
  summary();selectGrid(false);
 })();

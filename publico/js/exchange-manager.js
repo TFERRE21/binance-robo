@@ -126,12 +126,12 @@
       botTimer=setInterval(async()=>{if(!botDialog.open||!botAccount)return;try{renderBot(await api(botPath()+'/robots'));}catch(_){}},15000);
     }catch(e){botDialog.querySelector('[data-bot-error]').textContent=e.message;}
   }
-  async function open(){
+  async function open(preferred){
     const dialog=$('cpExchangeDialog');if(!dialog)return;
     if(!dialog.open)dialog.showModal();status('Carregando...');
     try{const d=await api('/catalog');catalog=d.exchanges;
       $('cpExchangeType').replaceChildren(...catalog.map(x=>new Option(x.name,x.id)));
-      reset();await list();status('Até '+d.limit+' conexões adicionais. Configure os robôs Spot de cada conta no botão Robôs Spot.');
+      reset();if(catalog.some(x=>x.id===preferred)){$('cpExchangeType').value=preferred;fields();}await list();status('Até '+d.limit+' conexões adicionais. Configure os robôs Spot de cada conta no botão Robôs Spot.');
     }catch(e){status(e.message);}
   }
   async function save(event){
@@ -151,7 +151,7 @@
   }
   function init(){
     if(!$('cpExchangeDialog'))return;
-    document.querySelectorAll('[data-open-exchanges]').forEach(b=>b.addEventListener('click',()=>{document.getElementById('apiModal')?.classList.remove('open');open();}));
+    document.querySelectorAll('[data-open-exchanges]').forEach(b=>b.addEventListener('click',()=>{document.getElementById('apiModal')?.classList.remove('open');const params=new URLSearchParams(location.search);open(params.get('manageApis')==='external'?params.get('corretora'):null);}));
     $('cpExchangeClose').addEventListener('click',()=>$('cpExchangeDialog').close());
     $('cpExchangeDialog').addEventListener('close',()=>{clearSecrets();reset();});
     $('cpExchangeType').addEventListener('change',fields);

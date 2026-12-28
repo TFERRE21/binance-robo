@@ -830,3 +830,41 @@ html[data-cp-page="relatorios"] #cp-insight-portfolio,html[data-cp-page="relator
 html[data-cp-page="carteira"] #cp-insight-report{display:none!important}
 @media(max-width:900px){html[data-cp-page="overview"] .stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){html[data-cp-page="overview"] .stat{min-height:112px}.cp-page-title{margin-bottom:12px}}
+
+/* Compact onboarding links under the overview; tutorials have a dedicated page. */
+html[data-cp-page="guias"] [data-cp-pages]:not([data-cp-pages~="guias"]){display:none!important}
+.cp-api-guide-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.cp-api-guide-head h1{font-size:clamp(22px,2.2vw,30px);margin:0 0 5px;letter-spacing:-.4px}
+.cp-api-guide-head p{margin:3px 0 0}
+.cp-api-guide a,.cp-api-guide-teaser a{color:var(--brand-text);text-decoration:none;font-weight:700}
+.cp-guide-all{font-size:13px}
+.cp-api-guide-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:16px}
+.cp-api-guide-teaser a.cp-guide-tile{display:flex;flex-direction:column;gap:7px;min-width:0;min-height:76px;padding:13px 14px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--muted);font-size:12px;justify-content:center}
+.cp-guide-tile .cp-guide-name{font-size:16px;font-weight:800;color:var(--ink)}
+.cp-guide-tile>span:last-child{display:flex;justify-content:space-between;gap:5px}
+.cp-api-guide-teaser a.cp-guide-tile:hover{border-color:var(--brand-border);background:var(--brand-soft);color:var(--brand-text)}
+.cp-api-guide a:focus-visible,.cp-api-guide-teaser a:focus-visible,.cp-api-guide summary:focus-visible{outline:2px solid var(--brand-text);outline-offset:3px}
+.cp-guide-safety{margin:18px 0;padding:16px;border:1px solid var(--brand-border);border-radius:12px;background:var(--brand-soft);font-size:13px;line-height:1.6}
+.cp-guide-safety h2,.cp-guide-troubleshoot h2{font-size:16px;margin:0 0 9px}
+.cp-guide-safety ul,.cp-guide-body ol{padding-left:22px;margin:0}
+.cp-guide-safety li+li,.cp-guide-body li+li{margin-top:8px}
+.cp-guide-list{display:grid;gap:9px}
+.cp-guide-detail{border:1px solid var(--line);border-radius:10px;overflow:hidden;scroll-margin-top:92px;background:var(--surface)}
+.cp-guide-detail[open]{border-color:var(--brand-border)}
+.cp-guide-detail>summary{cursor:pointer;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:15px;background:var(--soft);list-style:none}
+.cp-guide-detail>summary::-webkit-details-marker{display:none}
+.cp-guide-detail>summary strong{color:var(--ink);font-size:17px}
+.cp-guide-detail>summary span{color:var(--muted);font-size:12px;flex:1;min-width:80px}
+.cp-guide-detail>summary:after{content:"+";font-size:20px;color:var(--brand-text);font-weight:700}
+.cp-guide-detail[open]>summary:after{content:"−"}
+.cp-guide-detail[open]>summary{border-bottom:1px solid var(--line)}
+.cp-guide-body{padding:16px;color:var(--ink);font-size:14px;line-height:1.6}
+.cp-guide-actions{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:16px;font-size:13px}
+.cp-api-guide a.cp-guide-primary{border:1px solid var(--brand-border);background:var(--brand-soft);padding:10px 13px;border-radius:8px;display:inline-flex;align-items:center;min-height:44px}
+.cp-guide-troubleshoot{margin-top:22px;font-size:13px;line-height:1.6}
+.cp-guide-faq{margin-bottom:12px;display:grid;gap:7px}
+.cp-guide-faq details{padding:12px 14px;border:1px solid var(--line);border-radius:9px;background:var(--soft)}
+.cp-guide-faq summary{cursor:pointer;font-weight:700;color:var(--ink)}
+.cp-guide-faq p{margin:9px 0 0;color:var(--muted)}
+@media(max-width:900px){.cp-api-guide-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.cp-api-guide-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.cp-api-guide-teaser a.cp-guide-tile{padding:11px;min-height:66px}.cp-guide-detail{scroll-margin-top:74px}.cp-guide-detail>summary{padding:12px;gap:7px}.cp-guide-body{padding:13px}.cp-guide-actions{align-items:flex-start;flex-direction:column;gap:10px}.cp-guide-safety{padding:12px}}

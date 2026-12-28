@@ -10,12 +10,14 @@
     saldos:{anchor:'smallBalancesCard',title:'Pequenos saldos'},
     conta:{anchor:'accountPhoneCard',title:'Minha conta'},
     apis:{anchor:'dashboardAccount',title:'Minhas APIs'},
+    guias:{anchor:'cpApiGuide',title:'Como configurar API'},
     noticias:{anchor:'dashboardNews',title:'Jornal CriptoPro'}
   };
   const anchors=Object.fromEntries(Object.entries(pages).map(([name,p])=>[p.anchor,name]));
   Object.assign(anchors,{accountProfile:'conta',accountSecurity:'conta',notificationsCard:'conta',notificationInbox:'conta',
     'cp-insight-performance':'carteira','cp-insight-portfolio':'carteira','cp-insight-report':'relatorios',
     robotLiveCard:'robos',robotRealtimeLogCard:'robos',operationChartPanel:'posicoes',marketChartCard:'noticias'});
+  for(const id of ['binance','bybit','okx','kucoin','bitget'])anchors['guia-'+id]='guias';
   const hash=location.hash.slice(1),url=new URL(location.href);
   const explicit=url.searchParams.get('pagina');
   const page=anchors[hash]||(Object.hasOwn(pages,explicit)?explicit:'overview');
@@ -56,6 +58,9 @@
       const intro=document.querySelector('#dashboardOverview .welcome-news');
       if(intro)document.getElementById('dashboardNews').prepend(intro);
     }
-    if(hash&&hash!==primary&&anchors[hash]===page)requestAnimationFrame(()=>document.getElementById(hash)?.scrollIntoView({block:'start'}));
+    if(page==='guias'){
+      const selectGuide=()=>{const id=location.hash.slice(1);if(!Object.hasOwn(anchors,id)||anchors[id]!=='guias'||!id.startsWith('guia-'))return;const chosen=document.getElementById(id);if(!chosen)return;document.querySelectorAll('[data-exchange-guide]').forEach(detail=>detail.open=detail===chosen);requestAnimationFrame(()=>chosen.scrollIntoView({block:'start'}));};
+      selectGuide();window.addEventListener('hashchange',selectGuide);
+    }else if(hash&&hash!==primary&&anchors[hash]===page)requestAnimationFrame(()=>document.getElementById(hash)?.scrollIntoView({block:'start'}));
   });
 })();

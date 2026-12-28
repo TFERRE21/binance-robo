@@ -4,7 +4,7 @@
 <!-- CRIPTOPRO BUILD 2026-10-06-BRL01 -->
 <meta charset="UTF-8">
 <script>if(location.hash==="#spotMarketSection")location.replace("/mercado.html");</script>
-<script src="/js/dashboard-pages.js?v=20261228-1"></script>
+<script src="/js/dashboard-pages.js?v=20261228-2"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" href="/icons/criptopro-192.png">
@@ -14,7 +14,7 @@
 <script defer src="/js/app-install.js?v=20261216-2"></script>
 <script defer src="/js/mobile-dashboard.js?v=20261216-2"></script>
 <script defer src="/js/insights.js?v=20261228-2"></script>
-<script defer src="/js/exchange-manager.js?v=20261220-5"></script>
+<script defer src="/js/exchange-manager.js?v=20261228-1"></script>
 <script defer src="/js/manual-spot-orders.js?v=20261225-4"></script>
 <title>CriptoPro — Automação Binance e Criptomoedas</title>
 <meta name="description" content="CriptoPro é uma plataforma de automação e gerenciamento de operações em criptomoedas, com integração à Binance e painel de controle online.">
@@ -880,7 +880,7 @@ select.plan-locked{
 .robot-strategy-tab[data-strategy="avancado"]{border-color:rgba(177,105,255,.48)}
 .robot-strategy-tab[data-strategy="elite"]{border-color:rgba(255,112,112,.48)}
 </style>
-<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261228-4">
+<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261228-5">
 <link rel="stylesheet" href="/css/small-balances.css?v=20261225-1">
 </head>
 
@@ -891,6 +891,7 @@ select.plan-locked{
   <div class="header-right" id="cpMobileMenu">
     <div class="cp-more-links">
       <a href="/index.html?pagina=apis" data-nav="dashboardAccount">Minhas APIs</a>
+      <a href="/index.html?pagina=guias" data-nav="cpApiGuide">Como configurar API</a>
       <a href="/index.html?pagina=saude" data-nav="cpRobotHealth">Saúde operacional</a>
       <a href="/index.html?pagina=carteira" data-nav="cpInsights">Carteira e desempenho</a>
       <a href="/index.html?pagina=rapidas" data-nav="quickRobotPanel">Operações rápidas</a>
@@ -963,6 +964,7 @@ select.plan-locked{
 <a href="/index.html?pagina=relatorios" data-nav="dashboardResources"><span class="nav-dot">▤</span>Recursos e relatórios</a>
 <a href="/index.html?pagina=saldos" data-nav="smallBalancesCard"><span class="nav-dot">◈</span>Pequenos saldos</a>
 <a href="/index.html?pagina=apis" data-nav="dashboardAccount"><span class="nav-dot">⌘</span>Minhas APIs</a>
+<a href="/index.html?pagina=guias" data-nav="cpApiGuide"><span class="nav-dot" aria-hidden="true">▤</span>Como configurar API</a>
 <a href="/index.html?pagina=noticias" data-nav="dashboardNews"><span class="nav-dot">▤</span>Notícias</a>
 <a href="/index.html?pagina=conta" data-nav="accountPhoneCard"><span class="nav-dot">⚙</span>Minha conta</a></nav>
 <section class="api-selector account-panel" id="dashboardAccount" data-cp-pages="overview robos posicoes rapidas saldos relatorios apis noticias">
@@ -1009,6 +1011,108 @@ select.plan-locked{
     <div class="stat-sub" id="operationsSub">Limite por robô: 3</div>
   </div>
 </section>
+
+<section class="cp-insight-card cp-api-guide-teaser" id="cpApiGuideTeaser" data-cp-pages="overview apis" aria-labelledby="cpApiGuideTeaserTitle">
+  <div class="cp-api-guide-head">
+    <div><h2 id="cpApiGuideTeaserTitle">Como configurar API</h2><p class="cp-insight-muted">Escolha sua corretora e siga o passo a passo para conectar sua conta.</p></div>
+    <a href="/index.html?pagina=guias" class="cp-guide-all">Ver todos os guias →</a>
+  </div>
+  <div class="cp-api-guide-grid" aria-label="Guias por corretora">
+    <a class="cp-guide-tile" href="/index.html?pagina=guias#guia-binance"><span class="cp-guide-name">Binance</span><span>Passo a passo <span aria-hidden="true">↗</span></span></a>
+    <a class="cp-guide-tile" href="/index.html?pagina=guias#guia-bybit"><span class="cp-guide-name">Bybit</span><span>Passo a passo <span aria-hidden="true">↗</span></span></a>
+    <a class="cp-guide-tile" href="/index.html?pagina=guias#guia-okx"><span class="cp-guide-name">OKX</span><span>Passo a passo <span aria-hidden="true">↗</span></span></a>
+    <a class="cp-guide-tile" href="/index.html?pagina=guias#guia-kucoin"><span class="cp-guide-name">KuCoin</span><span>Passo a passo <span aria-hidden="true">↗</span></span></a>
+    <a class="cp-guide-tile" href="/index.html?pagina=guias#guia-bitget"><span class="cp-guide-name">Bitget</span><span>Passo a passo <span aria-hidden="true">↗</span></span></a>
+  </div>
+</section>
+<section class="cp-insight-card cp-api-guide" id="cpApiGuide" data-cp-pages="guias" aria-labelledby="cpApiGuideTitle">
+  <div class="cp-api-guide-head">
+    <div><h1 id="cpApiGuideTitle">Como configurar API</h1><p class="cp-insight-muted">Guias das cinco corretoras integradas ao CriptoPro.</p></div>
+    <a class="cp-insight-btn" href="/index.html?pagina=apis">Minhas APIs →</a>
+  </div>
+  <aside class="cp-guide-safety" aria-label="Antes de configurar">
+    <h2>Antes de criar as chaves</h2>
+    <ul>
+      <li>Gere uma chave exclusiva para o CriptoPro, de preferência com autenticação em dois fatores.</li>
+      <li>Para consultar saldos e simular, use apenas leitura. Para negociação real, habilite somente as permissões necessárias de Spot, se o modo real estiver liberado no CriptoPro. Nunca permita saques, transferências, margem ou futuros para estes robôs. Se a corretora agrupar permissões, confirme o escopo antes de ativá-las.</li>
+      <li>Restrinja a chave ao IP público de saída confirmado pelo suporte do CriptoPro, quando aplicável. Não use o IP do seu celular nem desative a proteção da corretora para contornar uma restrição.</li>
+      <li>Digite os segredos somente no formulário autenticado de cadastro. Nunca envie chaves, passphrase ou códigos de segurança por chat, e-mail ou chamados. Revogue e substitua a chave na corretora se houver suspeita de exposição.</li>
+    </ul>
+  </aside>
+  <div class="cp-guide-list">
+    <details class="cp-guide-detail" id="guia-binance" data-exchange-guide="binance" open>
+      <summary><strong>Binance</strong><span>API Key + Secret Key</span></summary>
+      <div class="cp-guide-body">
+        <ol>
+          <li>Entre no site oficial, acesse o perfil, abra a área de conta e localize o gerenciamento de APIs.</li>
+          <li>Crie uma chave gerada pelo sistema (HMAC), dê o nome CriptoPro e conclua a verificação de identidade e segurança exigida.</li>
+          <li>Habilite a leitura. Se precisar negociar, configure primeiro a restrição de IP e verifique a autorização de negociação Spot. Deixe as demais funções desabilitadas e não altere os controles de segurança padrão.</li>
+          <li>Guarde a chave e o segredo com segurança. Em Minhas APIs, escolha uma conta Binance, preencha as credenciais e confirme o cadastro. O CriptoPro consulta a conta antes de registrar a chave.</li>
+        </ol>
+        <div class="cp-guide-actions"><a class="cp-guide-primary" href="/index.html?pagina=apis&amp;manageApis=binance">Cadastrar Binance no CriptoPro</a><a href="https://www.binance.com/pt-BR/support/faq/detail/360002502072" target="_blank" rel="noopener noreferrer">Tutorial oficial com imagens ↗</a></div>
+      </div>
+    </details>
+    <details class="cp-guide-detail" id="guia-bybit" data-exchange-guide="bybit">
+      <summary><strong>Bybit</strong><span>API Key + Secret Key</span></summary>
+      <div class="cp-guide-body">
+        <ol>
+          <li>No site da Bybit, abra as configurações de API pelo perfil e inicie a criação de uma nova chave.</li>
+          <li>Escolha o tipo gerado pelo sistema (HMAC), para uso por API, e identifique a chave como CriptoPro. Use a conta unificada (UTA), que é a modalidade consultada pela integração.</li>
+          <li>Selecione a leitura para consultar a carteira. Para operações reais, quando disponíveis, conceda somente o acesso de ordens Spot necessário e aplique a restrição de IP. Conclua a autenticação solicitada.</li>
+          <li>Copie API Key e API Secret para o cadastro Bybit no CriptoPro. A passphrase não é exigida nesta integração.</li>
+        </ol>
+        <div class="cp-guide-actions"><a class="cp-guide-primary" href="/index.html?pagina=apis&amp;manageApis=external&amp;corretora=bybit">Cadastrar Bybit no CriptoPro</a><a href="https://www.bybit.com/en/help-center/article/How-to-create-your-API-key" target="_blank" rel="noopener noreferrer">Tutorial oficial com imagens (EN) ↗</a></div>
+      </div>
+    </details>
+    <details class="cp-guide-detail" id="guia-okx" data-exchange-guide="okx">
+      <summary><strong>OKX</strong><span>API Key + Secret Key + Passphrase</span></summary>
+      <div class="cp-guide-body">
+        <ol>
+          <li>No perfil do site da OKX, localize API e conexões, depois escolha criar uma chave.</li>
+          <li>Nomeie a chave, escolha a conta de negociação correta, informe a finalidade e defina uma passphrase exclusiva.</li>
+          <li>Cadastre o IP autorizado e permita leitura. A permissão Trade pode abranger mais de um produto; para negociação real, confirme o escopo e a modalidade Spot. Não habilite Withdraw.</li>
+          <li>Depois da verificação de segurança, informe API Key, API Secret e a passphrase criada por você no formulário OKX. A passphrase não é a sua senha de login.</li>
+        </ol>
+        <div class="cp-guide-actions"><a class="cp-guide-primary" href="/index.html?pagina=apis&amp;manageApis=external&amp;corretora=okx">Cadastrar OKX no CriptoPro</a><a href="https://www.okx.com/pt-br/help/api-faq" target="_blank" rel="noopener noreferrer">Tutorial oficial ↗</a></div>
+      </div>
+    </details>
+    <details class="cp-guide-detail" id="guia-kucoin" data-exchange-guide="kucoin">
+      <summary><strong>KuCoin</strong><span>API Key + Secret Key + Passphrase</span></summary>
+      <div class="cp-guide-body">
+        <ol>
+          <li>Entre no site oficial, localize o gerenciamento de APIs no menu da conta e crie uma chave para negociação via API.</li>
+          <li>Informe o nome CriptoPro e crie a passphrase. Use a modalidade de API compatível com a conta Spot clássica de negociação (Trade).</li>
+          <li>Use a permissão General para consulta. Se for operar, habilite apenas Spot, depois de configurar o IP autorizado conforme exigido pela corretora. Confirme as verificações solicitadas.</li>
+          <li>Cadastre Key, Secret e passphrase no CriptoPro. A consulta considera a conta de negociação Spot; saldo em outra carteira da KuCoin pode não aparecer.</li>
+        </ol>
+        <div class="cp-guide-actions"><a class="cp-guide-primary" href="/index.html?pagina=apis&amp;manageApis=external&amp;corretora=kucoin">Cadastrar KuCoin no CriptoPro</a><a href="https://www.kucoin.com/pt/support/360015102174" target="_blank" rel="noopener noreferrer">Tutorial oficial com imagens ↗</a></div>
+      </div>
+    </details>
+    <details class="cp-guide-detail" id="guia-bitget" data-exchange-guide="bitget">
+      <summary><strong>Bitget</strong><span>API Key + Secret Key + Passphrase</span></summary>
+      <div class="cp-guide-body">
+        <ol>
+          <li>Acesse o site oficial e, na área da conta, abra o gerenciamento de APIs para criar uma chave.</li>
+          <li>Escolha a chave de assinatura HMAC, dê o nome CriptoPro e crie uma passphrase. A integração consulta a conta Spot clássica.</li>
+          <li>Defina acesso de leitura e o IP autorizado. Para o modo real, quando disponível, conceda apenas o acesso à negociação Spot. Finalize com as verificações da corretora.</li>
+          <li>Cadastre a API Key, o segredo e a passphrase no formulário Bitget do CriptoPro e aguarde o teste da conexão.</li>
+        </ol>
+        <div class="cp-guide-actions"><a class="cp-guide-primary" href="/index.html?pagina=apis&amp;manageApis=external&amp;corretora=bitget">Cadastrar Bitget no CriptoPro</a><a href="https://www.bitget.com/pt/academy/bitget-api-trading-guideline" target="_blank" rel="noopener noreferrer">Tutorial oficial com imagens ↗</a></div>
+      </div>
+    </details>
+  </div>
+  <div class="cp-guide-troubleshoot">
+    <h2>Se o teste da API não funcionar</h2>
+    <div class="cp-guide-faq">
+      <details><summary>Chave inválida ou assinatura recusada</summary><p>Confirme a corretora escolhida, se a chave está ativa, os campos copiados e o tipo de assinatura. Verifique a passphrase nas corretoras que a exigem.</p></details>
+      <details><summary>IP ou permissão recusada</summary><p>Confira se a chave permite leitura e se a lista de IPs inclui o endereço de saída aprovado pelo suporte. Não habilite saque para tentar resolver.</p></details>
+      <details><summary>Saldo não apareceu</summary><p>Confira a modalidade da conta consultada e se os ativos estão na carteira correspondente. O saldo total não representa necessariamente USDT livre para negociação.</p></details>
+      <details><summary>Conexão aceita, mas o robô não inicia</summary><p>Confira o plano, o modo de negociação disponível, as permissões de Spot, o saldo livre e a saúde operacional. O teste de saldo não confirma por si só que ordens podem ser enviadas.</p></details>
+    </div>
+    <a href="/suporte.html?origem=%2Findex.html">Preciso de ajuda com minha API →</a>
+  </div>
+</section>
+
 <section class="robot-control-card" id="robotControlCard" data-cp-pages="robos">
   <div class="dashboard-card-head">
     <div>
@@ -1352,6 +1456,7 @@ select.plan-locked{
 <a href="/index.html?pagina=relatorios" data-nav="dashboardResources"><span class="nav-dot">▤</span>Recursos e relatórios</a>
 <a href="/index.html?pagina=saldos" data-nav="smallBalancesCard"><span class="nav-dot">◈</span>Pequenos saldos</a>
 <a href="/index.html?pagina=apis" data-nav="dashboardAccount"><span class="nav-dot">⌘</span>Minhas APIs</a>
+<a href="/index.html?pagina=guias" data-nav="cpApiGuide"><span class="nav-dot" aria-hidden="true">▤</span>Como configurar API</a>
 <a href="/index.html?pagina=noticias" data-nav="dashboardNews"><span class="nav-dot">▤</span>Notícias</a>
 <a href="/index.html?pagina=conta" data-nav="accountPhoneCard"><span class="nav-dot">⚙</span>Minha conta</a></nav>
   <div class="sidebar-settings" data-cp-pages="robos apis"><div class="side-title" id="controlsTitle">Controles Premium</div>
@@ -1366,7 +1471,7 @@ select.plan-locked{
   <button class="action learn" onclick="openLearnApi()">
     <div class="action-icon">🎓</div>
     <div class="action-title" id="learnActionTitle">Aprenda a cadastrar API</div>
-    <div class="action-desc" id="learnActionDesc">Vídeo em português, vídeo em inglês e passo a passo.</div>
+    <div class="action-desc" id="learnActionDesc">Passo a passo seguro para as cinco corretoras.</div>
   </button>
 
   <button class="action robot" onclick="openRobot()">
@@ -1536,41 +1641,6 @@ select.plan-locked{
   <p class="cp-insight-status" id="cpExchangeStatus" role="status"></p>
   <h3>APIs cadastradas</h3><div id="cpExchangeList"></div>
 </dialog>
-<!-- LEARN API MODAL -->
-<div class="modal-bg" id="learnModal">
-<div class="modal">
-  <div class="modal-header">
-    <div><div class="modal-title" id="learnModalTitle">Aprenda a cadastrar sua API Binance</div><div class="modal-subtitle" id="learnModalSubtitle">Escolha o idioma do vídeo</div></div>
-    <button class="close" onclick="closeLearnApi()">×</button>
-  </div>
-  <div class="modal-body">
-    <div class="video-grid">
-      <div class="video-card">
-        <div class="video-title">🇧🇷 Português</div>
-        <iframe class="video-frame" loading="lazy" data-src="https://www.youtube.com/embed/3dy82XtQyts" title="Como cadastrar API Binance em português" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
-      </div>
-      <div class="video-card">
-        <div class="video-title">🇺🇸 English</div>
-        <iframe class="video-frame" loading="lazy" data-src="https://www.youtube.com/embed/sGYZ9rkGL1U" title="How to create a Binance API Key" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
-      </div>
-    </div>
-    <div class="steps">
-      <h3 id="stepsTitle">Passo a passo</h3>
-      <ol id="stepsList">
-        <li>Entre na sua conta Binance.</li>
-        <li>Acesse <strong>Perfil → Conta → Gerenciamento de API</strong>.</li>
-        <li>Clique em <strong>Criar API</strong> e conclua as verificações de segurança.</li>
-        <li>Copie a <strong>API Key</strong> e o <strong>API Secret</strong> para o formulário do CriptoPro.</li>
-        <li>Deixe <strong>saque/desembolso desativado</strong>. Ative somente as permissões necessárias para negociação.</li>
-      </ol>
-      <div class="warning" id="learnWarning">⚠️ Nunca envie sua API Key ou API Secret para outra pessoa. O CriptoPro não precisa de permissão de saque para acompanhar e operar a conta.</div>
-    </div>
-  </div>
-  <div class="modal-footer"><button class="btn" onclick="closeLearnApi()">Fechar</button></div>
-</div>
-</div>
-
-
 <!-- TERMO DE RESPONSABILIDADE DO ROBÔ -->
 <div class="robotRiskOverlay" id="robotRiskModal" style="display:none;">
   <div class="robotRiskModal">
@@ -3424,8 +3494,7 @@ async function saveApiSlot(index){
   finally{button.disabled=false;button.textContent="Testar e cadastrar API "+(index+1)}
 }
 
-function openLearnApi(){document.querySelectorAll("#learnModal iframe[data-src]").forEach(frame=>{if(!frame.getAttribute("src"))frame.src=frame.dataset.src;});document.getElementById("learnModal").classList.add("open")}
-function closeLearnApi(){document.getElementById("learnModal").classList.remove("open")}
+function openLearnApi(){closeApiModal();cpOpenDashboardPage("guias");}
 
 function getRobotConfig(){
   try{
@@ -3963,7 +4032,7 @@ function changeLanguage(){
   document.getElementById("resourcesTitle").textContent=en?`${currentPlanRules.name} Resources`:`Recursos do ${currentPlanRules.name}`;
   document.getElementById("controlsTitle").textContent=en?`${currentPlanRules.name} Controls`:`Controles ${currentPlanRules.name}`;
   document.getElementById("learnActionTitle").textContent=en?"Learn how to register API":"Aprenda a cadastrar API";
-  document.getElementById("learnActionDesc").textContent=en?"Portuguese video, English video and step-by-step guide.":"Vídeo em português, vídeo em inglês e passo a passo.";
+  document.getElementById("learnActionDesc").textContent=en?"Step-by-step guide for all five exchanges (in Portuguese).":"Passo a passo seguro para as cinco corretoras.";
 }
 
 document.addEventListener("click",e=>{
@@ -3971,7 +4040,6 @@ document.addEventListener("click",e=>{
   if(e.target===document.getElementById("moduleModal"))closeModule();
   if(e.target===document.getElementById("reportModal"))closeReports();
   if(e.target===document.getElementById("chartModal"))closeChartModal();
-  if(e.target===document.getElementById("learnModal"))closeLearnApi();
   if(e.target===document.getElementById("robotModal"))closeRobot();
 });
 window.addEventListener("resize",()=>{
@@ -4814,6 +4882,7 @@ function openRequestedApiManager(){
     if(kind==="binance")openApiModal();
     else document.querySelector('[data-open-exchanges]')?.click();
     url.searchParams.delete("manageApis");
+    url.searchParams.delete("corretora");
     history.replaceState(history.state,"",url.pathname+url.search+url.hash);
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",open,{once:true});else open();
@@ -4826,7 +4895,7 @@ async function init(){
   const active=await loadSubscription();
   if(!active)return;
   const page=window.cpDashboardPage||"overview";
-  const needsAccount=!["conta","saude","carteira"].includes(page);
+  const needsAccount=!["conta","saude","carteira","guias"].includes(page);
   const managed=new URL(location.href).searchParams.get("manageApis");
   if(needsAccount||managed){await loadExchangeRate();await loadAccounts();}
   else if(page==="carteira")void loadExchangeRate();

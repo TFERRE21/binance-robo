@@ -57,14 +57,17 @@ public class MainActivity extends Activity {
         generation++;base("Entre com a sua conta CriptoPro");
         EditText email=new EditText(this);email.setHint("E-mail");email.setSingleLine(true);email.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);content.addView(email);
         EditText pass=new EditText(this);pass.setHint("Senha");pass.setSingleLine(true);pass.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);content.addView(pass);space(content,10);
+        EditText factor=new EditText(this);factor.setHint("Código 2FA ou recuperação");factor.setSingleLine(true);factor.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);factor.setVisibility(View.GONE);content.addView(factor);
+        final String installId=installationId();
         Button enter=button("Entrar",()->{
             String e=email.getText().toString().trim(),p=pass.getText().toString();if(e.isEmpty()||p.isEmpty()){message("Informe e-mail e senha.");return;}
-            message("Entrando...");final int gen=generation;
-            executor.execute(()->{try{JSONObject d=Api.post("/api/auth/login",null,new JSONObject().put("email",e).put("password",p));String jwt=d.getString("token");SessionStore.save(this,jwt);runOnUiThread(()->{if(gen==generation){token=jwt;pass.setText("");screen="wallet";dashboard();}});}catch(Exception x){runOnUiThread(()->{if(gen==generation)message(error(x));});}});
+            String code=factor.getText().toString().trim();message("Entrando...");final int gen=generation;
+            executor.execute(()->{try{JSONObject d=Api.post("/api/auth/login",null,new JSONObject().put("email",e).put("password",p).put("code",code).put("deviceId",installId));String jwt=d.getString("token");SessionStore.save(this,jwt);runOnUiThread(()->{if(gen==generation){token=jwt;pass.setText("");factor.setText("");screen="wallet";dashboard();}});}catch(Exception x){runOnUiThread(()->{if(gen==generation){if(x instanceof Api.Failure&&(((Api.Failure)x).code.equals("MFA_REQUIRED")||((Api.Failure)x).code.equals("MFA_INVALID"))){factor.setVisibility(View.VISIBLE);factor.setText("");factor.requestFocus();}message(error(x));}});}});
         });
         content.addView(enter);content.addView(button("Criar conta ou recuperar senha",()->openWeb("/login.html")));space(content,20);
         card("Conta protegida","O aplicativo consulta o seu painel pela conexão HTTPS. A senha não é armazenada; a sessão é protegida pelo Android Keystore.");
     }
+    private String installationId(){String id=SessionStore.prefs(this).getString("security_installation_id",null);if(id==null){id=java.util.UUID.randomUUID().toString();SessionStore.prefs(this).edit().putString("security_installation_id",id).apply();}return id;}
     private void dashboard(){
         generation++;base("Carteira, desempenho e alertas");
         LinearLayout tabs=new LinearLayout(this);tabs.setOrientation(LinearLayout.HORIZONTAL);
@@ -123,6 +126,7 @@ public class MainActivity extends Activity {
         final String old=token,device=SessionStore.prefs(this).getString("fcm_token",null);token=null;SessionStore.clear(this);
         if(firebaseReady()){FirebaseMessaging.getInstance().setAutoInitEnabled(false);FirebaseMessaging.getInstance().deleteToken();}
         if(device!=null)executor.execute(()->{try{Api.post("/api/notifications/native/unregister",old,new JSONObject().put("token",device));}catch(Exception ignored){}});
+        if(old!=null)executor.execute(()->{try{Api.post("/api/auth/security/logout",old,new JSONObject());}catch(Exception ignored){}});
         loginPage();
     }
     @Override protected void onDestroy(){super.onDestroy();executor.shutdown();}

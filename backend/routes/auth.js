@@ -1,6 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const security = require('../services/accountSecurity');
+const activity = require('../services/securityActivity');
 const crypto = require('crypto');
 const db = require('../services/db');
 const { ensureTrialRegistry, recordRegistration } = require('../services/trialRegistry');
@@ -91,19 +92,23 @@ router.post('/login',security.limit('login',15,900),async(req,res)=>{
     if(typeof email!=='string'||typeof password!=='string'||email.length>254||password.length>1024||!email.trim()||!password)return res.status(400).json({success:false,message:'E-mail e senha são obrigatórios.'});
     const initial=(await db.query('SELECT id,password_hash FROM users WHERE LOWER(email)=$1 LIMIT 1',[email.trim().toLowerCase()])).rows[0];
     if(!initial||!await bcrypt.compare(password,initial.password_hash))return res.status(401).json({success:false,message:'E-mail ou senha inválidos.'});
+    const identity=activity.browser(req.headers.cookie,req.body.deviceId),device=identity.kind==='app'?'Android · aplicativo':security.deviceName(req.get('user-agent'));
     const result=await security.transaction(async c=>{
       const row=await security.lockedUser(c,initial.id);
       if(!row||row.user.password_hash!==initial.password_hash)return {status:401,message:'E-mail ou senha inválidos.'};
       if(!row.user.active)return {status:403,message:'Usuário inativo.'};
       if(row.security.mfa_secret){
         if(!code)return {status:401,code:'MFA_REQUIRED',message:'Informe o código do autenticador ou um código de recuperação.'};
-        if(typeof code!=='string'||code.length>40||!await security.validateFactor(c,row.security,code))return {status:401,code:'MFA_INVALID',message:'Código inválido ou já utilizado.'};
+        if(typeof code!=='string'||code.length>40||!await security.validateFactor(c,row.security,code)){await activity.record(c,row.user.id,'MFA_FAILED',device);return {status:401,code:'MFA_INVALID',message:'Código inválido ou já utilizado.'};}
       }
       const user=row.user;
       const token=await security.issueSession(c,user,req.get('user-agent'));
-      return {status:200,success:true,token,user:{id:user.id,name:user.name,email:user.email,whatsapp:user.whatsapp||''}};
+      const newDevice=await activity.login(c,user.id,identity,device);
+      return {status:200,success:true,token,newDevice,user:{id:user.id,name:user.name,email:user.email,whatsapp:user.whatsapp||''}};
     });
-    return res.status(result.status).json(result);
+    if(result.success){activity.setCookie(res,identity);if(result.newDevice)void activity.notifyNewDevice(result.user,device).catch(()=>console.warn('[SECURITY] Aviso de novo acesso indisponível.'));}
+    const {newDevice,...response}=result;
+    return res.status(response.status).json(response);
   }catch(error){console.error('ERRO NO LOGIN:',error.code||error.name);return res.status(500).json({success:false,message:'Não foi possível realizar login.'});}
 });
 
@@ -134,10 +139,10 @@ router.put('/me/phone', authMiddleware, async (req, res) => {
       });
     }
 
-    const result = await db.query(
-      'UPDATE users SET whatsapp=$1, updated_at=NOW() WHERE id=$2 RETURNING id,name,email,whatsapp',
-      [whatsapp || null, req.user.id]
-    );
+    const result = await security.transaction(async c=>{
+      const row=await c.query('UPDATE users SET whatsapp=$1, updated_at=NOW() WHERE id=$2 RETURNING id,name,email,whatsapp',[whatsapp||null,req.user.id]);
+      if(row.rowCount)await activity.record(c,req.user.id,'PHONE_UPDATED',security.deviceName(req.get('user-agent')));return row;
+    });
 
     if (!result.rows.length) {
       return res.status(404).json({ success:false, message:'Usuário não encontrado.' });
@@ -633,6 +638,7 @@ router.post('/reset-password', security.limit('reset',12,900,60), async (req, re
       await c.query('UPDATE users SET password_hash=$1,updated_at=NOW() WHERE id=$2',[passwordHash,reset.user_id]);
       await c.query('UPDATE password_resets SET used=TRUE WHERE user_id=$1 AND used=FALSE',[reset.user_id]);
       await security.revokeOthers(c,reset.user_id);
+      await activity.record(c,reset.user_id,'PASSWORD_RESET',security.deviceName(req.get('user-agent')));
       // Preserves the second factor even after email/password recovery.
       return true;
     });

@@ -1,7 +1,7 @@
 (function(){
   const $=id=>document.getElementById(id), root=$('accountSecurity');
   if(!root)return;
-  const path='/api/auth/security';let busy=false,loaded=false,enabled=false,configured=false,legacy=true;
+  const path='/api/auth/security';let busy=false,loaded=false,enabled=false,configured=false,legacy=true,setupTimer=null;
   const status=(text,error=false)=>{$('cpSecurityStatus').textContent=text;$('cpSecurityStatus').classList.toggle('pnl-negative',error);};
   const node=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el;};
   const when=v=>v?new Date(v).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'—';
@@ -9,6 +9,11 @@
     const r=await fetch(path+url,{...options,headers:{Authorization:'Bearer '+localStorage.getItem('token'),'Content-Type':'application/json'},cache:'no-store'});
     const d=await r.json().catch(()=>({}));if(!r.ok||!d.success)throw Error(d.message||'Não foi possível consultar a segurança.');return d;
   }
+  function clearQr(){if(setupTimer){clearTimeout(setupTimer);setupTimer=null;}const canvas=$('cpMfaQr');canvas.width=1;canvas.height=1;canvas.hidden=true;}
+  function drawQr(rows){clearQr();if(!Array.isArray(rows)||rows.length<21||rows.length>177||!rows.every(r=>typeof r==='string'&&r.length===rows.length&&/^[01]+$/.test(r)))return;const canvas=$('cpMfaQr'),scale=5;canvas.width=canvas.height=(rows.length+8)*scale;const ctx=canvas.getContext('2d');if(!ctx)return;ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#111';rows.forEach((r,y)=>[...r].forEach((v,x)=>{if(v==='1')ctx.fillRect((x+4)*scale,(y+4)*scale,scale,scale);}));canvas.hidden=false;}
+  async function activity(){const b=$('cpActivityRefresh');if(b.disabled)return;b.disabled=true;$('cpActivityStatus').textContent='Consultando…';try{const d=await call('/activity');const list=$('cpActivityList');list.replaceChildren(...d.events.map(e=>{const r=node('div','');r.className='cp-security-session';const info=node('div','');info.append(node('strong',e.title),node('small',e.device+' · '+when(e.createdAt)));r.append(info);return r;}));$('cpActivityStatus').textContent=d.events.length?'Histórico atualizado.':'Nenhuma atividade registrada ainda.';}catch(e){$('cpActivityStatus').textContent=e.message;}finally{b.disabled=false;}}
+  $('cpActivityRefresh').onclick=activity;
+  $('cpMfaCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('cpMfaSecret').textContent);status('Chave copiada. Não compartilhe.');}catch(_){status('Selecione a chave e copie manualmente.');}};
   function controls(){
     $('cpMfaSetup').hidden=enabled||legacy||configured;
     $('cpMfaDisable').hidden=!enabled||legacy;
@@ -34,7 +39,7 @@
       if(!session.current){const b=node('button','Encerrar');b.type='button';b.className='btn';b.addEventListener('click',()=>{if(confirm('Encerrar este acesso? Os robôs não serão desligados.'))work(async()=>{await call('/sessions/'+encodeURIComponent(session.id),{method:'DELETE'});render(await call());status('Sessão encerrada.');});});card.append(b);}
       list.append(card);
     }
-    controls();
+    controls();void activity();
   }
   async function work(fn){
     if(busy)return;busy=true;controls();status('Processando…');
@@ -46,13 +51,13 @@
   const clear=()=>{$('cpSecurityPassword').value='';$('cpSecurityCode').value='';};
   $('cpSecurityRefresh').addEventListener('click',()=>work(async()=>{render(await call());status('Atualizado.');}));
   $('cpMfaSetup').addEventListener('click',()=>work(async()=>{
-    const d=await post('/setup',creds());$('cpMfaSecret').textContent=d.secret;$('cpMfaInstructions').hidden=false;configured=true;status('Cadastre a chave no autenticador e confirme o código.');controls();
+    const d=await post('/setup',creds());$('cpMfaSecret').textContent=d.secret;drawQr(d.qr);$('cpMfaInstructions').hidden=false;configured=true;setupTimer=setTimeout(()=>{if(configured){configured=false;clearQr();$('cpMfaSecret').textContent='';$('cpMfaInstructions').hidden=true;clear();controls();status('Configuração expirada. Inicie novamente.');}},600000);status('Cadastre a chave no autenticador e confirme o código.');controls();
   }));
   $('cpMfaCancel').addEventListener('click',()=>work(async()=>{
-    await post('/cancel-setup');configured=false;$('cpMfaSecret').textContent='';$('cpMfaInstructions').hidden=true;clear();render(await call());status('Configuração cancelada. Você pode iniciar de novo.');
+    await post('/cancel-setup');configured=false;$('cpMfaSecret').textContent='';clearQr();$('cpMfaInstructions').hidden=true;clear();render(await call());status('Configuração cancelada. Você pode iniciar de novo.');
   }));
   $('cpMfaFinish').addEventListener('click',()=>work(async()=>{
-    const d=await post('/enable',creds());configured=false;enabled=true;$('cpMfaSecret').textContent='';$('cpMfaInstructions').hidden=true;clear();
+    const d=await post('/enable',creds());configured=false;enabled=true;$('cpMfaSecret').textContent='';clearQr();$('cpMfaInstructions').hidden=true;clear();
     $('cpRecoveryCodes').replaceChildren(...d.codes.map(c=>node('li',c)));$('cpRecoveryBox').hidden=false;controls();
     status('2FA ativo. Guarde os códigos antes de sair desta página.');try{render(await call());}catch(_){}
   }));

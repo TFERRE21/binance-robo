@@ -1,0 +1,17 @@
+# CriptoPro — segurança, relatórios e perfis (28/12/2026)
+
+## Minha conta → segurança
+- TOTP de seis dígitos: QR Code gerado inteiramente no servidor com biblioteca vendorizada (licença e atribuição incluídas), entregue somente na resposta autenticada de configuração, sem serviços externos. Alternativa por chave manual quando o QR não puder ser gerado. Configuração expira em dez minutos; o código ainda precisa ser validado pelo servidor. Chave e códigos não entram no histórico.
+- Histórico privado dos últimos 90 dias, até 100 itens recentes: login, novo navegador/aplicativo, falha do segundo fator após senha válida, alterações de 2FA, renovação de códigos, sessões encerradas, redefinição de senha, telefone e limites de risco. Não há reconstrução dos eventos anteriores à atualização.
+- Reconhecimento informativo por cookie aleatório HttpOnly/Secure/SameSite ou identificador de instalação Android. Armazena hash do identificador, sem IP ou geolocalização. Não substitui autenticação, pode ser redefinido/imitado, e não comprova identidade física. Login confirmado de dispositivo novo gera aviso por e-mail via serviço já configurado (no máximo um envio tentado por usuário por hora). Primeiro login após a atualização ou perda do cookie pode gerar aviso. E-mail indisponível não impede login; nenhum alerta é enviado por testes locais.
+- Aplicativo Android: código TOTP/recuperação aparece após desafio MFA_REQUIRED/MFA_INVALID. Identificador não secreta de instalação persistente. Saída tenta revogar sessão no servidor. O código-fonte foi atualizado; é necessário compilar e distribuir nova versão para usuários do aplicativo nativo. Versões antigas não conseguem autenticar com 2FA ativo; o login pelo site continua disponível.
+
+## Calendário e metas
+- Botão Baixar PDF: relatório A4 paginado gerado no servidor, com competência, cobertura, fechamento diário, resultados registrados, metas, ranking e câmbio atual em reais. Sem operações manuais, Grid ou reconstrução de câmbio histórico. Dados incompletos são sinalizados, não convertidos em zero. Taxas Binance estimadas e não comprovadas.
+- Comparação por corretora: Binance real, outras corretoras reais, outras corretoras simuladas em blocos distintos, resultado ponderado pelo custo registrado (não média simples de percentuais). Uma origem indisponível não impede consulta das demais. Não representa a rentabilidade da carteira inteira, nem qualidade da corretora.
+- Testar estratégias: central de modelos técnicos e perfis de parâmetros salvos por usuário (até 30), com carregar e excluir. Salvar perfil nunca configura ou inicia robôs reais. Grid mantém seu backtest próprio; os modelos EMA e EMA+RSI/volume são comparados sobre a mesma amostra histórica.
+
+## Implantação
+Tabelas adicionais idempotentes: cp_security_devices, cp_security_events e cp_strategy_profiles. Sem nova chave de configuração e sem alterações destrutivas. Resend e PostgreSQL existentes precisam estar disponíveis. Limpeza dos registros de segurança antigos é disparada periodicamente por consultas do histórico. Cookie de reconhecimento exige HTTPS.
+
+Validação local: `node --test`, decodificação de QR fictício via leitor ZBar e leitura do PDF fictício via pdfinfo/pdftotext. Validar em staging com PostgreSQL, navegador autenticado, envio de e-mail de teste autorizado e build Android antes de distribuição. Nenhuma ordem real, alteração de 2FA individual ou envio de e-mail real foi realizado durante desenvolvimento.

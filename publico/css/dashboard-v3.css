@@ -916,3 +916,7 @@ html[data-cp-page="indicacoes"] [data-cp-pages]:not([data-cp-pages~="indicacoes"
 @media(max-width:600px){.cp-control-form label{flex:1 1 140px}.cp-control-form button{flex:1 1 auto}.cp-control-form input:not([type=checkbox]),.cp-control-form select{font-size:16px}.cp-control-bt-results{grid-template-columns:1fr}.cp-control-shortcuts{gap:8px}.cp-control-shortcuts a{font-size:11px}.cp-cal-grid{min-width:0;gap:2px}.cp-cal-day{min-height:73px;padding:4px 3px}.cp-cal-day b{font-size:11px}.cp-cal-day strong{font-size:10px}.cp-cal-day small{font-size:9px}.cp-cal-day .cp-cal-return{display:none}}
 
 .cp-controls [hidden], #cpCalFeeLabel[hidden], #cpBtChartBox[hidden]{display:none!important;}
+
+#cpMfaQr{display:block;max-width:min(100%,340px);height:auto;background:white;image-rendering:pixelated;margin:12px 0;border:1px solid #d5dbe3;border-radius:8px}#cpMfaQr[hidden]{display:none!important}
+
+.cp-method-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}.cp-method-grid article,.cp-comparison-card{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--soft);min-width:0}.cp-method-grid article h3,.cp-comparison-card h3{margin:0 0 8px}.cp-method-grid article p{font-size:13px;line-height:1.5;color:var(--muted)}.cp-method-grid article.selected{border-color:#ba941d}.cp-comparison-card{margin:10px 0;background:var(--surface,white)}[data-theme=dark] .cp-comparison-card{background:var(--soft)}@media(max-width:720px){.cp-method-grid{grid-template-columns:1fr}}

@@ -10,8 +10,9 @@ import java.nio.charset.StandardCharsets;
 final class Api {
     static final String BASE = "https://criptoprobot.com.br";
     static final class Failure extends Exception {
-        final int status;
-        Failure(int status, String message) { super(message); this.status=status; }
+        final int status; final String code;
+        Failure(int status, String message) { this(status,message,""); }
+        Failure(int status, String message,String code) { super(message); this.status=status; this.code=code; }
     }
     static JSONObject get(String path,String token) throws Exception { return request("GET",path,token,null); }
     static JSONObject post(String path,String token,JSONObject body) throws Exception { return request("POST",path,token,body); }
@@ -27,7 +28,7 @@ final class Api {
             InputStream stream=status>=200&&status<300?c.getInputStream():c.getErrorStream();
             JSONObject result=new JSONObject();
             if(stream!=null){try(InputStream in=stream;ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(out.size()+n>5_000_000)throw new Failure(500,"Resposta muito grande.");out.write(buf,0,n);}try{result=new JSONObject(new String(out.toByteArray(),StandardCharsets.UTF_8));}catch(Exception ignored){}}}
-            if(status<200||status>=300||!result.optBoolean("success",false))throw new Failure(status,result.optString("message","Não foi possível consultar o CriptoPro."));
+            if(status<200||status>=300||!result.optBoolean("success",false))throw new Failure(status,result.optString("message","Não foi possível consultar o CriptoPro."),result.optString("code",""));
             return result;
         } finally {c.disconnect();}
     }

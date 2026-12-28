@@ -44,7 +44,7 @@ function ensure(){
     );
     CREATE INDEX IF NOT EXISTS cp_auth_sessions_user ON cp_auth_sessions(user_id,expires_at);
     CREATE TABLE IF NOT EXISTS cp_auth_limits(key TEXT PRIMARY KEY, window_start TIMESTAMPTZ NOT NULL, attempts INTEGER NOT NULL);
-  `).catch(e=>{schema=null;throw e;});
+  `).then(()=>require('./securityActivity').ensure()).catch(e=>{schema=null;throw e;});
   return schema;
 }
 async function transaction(fn){

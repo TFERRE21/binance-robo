@@ -15,10 +15,21 @@ router.get('/onboarding',wrap(async req=>{
  return {steps:row};
 }));
 router.get('/calendar',security.limit('control-calendar',30,60,300),wrap(req=>planning.calendar(req.user.id,req.query.month||localMonth(),req.query.fee,req.query.scope)));
+router.get('/monthly-pdf',security.limit('control-pdf',6,60,80),async(req,res)=>{
+ try{const data=await planning.calendar(req.user.id,req.query.month||localMonth(),req.query.fee,req.query.scope);const pdf=require('../services/monthlyReport').report(data);
+ res.set('Content-Type','application/pdf');res.set('Content-Disposition','attachment; filename="CriptoPro-'+data.month+'-'+data.scope+'.pdf"');res.set('Cache-Control','no-store');res.send(pdf);
+ }catch(e){if(!e.safe)console.warn('[MONTHLY PDF]',e.code||e.name);res.status(e.safe?e.status||400:503).json({success:false,message:e.safe?e.message:'Relatório temporariamente indisponível.'});}
+});
+router.get('/compare',security.limit('control-compare',10,60,120),wrap(async req=>{
+ const month=req.query.month||localMonth(),fee=req.query.fee;
+ require('../services/controlRules').monthRange(month);
+ const results=await Promise.allSettled(['binance','external-live','external-paper'].map(source=>planning.calendar(req.user.id,month,fee,source)));
+ return {month,groups:results.map((v,i)=>v.status==='fulfilled'?{scope:v.value.scope,available:true,coverage:v.value.coverage,brlRate:v.value.brlRate,rows:require('../services/exchangeComparison').comparison(v.value)}:{scope:['binance','external-live','external-paper'][i],available:false,rows:[]})};
+}));
 router.put('/goal',security.limit('control-goal',15,60),wrap(async req=>({goal:await planning.saveGoal(req.user.id,req.body.month,req.body)})));
 router.delete('/goal',security.limit('control-goal',15,60),wrap(async req=>{await planning.removeGoal(req.user.id,req.query.month,req.query.scope);return {};}));
 router.get('/risk',wrap(async req=>({accounts:await risk.accountList(req.user.id)})));
-router.put('/risk/:kind/:id',security.limit('control-risk',20,60),wrap(async req=>({policy:await risk.save(req.user.id,req.params.kind,req.params.id,req.body)})));
+router.put('/risk/:kind/:id',security.limit('control-risk',20,60),wrap(async req=>({policy:await security.transaction(async c=>{const policy=await risk.save(req.user.id,req.params.kind,req.params.id,req.body,c);await require('../services/securityActivity').record(c,req.user.id,'RISK_UPDATED',security.deviceName(req.get('user-agent')));return policy;})})));
 router.get('/monitor',wrap(async req=>({accounts:await alerts.monitor(req.user.id)})));
 router.get('/alerts',wrap(async req=>({alerts:await alerts.list(req.user.id)})));
 router.post('/alerts',security.limit('control-alerts',15,60),wrap(async req=>({alert:await alerts.create(req.user.id,req.body)})));
@@ -28,6 +39,10 @@ router.post('/backtest',security.limit('control-backtest',6,60,100),wrap(async r
  const rows=backtest.closedBars(await planning.market.candles('binance',c.symbol,c.interval),c.interval);
  return {settings:c,from:rows[21].time*1000,to:rows.at(-1).time*1000,candles:rows.length,results:['cross','filtered'].map(v=>backtest.simulate(rows,c,v))};
 }));
+const profiles=require('../services/strategyProfiles');
+router.get('/strategies',security.limit('control-strategies',30,60),wrap(async req=>({profiles:await profiles.list(req.user.id)})));
+router.post('/strategies',security.limit('control-strategies-write',15,60),wrap(async req=>({profile:await profiles.save(req.user.id,req.body)})));
+router.delete('/strategies/:id',security.limit('control-strategies-write',15,60),wrap(async req=>{await profiles.remove(req.user.id,req.params.id);return {};}));
 router.get('/referrals',security.limit('control-referrals',20,60),wrap(async req=>referrals.userSummary(req.user.id)));
 const admin=express.Router();admin.use(auth,(req,res,next)=>{if(!process.env.ADMIN_USER_ID||String(req.user.id)!==String(process.env.ADMIN_USER_ID))return res.status(403).json({success:false,message:'Acesso administrativo restrito.'});next();});
 admin.get('/',wrap(()=>referrals.adminList()));

@@ -728,3 +728,49 @@ a.welcome-portfolio-headline:hover{text-decoration:underline}
 .operation-chart-estimate-note{margin:7px 0 0;color:var(--muted);font-size:10px;line-height:1.4}
 @media(max-width:1400px){.operation-chart-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.operation-chart-candle-readout{align-items:flex-start}.operation-chart-candle-pnl{min-height:2.8em}.operation-chart-metrics{gap:6px}.operation-chart-metric{padding:8px}.operation-chart-metric>strong{font-size:14px}}
+
+/* Minha conta: profile, notification preferences and inbox in one place. */
+.cp-account{padding:18px!important}
+.cp-account-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.cp-account-head h2{font-size:21px;font-weight:800;margin:0 0 3px;color:var(--ink)}
+.cp-account-head p,.cp-account-hint{font-size:12px;color:var(--muted);margin:4px 0;line-height:1.5}
+.cp-account-nav,.cp-account-links{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cp-account-nav a,.cp-account-links a{color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-weight:650;font-size:12px;text-decoration:none}
+.cp-account-nav a:hover,.cp-account-links a:hover{border-color:var(--brand-border);color:var(--brand-text)}
+.cp-account .cp-account-section{border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:none;padding:16px;margin:0 0 12px;min-width:0}
+.cp-account .cp-account-section:last-child{margin-bottom:0}
+.cp-account-section h3{font-size:16px;margin:0 0 8px;color:var(--ink)}
+.cp-account-profile{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:0 0 16px}
+.cp-account-profile>div{background:var(--soft);padding:11px 12px;border:1px solid var(--line);border-radius:9px;overflow-wrap:anywhere}
+.cp-account-profile span,.cp-account-profile strong{display:block}
+.cp-account-profile span{font-size:11px;color:var(--muted);margin-bottom:3px}
+.cp-account-profile strong{font-size:13px;color:var(--ink)}
+#accountPhoneForm label{display:block;font-size:12px;font-weight:700;margin-bottom:5px}
+.cp-account-contact{display:flex;align-items:center;gap:8px;flex-wrap:wrap;max-width:680px}
+.cp-account-contact input{width:auto;min-width:min(100%,200px)}
+.cp-account-links{margin-top:12px}
+.cp-notify-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0 0}
+.cp-notify-groups fieldset{min-width:0;margin:0;border:1px solid var(--line);border-radius:9px;padding:9px 12px 12px}
+.cp-notify-groups legend{font-size:12px;font-weight:750;color:var(--ink);padding:0 4px}
+.cp-notify-groups .notification-options{grid-template-columns:1fr;gap:6px;margin:0}
+.cp-notify-groups .notification-option{min-height:39px;font-weight:600;cursor:pointer}
+.cp-notify-groups input,.cp-inbox-unread input{width:17px;height:17px;accent-color:var(--brand-text);flex:none}
+.cp-notify-device{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:9px;border:1px solid var(--line);border-radius:9px;background:var(--soft);margin-top:14px;padding:12px}
+.cp-notify-device h4{font-size:13px;margin:0 0 4px}
+.cp-notify-device .notification-message,.cp-notify-device .notification-actions{margin:0}
+.cp-notification-preview{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--soft);border:1px solid var(--line);color:var(--ink);padding:12px;border-radius:8px;font:12px/1.6 Arial,sans-serif;margin-top:10px}
+.cp-inbox-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:12px}
+.cp-inbox-filters>label{font-size:11px;font-weight:650;display:flex;flex-direction:column;gap:4px;color:var(--muted)}
+.cp-inbox-filters>label:first-child{flex:1 1 220px}
+.cp-inbox-filters input[type=search]{min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);padding:0 10px;min-width:0}
+.cp-inbox-filters>.cp-inbox-unread{display:flex;flex-direction:row;align-items:center;min-height:40px}
+.cp-account #cpInboxList{max-height:520px}
+.cp-inbox-empty{padding:12px;text-align:center;background:var(--soft);border:1px dashed var(--line);border-radius:9px}
+#accountPhoneMessage:empty,#notificationMessage:empty,#pushReceiptStatus:empty{display:none}
+#cpInboxTestStatus{font-size:12px;margin-top:5px}
+@media(max-width:720px){
+  .cp-account{padding:11px!important}.cp-account .cp-account-section{padding:12px}.cp-account-profile{grid-template-columns:1fr}.cp-notify-groups{grid-template-columns:1fr}
+  .cp-account-nav{width:100%}.cp-account-nav a{flex:1 1 auto;text-align:center;padding:9px 7px;font-size:11px}
+  .cp-account-contact input{flex-basis:100%;font-size:16px}.cp-account-contact button{min-height:44px}
+  .cp-inbox-filters input[type=search],.cp-inbox-filters select{font-size:16px}.cp-notify-device .notification-actions{width:100%}
+}

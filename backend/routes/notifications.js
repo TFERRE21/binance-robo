@@ -130,7 +130,7 @@ router.post("/test", authMiddleware, async (req,res) => {
     const body=simple?(inboxOnly?"Teste de registro na central do CriptoPro. Nenhum push foi solicitado.":"CriptoPro: teste de entrega no seu aparelho. Se você recebeu este aviso como notificação do sistema, o navegador está recebendo os alertas.") :robotEngine.formatNotificationSummary(await robotEngine.getNotificationSummary(req.user.id),{teste:true});
     const payload={
       title:simple?"CriptoPro · Teste de notificação":"CriptoPro · Resumo de teste",
-      body,url:"/index.html",tag:"criptopro-teste-"+Date.now(),urgency:"high",ttl:3600
+      body,url:"/index.html#notificationInbox",tag:"criptopro-teste-"+Date.now(),urgency:"high",ttl:3600
     };
     const itemId=await inbox.add(req.user.id,simple?"test":"summary_test",payload);
     const push=inboxOnly?{sent:false,reason:"push_disabled"}:await notifications.sendPush(req.user.id,payload,{endpoint}).catch(()=>({sent:false,reason:"push_delivery_failed"}));

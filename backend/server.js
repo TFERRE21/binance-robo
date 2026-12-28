@@ -55,7 +55,7 @@ app.use((req, res, next) => {
     "/planos.html",
     "/sw.js",
     "/manifest.webmanifest"
-  ].includes(req.path);
+  ].includes(req.path) || /\.html$/i.test(req.path);
 
   if (noCache || req.path.startsWith("/api/")) {
     res.setHeader(
@@ -74,23 +74,22 @@ app.use(express.static(path.join(__dirname, "../publico"), {
   maxAge: 0
 }));
 
+const supportChatGuard=require("./services/supportChatGuard").createSupportChatGuard();
 app.post("/api/support/chat", async function (req, res) {
+  const permit=supportChatGuard.acquire(req.body?.message);
+  if(!permit.ok){
+    if(permit.retryAfter)res.setHeader("Retry-After",String(permit.retryAfter));
+    return res.status(permit.status).json({ok:false,erro:permit.message});
+  }
   try {
-    const mensagem = String(req.body?.message || "").trim();
-
-    if (!mensagem) {
-      return res.status(400).json({
-        ok: false,
-        erro: "Mensagem vazia."
-      });
-    }
+    const mensagem=permit.message;
 
     const apiKey = process.env.OPENAI_API_KEY;
 
     if (!apiKey) {
       return res.status(500).json({
         ok: false,
-        erro: "OPENAI_API_KEY não configurada no servidor."
+        erro: "Atendimento automático temporariamente indisponível."
       });
     }
 
@@ -98,6 +97,7 @@ app.post("/api/support/chat", async function (req, res) {
       "https://api.openai.com/v1/chat/completions",
       {
         method: "POST",
+        signal: AbortSignal.timeout(20000),
         headers: {
           "Content-Type": "application/json",
           "Authorization": "Bearer " + apiKey
@@ -111,7 +111,9 @@ app.post("/api/support/chat", async function (req, res) {
                 "Você é o assistente oficial de suporte do CRIPTOPRO. " +
                 "Responda em português do Brasil, de forma clara, objetiva " +
                 "e amigável. Ajude o usuário com dúvidas sobre o painel, " +
-                "Binance, robôs, planos e funcionalidades do CRIPTOPRO."
+                "Binance, robôs, planos e funcionalidades do CRIPTOPRO. " +
+                "Não solicite senhas, chaves de API, códigos de verificação ou dados de cartão; " +
+                "não prometa rentabilidade nem autorize transações."
             },
             {
               role: "user",
@@ -127,13 +129,11 @@ app.post("/api/support/chat", async function (req, res) {
     const dados = await respostaOpenAI.json();
 
     if (!respostaOpenAI.ok) {
-      console.error("CRIPTOPRO SUPORTE - ERRO OPENAI:", dados);
+      console.error("CRIPTOPRO SUPORTE - ERRO OPENAI:", respostaOpenAI.status);
 
       return res.status(500).json({
         ok: false,
-        erro:
-          dados?.error?.message ||
-          "Erro ao consultar a OpenAI."
+        erro: "Atendimento automático indisponível. Tente novamente."
       });
     }
 
@@ -153,12 +153,14 @@ app.post("/api/support/chat", async function (req, res) {
     });
 
   } catch (erro) {
-    console.error("CRIPTOPRO SUPORTE - ERRO:", erro);
+    console.error("CRIPTOPRO SUPORTE - ERRO:", erro?.name || "Error");
 
     return res.status(500).json({
       ok: false,
       erro: "Não foi possível processar o atendimento."
     });
+  } finally {
+    permit.release();
   }
 });
 
@@ -1908,7 +1910,7 @@ async function agendarResumoAutomatico(){
           const summary=await robotEngine.getNotificationSummary(user.id);
           const payload={
             title:'🔔 Resumo CriptoPro · '+slot.slice(-5),body:robotEngine.formatNotificationSummary(summary),
-            url:'/index.html',tag:'criptopro-resumo-'+slot.replace(/[^0-9]/g,''),urgency:'normal',ttl:7200
+            url:'/index.html#notificationInbox',tag:'criptopro-resumo-'+slot.replace(/[^0-9]/g,''),urgency:'normal',ttl:7200
           };
           const inbox=require('./services/notificationInbox');
           const itemId=await inbox.add(user.id,'summary',payload,'summary:'+slot);

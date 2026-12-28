@@ -879,7 +879,7 @@ select.plan-locked{
 .robot-strategy-tab[data-strategy="avancado"]{border-color:rgba(177,105,255,.48)}
 .robot-strategy-tab[data-strategy="elite"]{border-color:rgba(255,112,112,.48)}
 </style>
-<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261228-1">
+<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261228-2">
 <link rel="stylesheet" href="/css/small-balances.css?v=20261225-1">
 </head>
 
@@ -916,7 +916,7 @@ select.plan-locked{
   <a href="#robotControlCard" data-nav="robotControlCard"><span aria-hidden="true">◉</span>Robôs</a>
   <a href="#operationSection" data-nav="operationSection"><span aria-hidden="true">↗</span>Operações</a>
   <a href="/mercado.html"><span aria-hidden="true">⌁</span>Mercado</a>
-  <a href="#notificationsCard" data-nav="notificationsCard"><span aria-hidden="true">🔔</span>Alertas <b class="cp-unread" hidden></b></a>
+  <a href="#accountPhoneCard" data-nav="accountPhoneCard"><span aria-hidden="true">⚙</span>Conta <b class="cp-unread" hidden></b></a>
   <button type="button" id="cpMobileMore" aria-expanded="false" aria-controls="cpMobileMenu"><span aria-hidden="true">☰</span>Mais</button>
 </nav>
 
@@ -1230,54 +1230,79 @@ select.plan-locked{
     <p class="sb-note">A cotação é renovada antes do envio. Não opere a mesma carteira em outro aplicativo durante a conversão. A Binance pode limitar a conversão de poeira a uma por hora. As taxas e limites são definidos pela corretora; nenhum saldo de outras carteiras é utilizado.</p>
   </div>
 </section>
-<section id="notificationsCard">
-  <div>
-    <h2>🔔 Notificações do Robô</h2>
-    <p>Resumos às 08:00 e 20:00 (horário de Brasília) e alertas de compra, venda e mercado. Ative neste aparelho para receber notificações, mesmo com o painel fechado.</p>
-  </div>
-  <div class="notification-options">
-    <label class="notification-option"><input id="notifyPush" type="checkbox"> 📱 Notificações no celular</label>
-    <label class="notification-option"><input id="notifyBuy" type="checkbox"> 🟢 Alertas de compra</label>
-    <label class="notification-option"><input id="notifySell" type="checkbox"> 🔴 Alertas de venda</label>
-    <label class="notification-option"><input id="notifyMarket" type="checkbox"> 📈📉 Mercado subindo/caindo</label>
-    <label class="notification-option"><input id="notifyEmail" type="checkbox"> Alertas no e-mail cadastrado</label>
-    <label class="notification-option"><input id="notifyWhatsapp" type="checkbox"> Alertas no WhatsApp cadastrado</label>
-  </div>
-  <div class="notification-actions">
-    <button id="saveNotificationButton" type="button">💾 SALVAR NOTIFICAÇÕES</button>
-    <button id="enablePushButton" type="button">📲 ATIVAR NESTE APARELHO</button>
-    <button id="reconnectPushButton" type="button">Reconectar aparelho</button>
-    <button id="testLocalPushButton" type="button">Testar no Android</button>
-    <button id="testPushDeliveryButton" type="button">Testar recebimento</button>
-    <button id="testNotificationButton" type="button">🔔 TESTAR RESUMO</button>
-  </div>
-  <div class="cp-insight-tools"><button type="button" class="cp-insight-btn" id="cpEmailTest">Testar e-mail</button><button type="button" class="cp-insight-btn" id="cpWhatsappTest">Testar WhatsApp</button><span id="cpChannelStatus" class="cp-insight-muted" role="status">Verificando canais complementares...</span></div>
-  <p>Os canais complementares enviam um aviso e link para consultar a central; os valores financeiros permanecem na área autenticada. Salve suas preferências antes de testar.</p>
-  <div id="pushDeviceStatus" class="notification-message" role="status">Verificando aparelho...</div>
-  <div id="notificationMessage" class="notification-message" role="status"></div>
-  <div id="pushReceiptStatus" class="notification-message" role="status"></div>
-  <pre id="notificationPreview" hidden style="white-space:pre-wrap;overflow-wrap:anywhere;background:var(--soft,#f4f6f9);border:1px solid var(--line,#dbe3ef);color:var(--ink,#243045);padding:12px;border-radius:8px;font:12px/1.6 Arial,sans-serif;margin-top:10px"></pre>
-  <details class="cp-notification-help"><summary>Não apareceu no celular?</summary><p>Verifique se o Chrome permite notificações para criptoprobot.com.br e se o Android permite notificações do Chrome. Confira também canais silenciosos e Não Perturbe. Use primeiro “Testar no Android”, depois “Testar recebimento”.</p></details>
-  <div class="cp-inbox">
-    <div class="cp-inbox-head"><div><h3>Central de notificações</h3><p>Histórico dos últimos 30 dias, mesmo sem entrega no celular.</p></div><button type="button" id="cpInboxRead">Marcar como lidas</button><button type="button" id="cpInboxRefresh">Atualizar</button><button type="button" id="cpInboxTest">Testar central</button></div>
-    <div id="cpInboxStatus" role="status">Carregando histórico...</div>
-    <div id="cpInboxList"></div>
-  </div>
-</section>
-<section id="accountPhoneCard" class="api-selector" >
-  <div class="api-selector-top">
-    <div>
-      <div class="api-selector-title">Minha conta</div>
-      <div class="api-selector-help">Cadastre ou troque o número de telefone da sua conta.</div>
+<section id="accountPhoneCard" class="api-selector cp-account" aria-labelledby="cpAccountHeading">
+  <header class="cp-account-head">
+    <div><h2 id="cpAccountHeading">Minha conta</h2><p>Perfil, contato e preferências de alertas.</p></div>
+    <nav class="cp-account-nav" aria-label="Seções da minha conta">
+      <a href="#accountProfile">Perfil</a><a href="#notificationsCard">Configurar alertas</a><a href="#notificationInbox">Histórico <b class="cp-unread" hidden></b></a>
+    </nav>
+  </header>
+  <section id="accountProfile" class="cp-account-section" aria-labelledby="cpProfileHeading">
+    <h3 id="cpProfileHeading">Dados da conta</h3>
+    <div class="cp-account-profile">
+      <div><span>Nome</span><strong id="cpAccountName">Carregando…</strong></div>
+      <div><span>E-mail cadastrado</span><strong id="cpAccountEmail">Carregando…</strong></div>
+      <div><span>Conta</span><strong id="cpAccountState">Verificando…</strong></div>
     </div>
-  </div>
-  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-    <input id="accountPhone" type="tel" placeholder="+55 61 99931-1160"
-      autocomplete="tel" inputmode="tel"
-      class="phone-input">
-    <button id="saveAccountPhone" type="button" class="btn btn-primary">💾 SALVAR TELEFONE</button>
-  </div>
-  <div id="accountPhoneMessage" class="message" style="margin-top:10px;"></div>
+    <form id="accountPhoneForm">
+      <label for="accountPhone">Telefone / WhatsApp</label>
+      <div class="cp-account-contact"><input id="accountPhone" type="tel" placeholder="+55 (00) 00000-0000" autocomplete="tel" inputmode="tel" maxlength="25" class="phone-input" disabled>
+      <button id="saveAccountPhone" type="submit" class="btn btn-primary" disabled>Salvar telefone</button><button id="reloadAccountPhone" type="button" class="btn" hidden>Tentar novamente</button></div>
+      <p class="cp-account-hint">Com DDD e código do país. Deixe em branco e salve para remover o número.</p>
+    </form>
+    <div id="accountPhoneMessage" class="message" role="status" aria-live="polite"></div>
+    <div class="cp-account-links"><a href="/planos.html">Gerenciar assinatura</a><a href="/suporte.html?origem=%2Findex.html%23accountPhoneCard">Meus chamados</a></div>
+  </section>
+  <section id="notificationsCard" class="cp-account-section" aria-labelledby="cpNotifyHeading">
+    <h3 id="cpNotifyHeading">Notificações do robô</h3>
+    <p>Resumos às 08:00 e 20:00 (horário de Brasília) e alertas de compra, venda e mercado. Ative neste aparelho para receber notificações mesmo com o painel fechado.</p>
+    <div class="cp-notify-groups">
+      <fieldset><legend>Quais alertas receber</legend>
+        <div class="notification-options">
+          <label class="notification-option"><input id="notifyBuy" type="checkbox" disabled> Compras executadas</label>
+          <label class="notification-option"><input id="notifySell" type="checkbox" disabled> Vendas executadas</label>
+          <label class="notification-option"><input id="notifyMarket" type="checkbox" disabled> Variações do mercado</label>
+        </div>
+      </fieldset>
+      <fieldset><legend>Onde receber</legend>
+        <div class="notification-options">
+          <label class="notification-option"><input id="notifyPush" type="checkbox" disabled> Notificações no aparelho</label>
+          <label class="notification-option"><input id="notifyEmail" type="checkbox" disabled> E-mail cadastrado</label>
+          <label class="notification-option"><input id="notifyWhatsapp" type="checkbox" disabled> WhatsApp cadastrado</label>
+        </div>
+      </fieldset>
+    </div>
+    <div class="notification-actions">
+      <button id="saveNotificationButton" class="btn btn-primary" type="button" disabled>Salvar preferências</button>
+      <button id="reloadNotificationButton" type="button" hidden>Tentar novamente</button>
+    </div>
+    <p id="cpChannelStatus" class="cp-account-hint" role="status">Verificando canais complementares…</p>
+    <p class="cp-account-hint">E-mail e WhatsApp enviam um aviso e link; valores financeiros permanecem na área autenticada.</p>
+    <div class="cp-notify-device">
+      <div><h4>Meu aparelho</h4><div id="pushDeviceStatus" class="notification-message" role="status">Verificando aparelho…</div></div>
+      <div class="notification-actions"><button id="enablePushButton" type="button">Ativar neste aparelho</button><button id="testPushDeliveryButton" type="button">Testar recebimento</button></div>
+    </div>
+    <div id="notificationMessage" class="notification-message" role="status" aria-live="polite"></div>
+    <div id="pushReceiptStatus" class="notification-message" role="status"></div>
+    <details class="cp-notification-help"><summary>Diagnóstico e outros testes</summary>
+      <p>Se o alerta não aparecer, confira as permissões do navegador, os canais de notificação e o modo Não Perturbe. Salve as preferências antes de testar os canais.</p>
+      <div class="notification-actions"><button id="reconnectPushButton" type="button">Reconectar aparelho</button><button id="testLocalPushButton" type="button">Testar notificação local</button><button id="testNotificationButton" type="button">Testar resumo</button><button type="button" id="cpEmailTest" disabled>Testar e-mail</button><button type="button" id="cpWhatsappTest" disabled>Testar WhatsApp</button></div>
+    </details>
+    <pre id="notificationPreview" hidden class="cp-notification-preview"></pre>
+    <section class="cp-inbox" id="notificationInbox" aria-labelledby="cpInboxHeading">
+      <div class="cp-inbox-head"><div><h3 id="cpInboxHeading">Central de notificações</h3><p>Até 100 alertas recentes dos últimos 30 dias, mesmo sem entrega no aparelho.</p></div>
+        <button type="button" id="cpInboxRead" disabled>Marcar todas como lidas</button><button type="button" id="cpInboxRefresh">Atualizar</button>
+      </div>
+      <div class="cp-inbox-filters">
+        <label>Pesquisar<input id="cpInboxSearch" type="search" placeholder="Moeda ou texto do alerta" maxlength="120" autocomplete="off"></label>
+        <label>Tipo<select id="cpInboxKind"><option value="all">Todos</option><option value="buy">Compras</option><option value="sell">Vendas</option><option value="market">Mercado</option><option value="summary">Resumos</option><option value="test">Testes</option></select></label>
+        <label class="cp-inbox-unread"><input id="cpInboxOnlyUnread" type="checkbox"> Só não lidas</label>
+      </div>
+      <div id="cpInboxStatus" role="status" aria-live="polite">Carregando histórico…</div>
+      <div id="cpInboxList"></div>
+      <details class="cp-notification-help"><summary>Teste da central</summary><p>Registra um alerta na central sem solicitar push.</p><button type="button" id="cpInboxTest">Testar central</button><div id="cpInboxTestStatus" role="status"></div></details>
+    </section>
+  </section>
 </section>
 </main>
 <aside class="sidebar">
@@ -4723,9 +4748,10 @@ async function init(){
   const lang=localStorage.getItem("criptopro_language");
   if(lang){document.getElementById("language").value=lang;changeLanguage()}
   const navLinks=document.querySelectorAll('[data-nav]');
-  function setActiveNav(id){navLinks.forEach(link=>{const active=link.dataset.nav===id;link.classList.toggle('active-nav',active);if(active)link.setAttribute('aria-current','location');else link.removeAttribute('aria-current');});}
+  function setActiveNav(id){if(["accountProfile","notificationsCard","notificationInbox"].includes(id))id="accountPhoneCard";navLinks.forEach(link=>{const active=link.dataset.nav===id;link.classList.toggle('active-nav',active);if(active)link.setAttribute('aria-current','location');else link.removeAttribute('aria-current');});}
   setActiveNav(location.hash.slice(1)||"dashboardOverview");
   navLinks.forEach(link=>link.addEventListener('click',()=>setActiveNav(link.dataset.nav)));
+  window.addEventListener('hashchange',()=>setActiveNav(location.hash.slice(1)||"dashboardOverview"));
   await loadUser();
   await verificarAcessoAdmin();
   const active=await loadSubscription();
@@ -4744,8 +4770,6 @@ async function init(){
     await loadBtcChart(document.getElementById("btcInterval")?.value||"15m");
     await loadCryptoNews();
   },30000);
-
-  if(operationRealtimeTimer)clearInterval(operationRealtimeTimer);
 
   if(operationRealtimeTimer)clearInterval(operationRealtimeTimer);
   operationRealtimeTimer=setInterval(async()=>{
@@ -4772,7 +4796,7 @@ init();
 </script>
 
 <!-- CRIPTOPRO - SUPORTE IA -->
-<script src="/js/support.js?v=20260922"></script>
+<script src="/js/support.js?v=20261228-1"></script>
 <script id="cp-theme-js-v2">
 (function(){
   function initThemeButton(){
@@ -4801,337 +4825,7 @@ init();
 })();
 </script>
 
-<script>
-(function(){
-  const notificationToken = localStorage.getItem("token");
-
-  function notificationApi(url, options={}){
-    return fetch(url, {
-      ...options,
-      headers:{
-        ...(options.headers || {}),
-        "Authorization":"Bearer " + notificationToken,
-        "Content-Type":"application/json"
-      },
-      cache:"no-store"
-    });
-  }
-
-  function uint8FromBase64Url(base64){
-    const padding="=".repeat((4-base64.length%4)%4);
-    const raw=atob((base64+padding).replace(/-/g,"+").replace(/_/g,"/"));
-    const out=new Uint8Array(raw.length);
-    for(let i=0;i<raw.length;i++) out[i]=raw.charCodeAt(i);
-    return out;
-  }
-
-  function notificationMessage(text, type){
-    const el=document.getElementById("notificationMessage");
-    if(!el) return;
-    el.textContent=text || "";
-    el.className="notification-message" + (type ? " " + type : "");
-  }
-
-  async function loadCriptoProNotifications(){
-    try{
-      const r=await notificationApi("/api/notifications/preferences");
-      const d=await r.json();
-      if(!r.ok || !d.success) throw new Error(d.message || "Não foi possível carregar as preferências.");
-      const p=d.preferences || {};
-      const push=document.getElementById("notifyPush");
-      const buy=document.getElementById("notifyBuy");
-      const sell=document.getElementById("notifySell");
-      const market=document.getElementById("notifyMarket");
-      if(push) push.checked=p.push_enabled !== false;
-      if(buy) buy.checked=p.buy_alert !== false;
-      if(sell) sell.checked=p.sell_alert !== false;
-      if(market) market.checked=p.market_alert !== false;
-      document.getElementById("notifyEmail").checked=p.email_enabled===true;
-      document.getElementById("notifyWhatsapp").checked=p.whatsapp_enabled===true;
-      const channels=d.channels||{};
-      document.getElementById("cpChannelStatus").textContent="E-mail: "+(channels.email?"configurado":"não configurado")+" · WhatsApp: "+(channels.whatsapp?"configurado":"não configurado")+" · Android nativo: "+(channels.native?"configurado":"aguardando Firebase");
-      document.getElementById("cpEmailTest").disabled=!channels.email;
-      document.getElementById("cpWhatsappTest").disabled=!channels.whatsapp;
-    }catch(e){
-      notificationMessage(e.message,"error");
-    }
-  }
-
-  async function saveCriptoProNotifications(){
-    const r=await notificationApi("/api/notifications/preferences",{
-      method:"PUT",
-      body:JSON.stringify({
-        pushEnabled:document.getElementById("notifyPush")?.checked !== false,
-        whatsappEnabled:document.getElementById("notifyWhatsapp")?.checked===true,
-        emailEnabled:document.getElementById("notifyEmail")?.checked===true,
-        buyAlert:document.getElementById("notifyBuy")?.checked !== false,
-        sellAlert:document.getElementById("notifySell")?.checked !== false,
-        marketAlert:document.getElementById("notifyMarket")?.checked !== false
-      })
-    });
-    const d=await r.json();
-    if(!r.ok || !d.success) throw new Error(d.message || "Não foi possível salvar.");
-    notificationMessage("Preferências de notificações salvas.","success");
-  }
-
-  function pushSupported(){
-    return window.isSecureContext && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-  }
-  async function getLocalPushSubscription(){
-    if(!pushSupported())return null;
-    const reg=await navigator.serviceWorker.getRegistration("/");
-    return reg?reg.pushManager.getSubscription():null;
-  }
-  function describeReceipt(receipt){
-    if(!receipt)return "Sem comprovante de entrega.";
-    const stamp=receipt.displayedAt||receipt.receivedAt||receipt.acceptedAt||receipt.createdAt;
-    const time=stamp?new Date(stamp).toLocaleTimeString("pt-BR"):"";
-    const lines={
-      displayed:"Android: notificação criada pelo navegador. Se não apareceu na barra, verifique notificações do Chrome, Não Perturbe e canais silenciosos.",
-      display_failed:"Android recebeu a mensagem, mas não conseguiu criar a notificação ("+(receipt.reason||"erro")+"). Verifique a permissão do navegador.",
-      received:"Mensagem recebida pelo navegador; aguardando exibição.",
-      accepted:"Provedor aceitou, mas o Android ainda não confirmou o recebimento.",
-      provider_failed:"Envio rejeitado pelo provedor ("+(receipt.providerStatus||receipt.reason||"erro")+"). Reconecte o aparelho.",
-      pending:"Aguardando resposta do provedor."
-    };
-    return (lines[receipt.phase]||"Situação desconhecida.")+(time?" · "+time:"");
-  }
-  function showReceipt(receipt){
-    const el=document.getElementById("pushReceiptStatus");
-    if(!el)return;
-    el.textContent=describeReceipt(receipt);
-    el.className="notification-message"+(receipt?.phase==="displayed"?" success":receipt?.phase==="display_failed"||receipt?.phase==="provider_failed"?" error":"");
-  }
-  async function refreshDeviceStatus(){
-    const el=document.getElementById("pushDeviceStatus");
-    if(!el)return;
-    if(!pushSupported()){
-      el.textContent="Este navegador não permite push. No iPhone, adicione o site à Tela de Início e abra por ela; no Android, use o Chrome.";
-      return;
-    }
-    try{
-      const local=await getLocalPushSubscription();
-      const r=await notificationApi("/api/notifications/push/status",{method:"POST",body:JSON.stringify({endpoint:local?.endpoint||null})});
-      const d=await r.json();
-      if(!r.ok||!d.success)throw new Error(d.message||"Falha na verificação.");
-      const device=Notification.permission==="denied"?"Permissão bloqueada nas configurações do navegador":d.currentDevice&&Notification.permission==="granted"?"Este aparelho está vinculado":"Este aparelho ainda não está vinculado";
-      el.textContent=(d.configured?device:"Servidor de push não configurado")+" · "+d.devices+" aparelho(s) cadastrado(s)";
-      if(d.latest)showReceipt(d.latest);
-    }catch(e){el.textContent="Não foi possível verificar o aparelho.";}
-  }
-  async function ensurePushWorker(){
-    const registration=await navigator.serviceWorker.register("/sw.js",{scope:"/",updateViaCache:"none"});
-    await registration.update().catch(()=>{});
-    const waiting=registration.installing||registration.waiting;
-    if(waiting&&waiting.state!=="activated"){
-      await new Promise((resolve,reject)=>{
-        const timer=setTimeout(()=>{waiting.removeEventListener("statechange",check);reject(new Error("Atualização do serviço de push demorou. Reabra o painel."));},15000);
-        function check(){
-          if(waiting.state==="activated"||waiting.state==="redundant"){clearTimeout(timer);waiting.removeEventListener("statechange",check);if(waiting.state==="redundant")reject(new Error("Não foi possível atualizar o serviço de notificações."));else resolve();}
-        }
-        waiting.addEventListener("statechange",check);check();
-      });
-    }
-    let timer;
-    return Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("Serviço de notificações não ativado. Reabra o painel.")),15000);})]).finally(()=>clearTimeout(timer));
-  }
-  async function enableCriptoProPush(force=false){
-    if(!pushSupported())throw new Error("Use o Chrome no Android ou o aplicativo da Tela de Início no iPhone.");
-    const permission=Notification.permission==="granted"?"granted":await Notification.requestPermission();
-    if(permission!=="granted")throw new Error("Permita notificações do site e do Chrome nas configurações do Android.");
-    const keyResponse=await notificationApi("/api/notifications/vapid-public-key");
-    const keyData=await keyResponse.json();
-    if(!keyResponse.ok||!keyData.success)throw new Error(keyData.message||"Push ainda não configurado no servidor.");
-    const serverKey=uint8FromBase64Url(keyData.publicKey);
-    const registration=await ensurePushWorker();
-    let subscription=await registration.pushManager.getSubscription();
-    const oldKey=subscription?.options?.applicationServerKey;
-    if(subscription&&(force||subscription.expirationTime&&subscription.expirationTime<=Date.now()||oldKey&&String(new Uint8Array(oldKey))!==String(serverKey))){
-      const endpoint=subscription.endpoint;
-      await subscription.unsubscribe();
-      const removal=await notificationApi("/api/notifications/push/unsubscribe",{method:"POST",body:JSON.stringify({endpoint})});
-      if(!removal.ok)throw new Error("Não foi possível remover o vínculo anterior. Tente ativar novamente.");
-      subscription=null;
-    }
-    if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:serverKey});
-    const r=await notificationApi("/api/notifications/push/subscribe",{method:"POST",body:JSON.stringify({subscription:subscription.toJSON()})});
-    const d=await r.json();
-    if(!r.ok||!d.success)throw new Error(d.message||"Não foi possível vincular o aparelho.");
-    document.getElementById("notifyPush").checked=true;
-    notificationMessage(force?"Aparelho reconectado com nova inscrição. Toque em Testar recebimento.":"Aparelho vinculado. Toque em Testar recebimento.","success");
-    await refreshDeviceStatus();
-  }
-  async function testLocalNotification(){
-    if(!pushSupported())throw new Error("Use o Chrome no Android.");
-    const permission=Notification.permission==="granted"?"granted":await Notification.requestPermission();
-    if(permission!=="granted")throw new Error("O Chrome ou o Android está bloqueando a permissão de notificação.");
-    const registration=await ensurePushWorker();
-    await registration.showNotification("CriptoPro · Teste local",{body:"Teste direto do navegador, sem depender do servidor. Se aparecer, o Android permite notificações.",tag:"criptopro-local-"+Date.now(),icon:"/icons/criptopro-192.png",data:{url:"/index.html"}});
-    notificationMessage("O navegador criou o teste local. Se não estiver na barra de notificações, verifique os canais, as permissões e o modo Não Perturbe do Android.","");
-  }
-  async function waitForReceipt(id){
-    if(!id)return;
-    for(let i=0;i<15;i++){
-      try{
-        const r=await notificationApi("/api/notifications/push/receipt/"+encodeURIComponent(id));
-        const d=await r.json();
-        if(r.ok&&d.receipt){showReceipt(d.receipt);if(["displayed","display_failed","provider_failed"].includes(d.receipt.phase))return;}
-      }catch(_){}
-      await new Promise(resolve=>setTimeout(resolve,2000));
-    }
-    // Não confundir aceitação do provedor com entrega. O status também
-    // será atualizado quando o cliente retornar ao painel.
-    const el=document.getElementById("pushReceiptStatus");
-    if(el)el.textContent+=" Ainda sem confirmação final. Aguarde ou reconecte e teste novamente.";
-  }
-  async function testCriptoProNotification(mode="push"){
-    const subscription=await getLocalPushSubscription();
-    if(!subscription||Notification.permission!=="granted")throw new Error("Ative as notificações neste aparelho antes de testar.");
-    await ensurePushWorker();
-    const preview=document.getElementById("notificationPreview");
-    if(preview){preview.hidden=true;preview.textContent="";}
-    notificationMessage(mode==="summary"?"Consultando saldos e operações reais...":"Enviando teste ao aparelho vinculado...","");
-    const r=await notificationApi("/api/notifications/test",{method:"POST",body:JSON.stringify({endpoint:subscription.endpoint,mode})});
-    const d=await r.json().catch(()=>({}));
-    if(d.inboxSaved)refreshInbox();
-    if(preview&&d.preview&&mode==="summary"){preview.textContent=d.preview;preview.hidden=false;}
-    if(!r.ok||!d.success){if(d.receiptId)await waitForReceipt(d.receiptId);throw new Error(d.message||"Não foi possível enviar o teste.");}
-    notificationMessage(d.message+" O teste também está salvo na central.","");
-    await waitForReceipt(d.receiptId);
-    await refreshDeviceStatus();
-  }
-
-  let inboxLoading=false;
-  async function refreshInbox(){
-    const status=document.getElementById("cpInboxStatus"),list=document.getElementById("cpInboxList");
-    if(!status||!list||inboxLoading||!notificationToken)return;
-    inboxLoading=true;
-    try{
-      const r=await notificationApi("/api/notifications/inbox");
-      const d=await r.json();
-      if(!r.ok||!d.success)throw Error(d.message||"Histórico indisponível.");
-      const unread=Number(d.unread||0);
-      document.querySelectorAll(".cp-unread").forEach(el=>{el.textContent=unread>99?"99+":String(unread);el.hidden=!unread;});
-      status.textContent=unread?unread+" não lida(s)":d.items.length?"Tudo lido":"Nenhuma notificação registrada ainda.";
-      const states={accepted:"Aceito pelo provedor (não confirma exibição)",disabled:"Desativado",no_device:"Sem aparelho vinculado",unavailable:"Push indisponível",failed:"Falha no push",pending:"Aguardando envio",not_configured:"Não configurado",provider_error:"Falha no provedor",rate_limited_or_duplicate:"Limite ou duplicado",no_destination:"Sem contato"};
-      const fragment=document.createDocumentFragment();
-      for(const item of d.items){
-        const row=document.createElement("article");row.className="cp-inbox-item"+(item.read_at?"":" unread");
-        const title=document.createElement("strong");title.textContent=item.title;
-        const stamp=document.createElement("small");stamp.textContent=new Date(item.created_at).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})+" · "+(states[item.push_state]||"Na central");
-        const body=document.createElement("p");body.textContent=item.body;
-        const channels=document.createElement("small");
-        channels.textContent=[["E-mail",item.email_state],["WhatsApp",item.whatsapp_state],["Android",item.native_state]].filter(([,value])=>value&&value!=="not_requested"&&value!=="disabled").map(([name,value])=>name+": "+(states[value]||value)).join(" · ");
-        row.append(title,stamp,body);if(channels.textContent)row.append(channels);fragment.append(row);
-      }
-      list.replaceChildren(fragment);
-    }catch(e){status.textContent=e.message;}
-    finally{inboxLoading=false;}
-  }
-  async function markInboxRead(){
-    const r=await notificationApi("/api/notifications/inbox/read",{method:"POST"});
-    if(!r.ok)throw Error("Não foi possível marcar como lidas.");
-    await refreshInbox();
-  }
-  async function testInbox(){
-    const r=await notificationApi("/api/notifications/test",{method:"POST",body:JSON.stringify({inboxOnly:true,mode:"push"})});
-    const d=await r.json();if(!r.ok||!d.success)throw Error(d.message||"Falha no teste.");
-    notificationMessage(d.message,"success");await refreshInbox();
-  }
-  async function testChannel(channel){
-    const r=await notificationApi("/api/notifications/channels/test",{method:"POST",body:JSON.stringify({channel})});
-    const data=await r.json().catch(()=>({}));if(data.inboxSaved)refreshInbox();
-    notificationMessage(data.message||"Canal indisponível.",r.ok&&data.success?"":"error");
-  }
-  function setupCriptoProNotifications(){
-    const top=document.getElementById("notificationsTopButton");
-    const card=document.getElementById("notificationsCard");
-    if(top && card){
-      top.addEventListener("click",()=>card.scrollIntoView({behavior:"smooth",block:"start"}));
-    }
-
-    const save=document.getElementById("saveNotificationButton");
-    const enable=document.getElementById("enablePushButton");
-    function bind(button,action){
-      if(!button)return;
-      button.addEventListener("click",async()=>{
-        button.disabled=true;
-        try{await action();}catch(e){notificationMessage(e.message,"error");}finally{button.disabled=false;}
-      });
-    }
-    bind(save,saveCriptoProNotifications);
-    bind(enable,()=>enableCriptoProPush(false));
-    bind(document.getElementById("reconnectPushButton"),()=>enableCriptoProPush(true));
-    bind(document.getElementById("testLocalPushButton"),testLocalNotification);
-    bind(document.getElementById("testPushDeliveryButton"),()=>testCriptoProNotification("push"));
-    bind(document.getElementById("testNotificationButton"),()=>testCriptoProNotification("summary"));
-    bind(document.getElementById("cpEmailTest"),()=>testChannel("email"));
-    bind(document.getElementById("cpWhatsappTest"),()=>testChannel("whatsapp"));
-    bind(document.getElementById("cpInboxRead"),markInboxRead);
-    bind(document.getElementById("cpInboxRefresh"),refreshInbox);
-    bind(document.getElementById("cpInboxTest"),testInbox);
-    loadCriptoProNotifications();
-    refreshDeviceStatus();refreshInbox();
-    document.addEventListener("visibilitychange",()=>{if(!document.hidden){refreshDeviceStatus();refreshInbox();}});
-    setInterval(()=>{if(!document.hidden)refreshInbox();},30000);
-  }
-
-  window.setupCriptoProNotifications=setupCriptoProNotifications;
-  if(document.readyState==="loading"){
-    document.addEventListener("DOMContentLoaded",setupCriptoProNotifications);
-  }else{
-    setupCriptoProNotifications();
-  }
-})();
-</script>
-<script>
-(function(){
-  const accountToken=localStorage.getItem("token");
-  async function accountRequest(url,options={}){
-    return fetch(url,{
-      ...options,
-      headers:{
-        ...(options.headers||{}),
-        "Authorization":"Bearer "+accountToken,
-        "Content-Type":"application/json"
-      },
-      cache:"no-store"
-    });
-  }
-  function accountPhoneMessage(text,type){
-    const el=document.getElementById("accountPhoneMessage");
-    if(!el)return;
-    el.textContent=text||"";
-    el.className="message"+(type?" "+type:"");
-  }
-  async function loadAccountPhone(){
-    try{
-      const r=await accountRequest("/api/auth/me");
-      const d=await r.json();
-      if(!r.ok||!d.success)throw new Error(d.message||"Não foi possível carregar os dados da conta.");
-      const input=document.getElementById("accountPhone");
-      if(input)input.value=d.user?.whatsapp||"";
-    }catch(e){accountPhoneMessage(e.message,"error");}
-  }
-  async function saveAccountPhone(){
-    const input=document.getElementById("accountPhone");
-    const phone=(input?.value||"").trim();
-    const r=await accountRequest("/api/auth/me/phone",{
-      method:"PUT",
-      body:JSON.stringify({whatsapp:phone})
-    });
-    const d=await r.json();
-    if(!r.ok||!d.success)throw new Error(d.message||"Não foi possível salvar o telefone.");
-    if(input)input.value=d.user?.whatsapp||"";
-    accountPhoneMessage(d.message||"Telefone atualizado.","success");
-  }
-  const btn=document.getElementById("saveAccountPhone");
-  if(btn)btn.addEventListener("click",()=>saveAccountPhone().catch(e=>accountPhoneMessage(e.message,"error")));
-  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",loadAccountPhone);
-  else loadAccountPhone();
-})();
-</script>
-
+<script src="/js/account-settings.js?v=20261228-1"></script>
 
 </body>
 </html>

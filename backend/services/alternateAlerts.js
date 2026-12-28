@@ -34,7 +34,7 @@ async function sendEmail(userId,kind,eventKey,pref){
   if(!pref.email_enabled)return {sent:false,reason:'disabled'};
   if(!process.env.RESEND_API_KEY)return {sent:false,reason:'not_configured'};
   const email=String(pref.email||'').trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return {sent:false,reason:'no_destination'};
-  const copy=mailText(kind),link='https://criptoprobot.com.br/index.html#notificationsCard';
+  const copy=mailText(kind),link='https://criptoprobot.com.br/index.html#notificationInbox';
   const response=await enviarEmail({to:email,subject:copy.title,text:copy.body+'\n\n'+link+'\n\nEquipe CriptoPro',
     html:'<html lang="pt-BR"><body><p>'+copy.body+'</p><p><a href="'+link+'">Acessar central de notificações</a></p><p>Equipe CriptoPro</p></body></html>',
     idempotencyKey:'alert-'+crypto.createHash('sha256').update(userId+':'+eventKey).digest('hex')});
@@ -47,7 +47,7 @@ async function sendWhatsapp(kind,pref){
   const copy=mailText(kind);
   // Exige um modelo Meta aprovado com dois parâmetros de texto; nunca envia texto livre fora da janela permitida.
   const url='https://graph.facebook.com/'+(process.env.WHATSAPP_GRAPH_VERSION||'v23.0')+'/'+encodeURIComponent(process.env.WHATSAPP_PHONE_NUMBER_ID)+'/messages';
-  const response=await fetch(url,{method:'POST',headers:{Authorization:'Bearer '+process.env.WHATSAPP_ACCESS_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({messaging_product:'whatsapp',to:number,type:'template',template:{name:process.env.WHATSAPP_TEMPLATE_NAME,language:{code:process.env.WHATSAPP_TEMPLATE_LANGUAGE||'pt_BR'},components:[{type:'body',parameters:[{type:'text',text:copy.title},{type:'text',text:copy.body+' https://criptoprobot.com.br/index.html#notificationsCard'}]}]}}),signal:AbortSignal.timeout(15000)});
+  const response=await fetch(url,{method:'POST',headers:{Authorization:'Bearer '+process.env.WHATSAPP_ACCESS_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({messaging_product:'whatsapp',to:number,type:'template',template:{name:process.env.WHATSAPP_TEMPLATE_NAME,language:{code:process.env.WHATSAPP_TEMPLATE_LANGUAGE||'pt_BR'},components:[{type:'body',parameters:[{type:'text',text:copy.title},{type:'text',text:copy.body+' https://criptoprobot.com.br/index.html#notificationInbox'}]}]}}),signal:AbortSignal.timeout(15000)});
   const d=await response.json().catch(()=>({}));return {sent:response.ok&&!!d.messages?.[0]?.id,reason:response.ok&&d.messages?.[0]?.id?null:'provider_error'};
 }
 async function send(userId,kind,eventKey,{only=null,deviceToken=null}={}){

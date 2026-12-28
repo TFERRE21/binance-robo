@@ -144,6 +144,7 @@
           <br>
 
           Como posso ajudar?
+          <br><small>Nunca compartilhe senhas, chaves de API ou códigos de verificação.</small>
 
         </div>
 
@@ -689,10 +690,7 @@
               JSON.stringify({
 
                 message:
-                  mensagem,
-
-                messages:
-                  historico
+                  mensagem
 
               })
 
@@ -717,13 +715,9 @@
 
       if (!resposta.ok) {
 
-        throw new Error(
-
-          dados.erro ||
-          dados.error ||
-          "Não foi possível conectar ao suporte."
-
-        );
+        const error=new Error("Atendimento automático indisponível.");
+        if(resposta.status===429)error.userMessage="O atendimento está ocupado. Aguarde alguns instantes e tente novamente.";
+        throw error;
 
       }
 
@@ -768,7 +762,7 @@
 
       adicionarMensagem(
 
-        "Não foi possível conectar ao suporte no momento. Tente novamente.",
+        erro?.userMessage || "Não foi possível conectar ao suporte no momento. Tente novamente.",
 
         "assistant"
 

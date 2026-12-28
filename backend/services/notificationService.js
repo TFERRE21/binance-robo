@@ -315,7 +315,7 @@ async function notifyUser(userId, type, title, body, extra = {}) {
   const payload = {
     title,
     body,
-    url: extra.url === "/dashboard.html" ? "/index.html" : (extra.url || "/index.html"),
+    url: !extra.url || ["/dashboard.html","/index.html"].includes(extra.url) ? "/index.html#notificationInbox" : extra.url,
     tag: (extra.tag || "criptopro-" + type)+"-"+Date.now(),
     urgency: extra.urgency || "high"
   };

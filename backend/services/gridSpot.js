@@ -36,7 +36,7 @@ const positive=x=>typeof x==='number'&&Number.isFinite(x)&&x>0;
 function priceCheck(price,time){if(!positive(price)||!Number.isSafeInteger(time)||time<=0)throw fail('Cotação inválida.');}
 function event(s,side,reason,price,qty,fee,time,profit=null){
   s.tradeCount++;if(side==='BUY')s.buys++;else s.sells++;
-  s.events.push({side,reason,price,qty,fee,time,profit});if(s.events.length>150)s.events.shift();
+  s.events.push({side,reason,price,qty,fee,time,profit});if(s.events.length>(s.eventLimit||150))s.events.shift();
 }
 function mark(s,price,time){
   s.price=price;s.lastTime=time;

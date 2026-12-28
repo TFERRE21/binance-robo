@@ -42,7 +42,7 @@ function normalizeTicker(ex,raw){
   else a=rows(raw).map(x=>[x.symbol,x.lastPr,number(x.change24h)*100,x.high24h,x.low24h,x.quoteVolume]);
   return new Map(a.filter(x=>validSymbol(x[0])&&positive(x[1])).map(([id,last,pct,high,low,volume])=>[id,{last:String(last),change:pct!==null&&Number.isFinite(pct)?pct:null,high:positive(high)?String(high):null,low:positive(low)?String(low):null,volume:nonnegative(volume)?String(volume):null}]));
 }
-function normalizeCandles(ex,raw){
+function normalizeCandles(ex,raw,limit=LIMIT){
   const a=rows(ex==='bybit'?raw.list:raw);
   const result=new Map();
   for(const x of a){
@@ -52,7 +52,7 @@ function normalizeCandles(ex,raw){
     if(!Number.isSafeInteger(t)||t<=0||![open,high,low,close].every(positive)||!nonnegative(volume)||number(high)<Math.max(number(open),number(close),number(low))||number(low)>Math.min(number(open),number(close)))continue;
     result.set(t,{time:t,open:String(open),high:String(high),low:String(low),close:String(close),volume:String(volume)});
   }
-  const candles=[...result.values()].sort((a,b)=>a.time-b.time).slice(-LIMIT);
+  const candles=[...result.values()].sort((a,b)=>a.time-b.time).slice(-limit);
   if(!candles.length)throw safe('Candles indisponíveis.',503);
   return candles;
 }
@@ -113,6 +113,16 @@ function createMarketData({fetcher=fetch,now=()=>Date.now()}={}){
       return normalizeCandles(ex,await request(ex,path,args));
     });
   }
+  // Fixed, completed historical window for paper backtests only. No private requests.
+  async function binanceHistory(id,interval,count){
+    if(!validSymbol(id)||!Object.hasOwn(INTERVALS,interval)||!Number.isInteger(count)||count<2||count>1000)throw safe('Histórico inválido.');
+    const step=INTERVALS[interval]*1000,end=Math.floor(now()/step)*step,start=end-count*step;
+    return cached('binance:history:'+id+':'+interval+':'+count+':'+end,30000,async()=>{
+      const bars=normalizeCandles('binance',await request('binance','/api/v3/klines',{symbol:id,interval,startTime:start,endTime:end-1,limit:count}),count);
+      if(bars.length!==count||bars.some((b,i)=>b.time*1000!==start+i*step))throw safe('Histórico incompleto neste período. Escolha um período menor ou outro par.',422);
+      return bars;
+    });
+  }
   async function book(ex,id){return cached(ex+':b:'+id,3000,async()=>{
     const paths={binance:['/api/v3/depth',{symbol:id,limit:20}],bybit:['/v5/market/orderbook',{category:'spot',symbol:id,limit:20}],okx:['/api/v5/market/books',{instId:id,sz:20}],kucoin:['/api/v1/market/orderbook/level2_20',{symbol:id}],bitget:['/api/v2/spot/market/orderbook',{symbol:id,limit:20}]};
     return normalizeBook(ex,await request(ex,...paths[ex]));
@@ -122,6 +132,6 @@ function createMarketData({fetcher=fetch,now=()=>Date.now()}={}){
     return normalizeTrades(ex,await request(ex,...paths[ex]));
   });}
   async function snapshot(ex,id,interval){await market(ex,id);if(!Object.hasOwn(INTERVALS,interval))throw safe('Período inválido.');const parts=await Promise.allSettled([ticker(ex,id),candles(ex,id,interval),book(ex,id),trades(ex,id)]);const [t,c,b,tr]=parts.map(x=>x.status==='fulfilled'?x.value:null);if(!t&&!c&&!b&&!tr)throw safe('Mercado temporariamente indisponível.',503);return {ticker:t,candles:c,book:b,trades:tr,updatedAt:now()};}
-  return {catalog,market,ticker,candles,snapshot};
+  return {catalog,market,ticker,candles,binanceHistory,snapshot};
 }
 module.exports={EXCHANGES,HOSTS,INTERVALS,validExchange,validSymbol,safe,normalizeMarkets,normalizeTicker,normalizeCandles,normalizeBook,normalizeTrades,createMarketData};

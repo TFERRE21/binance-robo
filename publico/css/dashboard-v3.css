@@ -920,3 +920,33 @@ html[data-cp-page="indicacoes"] [data-cp-pages]:not([data-cp-pages~="indicacoes"
 #cpMfaQr{display:block;max-width:min(100%,340px);height:auto;background:white;image-rendering:pixelated;margin:12px 0;border:1px solid #d5dbe3;border-radius:8px}#cpMfaQr[hidden]{display:none!important}
 
 .cp-method-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}.cp-method-grid article,.cp-comparison-card{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--soft);min-width:0}.cp-method-grid article h3,.cp-comparison-card h3{margin:0 0 8px}.cp-method-grid article p{font-size:13px;line-height:1.5;color:var(--muted)}.cp-method-grid article.selected{border-color:#ba941d}.cp-comparison-card{margin:10px 0;background:var(--surface,white)}[data-theme=dark] .cp-comparison-card{background:var(--soft)}@media(max-width:720px){.cp-method-grid{grid-template-columns:1fr}}
+
+/* Inline historical Grid tester; distinct from real order management. */
+.cp-grid-test[hidden],#cpEmaTest[hidden],#cpGridTestResult[hidden],#cpGridTestForm [hidden]{display:none!important}
+.cp-grid-test{border:1px solid var(--line);border-radius:15px;padding:20px;margin:16px 0;background:var(--surface,#fff)}
+.cp-grid-test-head,.cp-grid-test-resulthead,.cp-grid-chart-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.cp-grid-test-head h2,.cp-grid-test-resulthead h2,.cp-grid-chart-head h3{margin:0 0 5px}
+.cp-grid-test-head p{margin:0 0 14px;color:var(--muted)}
+.cp-grid-test-inputs{display:grid;grid-template-columns:1.1fr 1fr 1.2fr;gap:14px;align-items:start;margin:12px 0}
+.cp-grid-test-inputs label,.cp-grid-test-inputs small{display:block;font-size:12px;color:var(--muted);font-weight:600}
+.cp-grid-test-inputs input,.cp-grid-test-inputs select{width:100%;min-width:0;min-height:46px;background:var(--surface,#fff);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:10px;font:inherit;font-size:15px;font-weight:700;margin-top:6px}
+.cp-grid-test-inputs small{font-weight:400;margin-top:5px}
+.cp-grid-money-input{display:flex;gap:6px}.cp-grid-money-input select{width:84px;flex:0 0 84px}.cp-grid-money-input input{font-size:20px}
+.cp-grid-test-preset{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px;font-size:12px;color:var(--muted)}
+.cp-grid-test-preset button,.cp-grid-chart-tabs button{background:var(--soft);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 13px;cursor:pointer}
+.cp-grid-chart-tabs button[aria-pressed=true]{border-color:#b58b29;background:var(--soft);box-shadow:inset 0 -2px #b58b29}
+.cp-grid-advanced{border:1px solid var(--line);border-radius:10px;padding:12px;margin:12px 0 16px;background:var(--soft)}
+.cp-grid-advanced summary{cursor:pointer;font-weight:700;line-height:1.5;color:var(--ink)}
+.cp-grid-advanced summary span{font-size:12px;font-weight:400;color:var(--muted);margin-left:8px}
+.cp-grid-test #cpGridTestRun{min-height:44px;padding:12px 24px;margin:0 0 4px}
+.cp-grid-test-resulthead{border-top:1px solid var(--line);padding-top:18px;margin-top:18px}
+.cp-grid-result-main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
+.cp-grid-major{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--soft);min-width:0}
+.cp-grid-major span,.cp-grid-major small{display:block;font-size:12px;color:var(--muted);line-height:1.5}
+.cp-grid-major strong{display:block;margin:9px 0;font-size:clamp(19px,2vw,27px);overflow-wrap:anywhere}
+.cp-grid-chart-head{margin-top:20px;align-items:center}.cp-grid-chart-tabs{display:flex;gap:6px;flex-wrap:wrap}
+.cp-grid-test-chart{width:100%;height:340px;display:block;touch-action:pan-y}.cp-grid-chart-detail{font-size:12px;color:var(--muted);min-height:30px;line-height:1.6}
+.cp-grid-compare{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.cp-grid-order-nav{display:flex;justify-content:center;align-items:center;gap:10px;margin:10px 0;color:var(--muted);font-size:12px;flex-wrap:wrap}
+@media(max-width:850px){.cp-grid-test-inputs{grid-template-columns:1fr 1fr}.cp-grid-result-main,.cp-grid-compare{grid-template-columns:1fr 1fr}.cp-grid-major:last-child{grid-column:1/-1}}
+@media(max-width:540px){.cp-grid-test{padding:12px}.cp-grid-test-inputs,.cp-grid-result-main,.cp-grid-compare{grid-template-columns:1fr}.cp-grid-test-inputs input,.cp-grid-test-inputs select{font-size:16px}.cp-grid-money-input input{font-size:23px}.cp-grid-test #cpGridTestRun{width:100%}.cp-grid-advanced summary span{display:block;margin-left:0}.cp-grid-chart-tabs button{font-size:12px}}

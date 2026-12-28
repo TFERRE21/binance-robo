@@ -880,7 +880,7 @@ select.plan-locked{
 .robot-strategy-tab[data-strategy="avancado"]{border-color:rgba(177,105,255,.48)}
 .robot-strategy-tab[data-strategy="elite"]{border-color:rgba(255,112,112,.48)}
 </style>
-<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261228-7">
+<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261228-8">
 <link rel="stylesheet" href="/css/small-balances.css?v=20261225-1">
 </head>
 
@@ -1152,14 +1152,54 @@ select.plan-locked{
  <p id="cpCompareStatus" role="status" class="cp-insight-status"></p><div id="cpCompareRows"></div></div>
 </section>
 <section class="cp-insight-card cp-controls" id="cpBacktest" data-cp-pages="testes" aria-labelledby="cpBacktestTitle">
- <div class="cp-api-guide-head"><div><h1 id="cpBacktestTitle">Testar estratégias</h1><p class="cp-insight-muted">Comparação técnica com candles históricos fechados da Binance. Sem operações reais.</p></div><a class="cp-insight-btn" href="/grid-spot.html">Backtest Grid Spot →</a></div>
+ <div class="cp-api-guide-head"><div><h1 id="cpBacktestTitle">Testar estratégias</h1><p class="cp-insight-muted">Comparação técnica com candles históricos fechados da Binance. Sem operações reais.</p></div><a class="cp-insight-btn" href="/grid-spot.html">Abrir painel Grid Spot →</a></div>
  <div class="cp-control-divider"><h2>Central de estratégias</h2><div class="cp-method-grid">
  <article><h3>EMA 9/21</h3><p>Cruzamento de médias móveis. O teste compara os sinais registrados na amostra histórica.</p><button type="button" class="cp-insight-btn" data-cp-preset="cross">Selecionar para teste</button></article>
  <article><h3>EMA + RSI e volume</h3><p>Filtra tendência, força e volume. A comparação continua utilizando os mesmos parâmetros e amostra.</p><button type="button" class="cp-insight-btn" data-cp-preset="filtered">Selecionar para teste</button></article>
- <article><h3>Grid Spot</h3><p>Ordens em níveis de preço. Use a simulação própria antes de configurar o robô.</p><a class="cp-insight-btn" href="/grid-spot.html">Abrir Grid Spot</a></article></div>
+ <article id="cpGridStrategyCard"><h3>Grid Spot</h3><p>Simule compras e vendas em grades com o gráfico histórico real da Binance.</p><button type="button" class="cp-insight-btn" id="cpGridSelect" aria-controls="cpGridTest">Simular Grid aqui</button></article></div>
  <p id="cpPresetStatus" class="cp-insight-muted">Ao executar, os dois modelos EMA serão comparados. Nenhuma estratégia é ativada automaticamente.</p>
+ <section id="cpGridTest" class="cp-grid-test" aria-labelledby="cpGridTestTitle" hidden>
+  <div class="cp-grid-test-head"><div><h2 id="cpGridTestTitle">Simulador Grid Spot</h2><p>Quanto o investimento teria rendido neste período?</p></div><span class="cp-control-label ok">100% virtual</span></div>
+  <form id="cpGridTestForm" autocomplete="off">
+   <div class="cp-grid-test-inputs">
+    <label>Investimento virtual<div class="cp-grid-money-input"><input id="cpGridAmount" name="virtualGridAmount" type="number" required min=".01" max="10000000" step=".01" value="500"><select id="cpGridCurrency" aria-label="Moeda do investimento"><option value="BRL">R$</option><option value="USDT">USDT</option></select></div></label>
+    <label>Moeda / USDT<input id="cpGridSymbol" list="cpGridPairs" value="BTCUSDT" maxlength="60" required autocomplete="off" placeholder="Ex.: BTCUSDT"><datalist id="cpGridPairs"></datalist><small id="cpGridPairStatus">Consulte qualquer par Spot USDT ativo.</small></label>
+    <label>Período histórico<select id="cpGridPeriod"><option value="24h">Últimas 24h · velas 5m</option><option value="7d" selected>Últimos 7 dias · velas 15m</option><option value="30d">Últimos 30 dias · velas 1h</option><option value="90d">Últimos 90 dias · velas 4h</option></select></label>
+   </div>
+   <div class="cp-grid-test-preset"><span>Valor rápido:</span><button type="button" data-grid-amount="100">100</button><button type="button" data-grid-amount="250">250</button><button type="button" data-grid-amount="500">500</button><button type="button" data-grid-amount="1000">1.000</button></div>
+   <details id="cpGridAdvanced" class="cp-grid-advanced"><summary>Configurar faixa, grids e taxas <span id="cpGridSettingsSummary">±5% · grids automáticos · 0,10% por lado</span></summary>
+    <div class="cp-control-form">
+     <label>Definir faixa por<select id="cpGridRangeMode"><option value="percent">Percentual do preço inicial</option><option value="price">Preço em USDT</option></select></label>
+     <label id="cpGridDownLabel">Abaixo (%)<input id="cpGridDown" type="number" min=".5" max="50" step=".1" value="5" required></label>
+     <label id="cpGridUpLabel">Acima (%)<input id="cpGridUp" type="number" min=".5" max="100" step=".1" value="5" required></label>
+     <label id="cpGridLowLabel" hidden>Preço mínimo (USDT)<input id="cpGridLow" type="number" min=".000000000001" max="100000000" step="any" disabled></label>
+     <label id="cpGridHighLabel" hidden>Preço máximo (USDT)<input id="cpGridHigh" type="number" min=".000000000001" max="100000000" step="any" disabled></label>
+     <label>Número de grids<input id="cpGridCount" type="number" min="2" max="100" step="1" value="8" required></label><label class="cp-control-check"><input id="cpGridAuto" type="checkbox" checked> Ajustar automaticamente até 8 grids</label>
+     <label>Taxa por ordem (%)<input id="cpGridFee" type="number" min="0" max="1" step=".01" value=".10" required></label>
+     <label>Stop global (%)<input id="cpGridStop" type="number" min="0" max="99" step=".1" value="0" required></label>
+     <label>Meta de lucro global (%)<input id="cpGridTarget" type="number" min="0" max="500" step=".1" value="0" required></label>
+    </div><p class="cp-insight-muted">Faixa percentual calculada sobre o primeiro fechamento histórico. Zero desativa o stop ou a meta global. Ajuste as grades se o capital por ordem for insuficiente.</p>
+   </details>
+   <button type="submit" id="cpGridTestRun" class="cp-insight-btn cp-control-primary">Executar simulação Grid</button>
+   <p class="cp-insight-muted">Histórico público da Binance, sem saldo real nem API do usuário.</p>
+  </form>
+  <p id="cpGridTestStatus" class="cp-insight-status" role="status" aria-live="polite"></p>
+  <div id="cpGridTestResult" hidden>
+   <div class="cp-grid-test-resulthead"><div><h2 id="cpGridResultTitle">Resultado do período</h2><p id="cpGridResultPeriod" class="cp-insight-muted"></p></div><span id="cpGridResultState" class="cp-control-label"></span></div>
+   <div id="cpGridResultMain" class="cp-grid-result-main"></div>
+   <div id="cpGridResultStats" class="cp-insight-grid"></div>
+   <div class="cp-grid-chart-head"><h3>Histórico do mercado e simulação</h3><div class="cp-grid-chart-tabs"><button type="button" data-grid-chart="price" aria-pressed="true">Preço / grades</button><button type="button" data-grid-chart="pnl" aria-pressed="false">Lucro / prejuízo</button></div></div>
+   <p id="cpGridChartLegend" class="cp-insight-muted"></p>
+   <canvas id="cpGridTestChart" class="cp-grid-test-chart" role="img" aria-label="Gráfico histórico e operações simuladas"></canvas>
+   <p id="cpGridChartDetail" class="cp-grid-chart-detail" aria-live="off">Passe o cursor ou toque no gráfico para conferir os valores.</p>
+   <div id="cpGridResultCompare" class="cp-grid-compare"></div>
+   <details class="cp-grid-advanced"><summary id="cpGridOrdersSummary">Ordens virtuais</summary><div id="cpGridOrders" class="cp-table-wrap"></div><div class="cp-grid-order-nav"><button type="button" id="cpGridOrdersPrev" class="cp-insight-btn">Anterior</button><span id="cpGridOrdersPage"></span><button type="button" id="cpGridOrdersNext" class="cp-insight-btn">Próxima</button></div></details>
+   <p id="cpGridResultNote" class="cp-insight-muted"></p>
+  </div>
+ </section>
+ <div id="cpEmaTest">
  <div class="cp-control-form"><label>Perfil salvo<select id="cpStrategySelect"><option value="">Selecione...</option></select></label><button type="button" id="cpStrategyLoad" class="cp-insight-btn">Carregar parâmetros</button><button type="button" id="cpStrategyDelete" class="cp-insight-btn">Excluir perfil</button></div>
- <div class="cp-control-form"><label>Nome do perfil<input id="cpStrategyName" maxlength="60" placeholder="Meu teste"></label><button type="button" id="cpStrategySave" class="cp-insight-btn">Salvar parâmetros atuais</button></div><p id="cpStrategyStatus" class="cp-insight-status" role="status"></p></div>
+ <div class="cp-control-form"><label>Nome do perfil<input id="cpStrategyName" name="virtualStrategyProfile" autocomplete="off" maxlength="60" placeholder="Meu teste"></label><button type="button" id="cpStrategySave" class="cp-insight-btn">Salvar parâmetros atuais</button></div><p id="cpStrategyStatus" class="cp-insight-status" role="status"></p></div>
  <form id="cpBacktestForm" class="cp-control-form cp-control-backtest">
   <label>Par Spot / USDT<input id="cpBtSymbol" required value="BTCUSDT" maxlength="29" autocomplete="off"></label>
   <label>Intervalo<select id="cpBtInterval"><option value="15m">15 min</option><option value="1h" selected>1 hora</option><option value="4h">4 horas</option><option value="1d">1 dia</option></select></label>
@@ -1174,6 +1214,7 @@ select.plan-locked{
  <p id="cpBtStatus" role="status" class="cp-insight-status"></p>
  <div id="cpBtResults" class="cp-control-bt-results"></div><div id="cpBtChartBox" hidden><canvas id="cpBtChart" class="cp-history-chart" role="img" aria-label="Evolução simulada do capital"></canvas></div>
  <div id="cpBtTrades" class="cp-control-list"></div>
+ </div>
 </section>
 <section class="cp-insight-card cp-controls" id="cpRiskLimits" data-cp-pages="risco" aria-labelledby="cpRiskTitle">
  <div class="cp-api-guide-head"><div><h1 id="cpRiskTitle">Controle de risco</h1><p class="cp-insight-muted">Limites opcionais por API para novas compras automatizadas reais.</p></div><button id="cpRiskRefresh" type="button" class="cp-insight-btn">Atualizar contas</button></div>
@@ -5067,7 +5108,8 @@ init();
 
 <script src="/js/account-settings.js?v=20261228-2"></script>
 <script src="/js/security-center.js?v=20261228-3"></script>
-<script src="/js/control-center.js?v=20261228-2"></script>
+<script src="/js/control-center.js?v=20261228-3"></script>
+<script src="/js/grid-strategy-simulator.js?v=20261228-1"></script>
 <script src="/js/robot-health.js?v=20261228-1"></script>
 
 </body>

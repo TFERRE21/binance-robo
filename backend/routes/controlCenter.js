@@ -34,6 +34,8 @@ router.get('/monitor',wrap(async req=>({accounts:await alerts.monitor(req.user.i
 router.get('/alerts',wrap(async req=>({alerts:await alerts.list(req.user.id)})));
 router.post('/alerts',security.limit('control-alerts',15,60),wrap(async req=>({alert:await alerts.create(req.user.id,req.body)})));
 router.delete('/alerts/:id',security.limit('control-alerts',15,60),wrap(async req=>({removed:await alerts.remove(req.user.id,req.params.id)})));
+router.get('/grid-pairs',security.limit('control-grid-pairs',10,60,120),wrap(async()=>({pairs:(await planning.market.catalog('binance')).filter(p=>p.quote==='USDT'&&p.limit).map(p=>({symbol:p.id,base:p.base,price:p.ticker?.last??null,change:p.ticker?.change??null})).sort((a,b)=>a.symbol.localeCompare(b.symbol))})));
+router.post('/grid-backtest',security.limit('control-grid-backtest',6,60,100),wrap(req=>require('../services/gridStrategyBacktest').simulate(req.body,planning.market)));
 router.post('/backtest',security.limit('control-backtest',6,60,100),wrap(async req=>{
  const c=backtest.configuration(req.body);const p=await planning.market.market('binance',c.symbol);if(p.quote!=='USDT')throw Object.assign(Error('Par Spot USDT inválido.'),{safe:true,status:400});
  const rows=backtest.closedBars(await planning.market.candles('binance',c.symbol,c.interval),c.interval);

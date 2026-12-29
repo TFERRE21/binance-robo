@@ -1,6 +1,6 @@
 'use strict';
 // Simulated orders only: no credentials, no private API or route to real orders.
-const rules=require('./pepeLabRules'),adaptive=require('./pepeAdaptive');
+const rules=require('./pepeLabRules'),adaptive=require('./pepeAdaptive'),range=require('./pepeRange');
 function mark(s,price,time){
  const fee=s.config.fee;s.price=price;s.lastTime=time;s.cash=s.reserve+s.slots.reduce((n,x)=>n+x.cash,0);s.base=(s.dust||0)+s.slots.reduce((n,x)=>n+x.qty,0);
  s.equity=s.cash+s.base*price*(1-fee);s.pnl=s.equity-s.config.capital;s.roi=s.pnl/s.config.capital*100;s.peak=Math.max(s.peak,s.equity);s.drawdown=Math.max(s.drawdown,(s.peak-s.equity)/s.peak*100);
@@ -50,6 +50,8 @@ function step(state,price,time,analysis){
   }
   if(changed)return s;
  }
+ const changes=range.adjust(s,analysis,time);
+ if(changes.length){for(const {slot,kind,reason,next} of changes){adaptive.append(s,kind,time,{slot:slot.index,from:slot.order.price,to:next,reason});adaptive.append(s,'CANCEL_CONFIRMED',time,{slot:slot.index,side:'BUY',status:'SIMULATED_CANCELED'});slot.order=null;}return s;}
  const x=s.slots.find(x=>x.phase==='WAIT_SELL'&&!x.order)||[...s.slots].reverse().find(x=>x.phase==='WAIT_BUY'&&!x.order&&price>x.low&&rules.eligible(s,x));
  if(x){const side=x.phase==='WAIT_SELL'?'SELL':'BUY',next=side==='SELL'?adaptive.target(s,x,s.lab.tick):null,limit=side==='SELL'?(next||x.sellPrice):x.buyPrice,quantity=quant(side==='SELL'?x.qty*.99:Math.min(x.cash,x.budget)/Number(limit)/(1+Math.max(feeRate,.01)),s);
   if(quantity>0&&quantity*Number(limit)>=Number(s.lab.minCost||0)){

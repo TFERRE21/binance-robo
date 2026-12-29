@@ -4,6 +4,7 @@
 const EXCHANGES={binance:'Binance',bybit:'Bybit',okx:'OKX',kucoin:'KuCoin',bitget:'Bitget'};
 const HOSTS={binance:'https://api.binance.com',bybit:'https://api.bybit.com',okx:'https://www.okx.com',kucoin:'https://api.kucoin.com',bitget:'https://api.bitget.com'};
 const INTERVALS={'1m':60,'3m':180,'5m':300,'15m':900,'30m':1800,'1h':3600,'4h':14400,'1d':86400};
+const BINANCE_HISTORY_INTERVALS={...INTERVALS,'2h':7200,'6h':21600,'8h':28800,'12h':43200};
 const LIMIT=180;
 const safe=(message,status=400)=>Object.assign(new Error(message),{safe:true,status});
 const number=x=>x===null||x===''||x===undefined?NaN:Number(x);
@@ -115,8 +116,8 @@ function createMarketData({fetcher=fetch,now=()=>Date.now()}={}){
   }
   // Fixed, completed historical window for paper backtests only. No private requests.
   async function binanceHistory(id,interval,count){
-    if(!validSymbol(id)||!Object.hasOwn(INTERVALS,interval)||!Number.isInteger(count)||count<2||count>1000)throw safe('Histórico inválido.');
-    const step=INTERVALS[interval]*1000,end=Math.floor(now()/step)*step,start=end-count*step;
+    if(!validSymbol(id)||!Object.hasOwn(BINANCE_HISTORY_INTERVALS,interval)||!Number.isInteger(count)||count<2||count>1000)throw safe('Histórico inválido.');
+    const step=BINANCE_HISTORY_INTERVALS[interval]*1000,end=Math.floor(now()/step)*step,start=end-count*step;
     return cached('binance:history:'+id+':'+interval+':'+count+':'+end,30000,async()=>{
       const bars=normalizeCandles('binance',await request('binance','/api/v3/klines',{symbol:id,interval,startTime:start,endTime:end-1,limit:count}),count);
       if(bars.length!==count||bars.some((b,i)=>b.time*1000!==start+i*step))throw safe('Histórico incompleto neste período. Escolha um período menor ou outro par.',422);

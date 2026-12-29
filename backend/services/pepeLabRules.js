@@ -1,7 +1,7 @@
 'use strict';
 // Pure rules shared by public-data simulation and the journaled real grid.
 const {dayKey}=require('./walletCalendarRules');
-const {safe}=require('./spotMarketData'),adaptive=require('./pepeAdaptive');
+const {safe}=require('./spotMarketData'),adaptive=require('./pepeAdaptive'),range=require('./pepeRange');
 const SYMBOL='PEPEUSDT',SPAN=300,WARMUP=120;
 const owner=(id,env=process.env)=>!!String(env.ADMIN_USER_ID||'').trim()&&String(id)===String(env.ADMIN_USER_ID).trim();
 const canReal=(id,env=process.env)=>owner(id,env)&&env.ADMIN_PEPE_REAL_ENABLED!=='false';
@@ -11,6 +11,8 @@ function settings(b={}){
  if(!['BRL','USDT'].includes(c.currency)||!['not-bearish','bullish','any'].includes(c.trend)||c.drop>=c.down||c.rsiMin>=c.rsiMax||c.initial+c.reserve>1000000)throw safe('Confira moeda, faixa, queda, filtros e capital total.');
  if(b.adaptive===true){c.adaptive=true;c.protectMin=num(b.protectMin??.2,'Margem de proteção (%)',.05,2);}
  else if(b.adaptive!==undefined&&b.adaptive!==false)throw safe('Modo adaptativo inválido.');
+ if(b.dynamicRange===true){if(!range.valid(b.rangeInterval))throw safe('Período da faixa dinâmica inválido.');c.dynamicRange=true;c.rangeInterval=b.rangeInterval;}
+ else if(b.dynamicRange!==undefined&&b.dynamicRange!==false)throw safe('Faixa dinâmica inválida.');
  return c;
 }
 function config(b,fx){
@@ -51,9 +53,9 @@ function update(s,a,time){
  l.dayReturn=l.dayStart>0?(s.equity/l.dayStart-1)*100:null;
  return l.dayReturn!==null&&l.dayReturn>=cfg.target?'DAILY_TARGET':null;
 }
-const eligible=(s,x)=>!s.config.lab||(!s.lab.buyBlocked&&(x.tranche!=='reserve'||s.lab.released));
+const eligible=(s,x)=>!s.config.lab||(!s.lab.buyBlocked&&(!range.enabled(s)||!['unavailable','canceling'].includes(s.lab.range?.status))&&(x.tranche!=='reserve'||s.lab.released));
 function qualification(s,c,now=Date.now()){
  // Requires actual time observed in a paper session, not merely elapsed wall clock or historical replay.
- return !!s&&s.mode==='paper'&&['RUNNING','STOPPED','DAILY_TARGET','STOP_LOSS'].includes(s.status)&&JSON.stringify(settings(s.config.lab.settings))===JSON.stringify(c)&&s.observations>=60&&s.observedMs>=1800000&&now-s.lastTime<86400000&&s.lastTime<=now&&s.buys>0;
+ return !!s&&s.mode==='paper'&&['RUNNING','STOPPED','DAILY_TARGET','STOP_LOSS'].includes(s.status)&&JSON.stringify(settings(s.config.lab.settings))===JSON.stringify(c)&&s.observations>=60&&s.observedMs>=1800000&&now-s.lastTime<86400000&&s.lastTime<=now&&s.buys>(s.qualificationBuys||0);
 }
 module.exports={SYMBOL,SPAN,WARMUP,owner,canReal,settings,config,study,gate,budgets,update,eligible,qualification};

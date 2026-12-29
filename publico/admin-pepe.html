@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
 <title>Laboratório PEPE · Painel de operações — CriptoPro</title>
-<link rel="stylesheet" href="/css/admin-pepe.css?v=4">
+<link rel="stylesheet" href="/css/admin-pepe.css?v=5">
 <link rel="stylesheet" href="/css/grid-report.css?v=1">
 <link rel="icon" href="/icons/criptopro-192.png">
 </head>
@@ -25,10 +25,13 @@
 <div class="tabs" role="tablist" aria-label="Modo de operação"><button id="paperTab" type="button" role="tab" aria-selected="true">Simulação</button><button id="realTab" type="button" role="tab" aria-selected="false">Real</button></div>
 <div class="layout">
 <section class="panel chart-panel">
- <div class="section-head"><div><h2>Mapa de operações · PEPE</h2><p id="chartContext">Candles reais da Binance. Selecione uma sessão para ver as ordens.</p></div><div class="chart-controls" role="group" aria-label="Visualização do gráfico"><button type="button" data-chart="market" aria-pressed="true">Mercado 5m</button><button type="button" data-chart="session" aria-pressed="false">Sessão</button><button type="button" data-chart="equity" aria-pressed="false">Patrimônio</button></div></div>
+ <div class="section-head"><div><h2>Mapa de operações · PEPE</h2><p id="chartContext">Candles reais da Binance. Selecione uma sessão para ver as ordens.</p></div><div class="chart-controls" role="group" aria-label="Visualização do gráfico"><button type="button" data-chart="market" aria-pressed="true">Mercado</button><button type="button" data-chart="session" aria-pressed="false">Sessão</button><button type="button" data-chart="equity" aria-pressed="false">Patrimônio</button></div></div>
+ <div class="market-timebar" id="marketTimebar"><div id="marketPeriods" role="group" aria-label="Período das velas"></div><span id="marketWindow" class="muted" role="status">Consultando candles…</span></div>
+ <div class="range-strip" id="rangeStrip"><div><span>Mínima recente</span><strong id="rangeMin">—</strong></div><div class="range-track"><i></i><span id="rangeMarker"></span></div><div><span>Máxima recente</span><strong id="rangeMax">—</strong></div></div>
+ <div id="rangeSummary" class="range-summary" role="status"></div>
  <div class="chart-map" id="chartMap"></div>
  <div class="chart-stage"><canvas id="marketChart" aria-label="Preço PEPE, níveis das ordens e execuções conciliadas" role="img"></canvas><div id="marketChartEmpty" class="chart-empty" role="status">Aguardando dados de mercado…</div><div id="chartTooltip" class="chart-tooltip" hidden></div></div>
- <div class="chart-footer"><div class="chart-legend" id="chartLegend"><span><i class="dot-buy"></i> Compra</span><span><i class="dot-sell"></i> Venda</span><span><i class="dot-entry"></i> Entrada média</span><span><i class="dot-reserve"></i> Reserva</span><span>▲ / ▼ Execuções conciliadas</span></div><label class="chart-check"><input type="checkbox" id="allLevels"> Todos os níveis</label></div>
+ <div class="chart-footer"><div class="chart-legend" id="chartLegend"><span><i class="dot-buy"></i> Compra</span><span><i class="dot-sell"></i> Venda</span><span><i class="dot-entry"></i> Entrada média</span><span><i class="dot-reserve"></i> Reserva</span><span><i class="dot-range"></i> Mín. / máx. recentes</span><span>▲ / ▼ Execuções conciliadas</span></div><label class="chart-check"><input type="checkbox" id="allLevels"> Todos os níveis</label></div>
  <p class="chart-note" id="chartNote">Alvos de ordem, não previsões de preço ou horário.</p>
 </section>
 <section class="panel config">
@@ -39,6 +42,7 @@
 <div class="capital-summary" id="capitalSummary" aria-live="polite"></div>
 <div class="form-grid"><label>Meta diária (%)<input id="target" type="number" min=".1" max="10" step=".1" value="3" required></label><label>Limite de perda (%)<input id="stop" type="number" min=".1" max="50" step=".1" value="5" required></label></div>
 <div class="adaptive-box"><label class="check"><input id="adaptive" type="checkbox" checked><span><b>Defesa automática</b><small>PEPE + BTC + ETH, SOL e BNB</small></span></label><button id="suggest" class="btn accent" type="button">✦ Gerar estratégia automática</button><p id="suggestStatus" role="status">Ajusta as grades e filtros ao mercado; não inicia ordens.</p></div>
+<div class="adaptive-box"><label class="check"><input id="dynamicRange" type="checkbox" checked><span><b>Faixa dinâmica</b><small>Recalcula níveis de compras futuras</small></span></label><label>Período da estratégia<select id="rangeInterval"></select></label><p>Últimos 48 candles fechados. Não muda o custo das posições nem as vendas abertas; mantém a reserva e os limites de risco.</p><button id="applyRange" class="btn" type="button" hidden>Aplicar à simulação ativa</button><p id="rangeConfigStatus" role="status"></p></div>
 <details id="advanced"><summary>Parâmetros avançados</summary>
 <div class="form-grid advanced-grid"><label>Queda para liberar reserva (%)<input id="drop" type="number" min=".5" max="40" step=".1" value="5" required></label><label>Quantidade de grades<input id="grids" type="number" min="4" max="20" step="1" value="8" required></label><label>Faixa abaixo (%)<input id="down" type="number" min="1" max="50" step=".1" value="12" required></label><label>Faixa acima (%)<input id="up" type="number" min="1" max="50" step=".1" value="8" required></label><label>Taxa por lado (%)<input id="fee" type="number" min=".01" max="1" step=".01" value=".1" required></label><label>Margem de lucro na defesa (%)<input id="protectMin" type="number" min=".05" max="2" step=".05" value=".2" required></label><label>ATR máximo (%)<input id="maxAtr" type="number" min=".1" max="15" step=".1" value="2" required></label><label>RSI mínimo<input id="rsiMin" type="number" min="1" max="90" step="1" value="30" required></label><label>RSI máximo<input id="rsiMax" type="number" min="10" max="99" step="1" value="70" required></label></div>
 <label>Filtro de tendência<select id="trend"><option value="not-bearish">Evitar tendência baixista</option><option value="bullish">Somente alta</option><option value="any">Qualquer tendência</option></select></label><p>Reserva depende da queda e dos filtros. 2% do capital fica fora das grades.</p>
@@ -59,5 +63,5 @@
 </div></main>
 <script src="/js/grid-report.js?v=1"></script>
 <script src="/js/pepe-chart.js?v=1"></script>
-<script src="/js/admin-pepe.js?v=4"></script>
+<script src="/js/admin-pepe.js?v=5"></script>
 </body></html>

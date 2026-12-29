@@ -8,7 +8,7 @@ const {canOperate,getUserAccess}=require('./accessPolicy');
 const {validateBuy}=require('./spotMarketOrders');
 const {createMarketData,safe,validSymbol}=require('./spotMarketData'),market=createMarketData();
 const ACTIVE=['RUNNING','STOPPING','REVIEW'];
-const lab=require('./pepeLabRules'),adaptive=require('./pepeAdaptive');
+const lab=require('./pepeLabRules'),adaptive=require('./pepeAdaptive'),range=require('./pepeRange');
 const enabled=()=>process.env.GRID_SPOT_REAL_ENABLED==='true';
 // An explicit server setting is authoritative. With no setting, only the configured
 // administrator may opt in an account they own; never enable all users implicitly.
@@ -82,7 +82,7 @@ function plan(c,p,price,time){
     return {index:i,...(split?{tranche:split.groups[i],originalSellPrice:high}:{}),low:n(low),high:n(high),buyPrice:low,sellPrice:high,budget,cash:budget,qty:0,cost:0,phase:'WAIT_BUY',order:null};
   });
   return {config:c,status:'RUNNING',startedAt:time,lastTime:time,startPrice:price,lower:base.lower,upper:base.upper,price,
-    slots,...(split?{lab:{trigger:split.trigger,released:false,day:require('./walletCalendarRules').dayKey(time),dayStart:c.capital,dayStartedAt:time,dayReturn:0,lotStep:p.step,tick:p.tick,minCost:p.minCost,actions:[],buyBlocked:'Aguardando análise',study:null}}:{}),events:[],points:[],buys:0,sells:0,tradeCount:0,cycles:0,completedGridCycles:0,realized:0,gridProfit:0,
+    slots,...(split?{lab:{trigger:split.trigger,released:false,day:require('./walletCalendarRules').dayKey(time),dayStart:c.capital,dayStartedAt:time,dayReturn:0,lotStep:p.step,tick:p.tick,minCost:p.minCost,rangeFilters:range.filters(p),actions:[],buyBlocked:'Aguardando análise',study:null}}:{}),events:[],points:[],buys:0,sells:0,tradeCount:0,cycles:0,completedGridCycles:0,realized:0,gridProfit:0,
     fees:0,otherFees:{},...(split?{realizedBreakdown:{gain:0,loss:0},dustCost:0}:{}),cash:c.capital,base:0,equity:c.capital,roi:0,pnl:0,peak:c.capital,drawdown:0,reserve:c.capital-slots.reduce((n,x)=>n+x.budget,0),dust:0};
 }
 const protectedGrid=c=>c.stop>0||c.target>0;
@@ -335,20 +335,21 @@ async function poll(q,row,{getAccount=account,marketData=market,access=getUserAc
   const price=n(t.last);if(!Number.isFinite(price)||price<=0)throw safe('Cotação inválida.');
   if(protectedGrid(s.config)){
     await riskMark(s,price,Date.now(),partials,marketData);
-    const reason=riskReason(s)||(s.config.lab?lab.update(s,await readStudy({adaptive:adaptive.enabled(s)}).catch(()=>null),Date.now()):null);if(reason){s.exitReason=reason;s.status='STOPPING';s.note='Proteção global acionada; cancelando ordens antes de vender somente o saldo do grid.';await persist(q,row,s);return;}
+    const reason=riskReason(s)||(s.config.lab?lab.update(s,await readStudy({adaptive:adaptive.enabled(s),rangeInterval:range.interval(s)}).catch(()=>null),Date.now()):null);if(reason){s.exitReason=reason;s.status='STOPPING';s.note='Proteção global acionada; cancelando ordens antes de vender somente o saldo do grid.';await persist(q,row,s);return;}
   }else mark(s,price,Date.now());
   await persist(q,row,s);
   // Adaptive changes only apply to explicitly enabled new lab sessions. Journal cancellation
   // intent before network I/O. Reconcile every fill before replacing, including partials.
-  if(adaptive.enabled(s)){
+  if(adaptive.enabled(s)||range.enabled(s)){
     const time=Date.now(),changes=[];
-    for(const slot of s.slots.filter(x=>x.order)){
+    if(adaptive.enabled(s))for(const slot of s.slots.filter(x=>x.order)){
       if(slot.order.side==='BUY'&&s.lab.defense?.buyPaused)changes.push({slot,kind:'PAUSE_BUY',reason:s.lab.defense.reason});
       else if(slot.order.side==='SELL'&&(!slot.lastRepriceAt||time-slot.lastRepriceAt>=30000)){
         const next=adaptive.target(s,slot,p.tick);
         if(next)changes.push({slot,kind:'REPRICE_SELL',reason:s.lab.defense.reason,next});
       }
     }
+    if(!changes.length&&range.enabled(s)){changes.push(...range.adjust(s,s.lab.study,time,range.filters(p)));await persist(q,row,s);}
     if(changes.length){
       for(const {slot,kind,reason,next} of changes){
         slot.order.cancelIntent={kind,reason,time};adaptive.append(s,kind,time,{slot:slot.index,reason,from:slot.order.price,to:next||null});

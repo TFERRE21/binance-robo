@@ -112,3 +112,63 @@ test('simulation qualification cannot transfer from manual to adaptive parameter
  const s=paper.initialize(plan(),t);s.observedMs=1800000;s.observations=120;s.buys=1;
  assert.equal(rules.qualification(s,rules.settings(autoInput),t),false);
 });
+
+const range=require('../backend/services/pepeRange');
+const moving={...input,dynamicRange:true,rangeInterval:'5m'};
+const reading=time=>({...good(time),range:{interval:'5m',count:48,at:time,low:px*.97,high:px*1.04,last:px}});
+test('three-hour aggregation uses complete UTC groups and genuine OHLCV',()=>{
+ const rows=Array.from({length:8},(_,i)=>({time:(i+1)*3600,open:10+i,high:12+i,low:9+i,close:11+i,volume:2}));
+ const bars=range.aggregate3h(rows);assert.equal(bars.length,2);
+ assert.deepEqual(bars[0],{time:10800,open:12,high:16,low:11,close:15,volume:6});
+ assert.equal(range.aggregate3h(rows.filter(x=>x.time!==14400)).length,1);
+ assert.equal(range.valid('3h'),true);assert.equal(range.valid('1M'),false);
+});
+test('market range rejects future, missing and stale candles',()=>{
+ const rows=Array.from({length:49},(_,i)=>({time:t/1000-48*300+i*300,open:px,high:px*1.01,low:px*.99,close:px,volume:1}));
+ rows.at(-1).high=100;
+ const r=range.snapshot(rows,'5m',t);assert.equal(r.high,px*1.01);assert.equal(r.at,t);
+ assert.equal(range.snapshot(rows.filter((_,i)=>i!==10),'5m',t),null);
+ assert.equal(range.snapshot(rows.slice(0,-1),'5m',t+300000),null);
+});
+test('dynamic levels preserve held positions, locked reserve, cash, costs, order budget and cooldown',()=>{
+ const s=plan(moving),x=s.slots.find(x=>x.tranche==='initial');x.qty=1000000;x.cost=4;x.phase='WAIT_SELL';x.cash-=4;x.order={side:'SELL',price:x.sellPrice,status:'NEW'};
+ const before=structuredClone(s),held=structuredClone(x);
+ rules.update(s,reading(t),t);assert.equal(range.adjust(s,reading(t),t).length,0);assert.ok(s.lab.range.revision>0);
+ assert.deepEqual(x,held);assert.deepEqual(s.slots.filter(x=>x.tranche==='reserve'),before.slots.filter(x=>x.tranche==='reserve'));
+ assert.ok(s.slots.some((x,i)=>x.buyPrice!==before.slots[i].buyPrice));
+ assert.equal(s.reserve,before.reserve);assert.equal(s.lab.trigger,before.lab.trigger);
+ for(const [i,x] of s.slots.entries()){assert.equal(x.budget,before.slots[i].budget);assert.equal(x.cash,before.slots[i].cash);assert.equal(x.cost,before.slots[i].cost);assert.ok(+x.sellPrice>+x.buyPrice);}
+ const revision=s.lab.range.revision;range.adjust(s,reading(t+60000),t+60000);assert.equal(s.lab.range.revision,revision);
+ range.adjust(s,null,t+300001);assert.equal(s.lab.range.status,'unavailable');
+ assert.equal(rules.eligible(s,s.slots.at(-1)),false);
+});
+test('range waits for cancellation and leaves a partial race intact; old sessions stay fixed',()=>{
+ const s=plan(moving);rules.update(s,reading(t),t);const d=range.proposal(s,reading(t).range,s.lab.rangeFilters)[0];assert.ok(d);
+ const x=d.slot,old=x.buyPrice;x.order={side:'BUY',id:'2',status:'NEW',filled:'0',price:old};
+ const changes=range.adjust(s,reading(t),t);assert.ok(changes.some(v=>v.slot===x));assert.equal(x.buyPrice,old);assert.equal(s.lab.range.status,'canceling');
+ x.order=null;x.qty=1000000;x.cost=+old*1000000;x.phase='WAIT_SELL';
+ range.adjust(s,reading(t),t+15000);assert.equal(x.buyPrice,old);assert.equal(x.cost,+old*1000000);
+ const fixed=plan();const copy=structuredClone(fixed);range.adjust(fixed,reading(t),t);assert.deepEqual(fixed,copy);
+});
+test('paper migration qualification requires a new purchase and identical timeframe',()=>{
+ const s=paper.initialize(plan(moving),t);s.observations=120;s.observedMs=1800000;s.buys=2;s.qualificationBuys=2;
+ assert.equal(rules.qualification(s,rules.settings(moving),t),false);
+ s.buys++;assert.equal(rules.qualification(s,rules.settings(moving),t),true);
+ assert.equal(rules.qualification(s,rules.settings({...moving,rangeInterval:'1h'}),t),false);
+});
+test('real regrid journals cancellation, reconciles a racing partial buy, and never replaces occupied level',async()=>{
+ const old=process.env.ADMIN_USER_ID;process.env.ADMIN_USER_ID='7';
+ try{
+ const s=plan(moving),now=Date.now();s.fingerprint='same';rules.update(s,reading(now),now);
+ const d=range.proposal(s,reading(now).range,s.lab.rangeFilters)[0],x=d.slot,oldPrice=x.buyPrice;
+ x.order={id:'23',clientId:'cpg-test',side:'BUY',price:oldPrice,quantity:'10000000',status:'NEW'};
+ const row={id:'test',user_id:7,account_id:1,state:s};let canceled=false,posts=[],snapshots=[];
+ const quote=(1000000*+oldPrice).toFixed(9);
+ const current=()=>({symbol:'PEPEUSDT',side:'BUY',orderId:'23',origQty:'10000000',price:oldPrice,executedQty:canceled?'1000000':'0',cummulativeQuoteQty:canceled?quote:'0',status:canceled?'CANCELED':'NEW'});
+ const client={accountInfo:async()=>({canTrade:true,balances:[{asset:'PEPE',free:'1000000'},{asset:'USDT',free:'800'}]}),getOrder:async()=>current(),cancelOrder:async()=>{assert.equal(snapshots.at(-1).slots[x.index].order.cancelIntent.kind,'RANGE_CANCEL_BUY');canceled=true;},myTrades:async()=>[{orderId:'23',isBuyer:true,qty:'1000000',quoteQty:quote,commission:'0',commissionAsset:'USDT'}],order:async o=>{posts.push(o);return {symbol:o.symbol,side:o.side,clientOrderId:o.newClientOrderId,orderId:'24',status:'NEW',origQty:o.quantity,price:o.price,executedQty:'0',cummulativeQuoteQty:'0'};}};
+ const deps={getAccount:async()=>({fingerprint:'same',client}),marketData:{market:async()=>p,ticker:async()=>({last:String(px)})},access:async()=>({access_state:'PLANO_ATIVO'}),isEnabled:async()=>true,persist:async(q,r,state)=>snapshots.push(structuredClone(state)),checkRisk:async()=>null,readStudy:async()=>reading(Date.now())};
+ await real.poll(null,row,deps);assert.ok(canceled);assert.equal(posts.length,0);assert.equal(x.qty,1000000);assert.equal(x.buyPrice,oldPrice);const target=x.sellPrice;
+ // A small partial is below the exchange minimum, so do not expect a sell to be placed.
+ await assert.rejects(real.poll(null,row,deps));assert.equal(x.buyPrice,oldPrice);assert.equal(x.sellPrice,target);assert.equal(posts.length,0);
+ }finally{if(old===undefined)delete process.env.ADMIN_USER_ID;else process.env.ADMIN_USER_ID=old;}
+});

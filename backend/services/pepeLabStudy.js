@@ -1,5 +1,5 @@
 'use strict';
-const {createMarketData}=require('./spotMarketData'),rules=require('./pepeLabRules'),adaptive=require('./pepeAdaptive');
+const {createMarketData}=require('./spotMarketData'),rules=require('./pepeLabRules'),adaptive=require('./pepeAdaptive'),range=require('./pepeRange');
 const market=createMarketData();let cache,pending,fastCache,fastPending;
 async function fast(){
  const now=Date.now();if(fastCache&&now-fastCache.readAt<10000)return fastCache.data;if(fastPending)return fastPending;
@@ -16,8 +16,7 @@ async function slow(){
  const now=Date.now();if(cache&&now-cache.readAt<45000)return cache.data;if(pending)return pending;
  pending=(async()=>{const rows=await market.binanceHistory(rules.SYMBOL,'5m',rules.WARMUP);const data=rules.study(rows,Date.now());cache={readAt:Date.now(),data};return data;})().finally(()=>{pending=null;});return pending;
 }
-async function latest({adaptive:withMarket=false}={}){
- if(!withMarket)return slow();
- const [a,m]=await Promise.all([slow(),fast()]);return {...a,market:m};
+async function latest({adaptive:withMarket=false,rangeInterval=null}={}){
+ const [a,m,r]=await Promise.all([slow(),withMarket?fast():null,rangeInterval?range.history(market,rangeInterval,range.COUNT).then(rows=>range.snapshot(rows,rangeInterval,Date.now())).catch(()=>null):null]);return {...a,...(withMarket?{market:m}:{}),...(rangeInterval?{range:r}:{})};
 }
 module.exports={market,latest,fast};

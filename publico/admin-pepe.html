@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<title>Laboratório PEPE · CriptoPro Administração</title>
+<link rel="stylesheet" href="/css/admin-pepe.css?v=2">
+</head>
+<body>
+<header><a class="brand" href="/admin.html">Cripto<span>Pro</span> <small>ADMIN</small></a><a class="btn" href="/admin.html">← Administração</a></header>
+<main>
+<div id="accessStatus" role="status">Validando acesso administrativo…</div>
+<div id="labApp" hidden>
+<div class="heading"><div><h1>Laboratório Grid Spot</h1><p>PEPE/USDT · Binance Spot · capital próprio</p></div><div class="market-caption"><span>PEPE/USDT</span><strong id="price">—</strong><small id="priceBrl">—</small></div></div>
+<section class="panel"><div class="section-head"><div><h2>Inteligência de mercado</h2><p>Candles fechados de 5 minutos, atualizados automaticamente.</p></div><button id="refreshAnalysis" class="btn">Atualizar</button></div><div class="metrics" id="studyMetrics"></div><canvas id="marketChart" aria-label="Histórico de preço PEPE de 5 minutos" role="img" hidden></canvas><p id="studyStatus" class="muted" role="status">Consultando mercado…</p></section>
+<div class="tabs" role="tablist" aria-label="Modo de operação"><button id="paperTab" type="button" role="tab" aria-selected="true">Simulação automática</button><button id="realTab" type="button" role="tab" aria-selected="false">Operação real</button></div>
+<div class="layout">
+<section class="panel">
+<h2>Estratégia e capital</h2><p id="modeNote">Nenhuma ordem real será enviada. Simule com o mercado ao vivo antes de ativar.</p>
+<form id="settings">
+<label>Moeda do capital<select id="currency"><option value="BRL">Real (R$)</option><option value="USDT">USDT</option></select></label>
+<div class="form-grid"><label>Capital inicial<input id="initial" type="number" min="1" max="1000000" step=".01" value="3000" required></label><label>Capital reservado<input id="reserve" type="number" min="1" max="1000000" step=".01" value="1000" required></label><label>Queda para liberar reserva (%)<input id="drop" type="number" min=".5" max="40" step=".1" value="5" required></label><label>Quantidade de grades<input id="grids" type="number" min="4" max="20" step="1" value="8" required></label><label>Faixa abaixo (%)<input id="down" type="number" min="1" max="50" step=".1" value="12" required></label><label>Faixa acima (%)<input id="up" type="number" min="1" max="50" step=".1" value="8" required></label></div>
+<div class="capital-summary" id="capitalSummary" aria-live="polite"></div>
+<div class="form-grid"><label>Objetivo diário (%)<input id="target" type="number" min=".1" max="10" step=".1" value="3" required></label><label>Limite de perda total (%)<input id="stop" type="number" min=".1" max="50" step=".1" value="5" required></label><label>Taxa estimada por lado (%)<input id="fee" type="number" min=".01" max="1" step=".01" value=".1" required></label><label>ATR máximo (%)<input id="maxAtr" type="number" min=".1" max="15" step=".1" value="2" required></label><label>RSI mínimo<input id="rsiMin" type="number" min="1" max="90" step="1" value="30" required></label><label>RSI máximo<input id="rsiMax" type="number" min="10" max="99" step="1" value="70" required></label></div>
+<label>Filtro de tendência<select id="trend"><option value="not-bearish">Evitar tendência baixista</option><option value="bullish">Somente alta</option><option value="any">Qualquer tendência</option></select></label>
+<p class="muted">A reserva só libera novas compras após a queda e os filtros. Ordens já abertas podem executar depois de uma mudança dos indicadores. O valor inclui margem de 2% para taxas e arredondamento.</p>
+<div id="realControls" hidden><label>Minha conta Binance<select id="account"></select></label><div id="accountInfo" class="muted" role="status">Selecione a conta.</div><button class="btn" id="checkAccount" type="button">Consultar saldo e permissões</button><button class="btn" id="grant" type="button" hidden>Autorizar API para Grid real</button><p class="warning">Ao atingir a meta diária ou o limite de perda total, o motor tentará cancelar as ordens e vender somente o PEPE adquirido por este grid. A venda pode resultar em valor diferente do estimado. O encerramento manual cancela ordens, mas não vende o saldo restante.</p></div>
+<button type="submit" id="start" class="primary">Iniciar simulação automática</button>
+<p id="actionStatus" class="muted" role="status"></p>
+</form>
+</section>
+<div class="main-stack">
+<section class="panel"><div class="section-head"><div><h2 id="sessionTitle">Simulação em acompanhamento</h2><p id="sessionStatus">Nenhuma sessão iniciada.</p></div><button id="stopSession" class="danger" hidden type="button">Encerrar</button></div><select id="sessionPicker" aria-label="Selecionar sessão" hidden></select><div id="sessionMetrics" class="metrics"></div><canvas id="sessionChart" role="img" aria-label="Evolução patrimonial em USDT" hidden></canvas><p id="sessionDetails" class="muted"></p></section>
+<section class="panel"><h2>Ordens e níveis da estratégia</h2><p id="ordersNote">Aguardando sessão.</p><div class="table-wrap"><table><thead><tr><th>Grid</th><th>Compra</th><th>Venda</th><th>Capital</th><th>Situação</th></tr></thead><tbody id="orders"></tbody></table></div></section>
+<section class="panel"><h2>Histórico de execuções</h2><div class="table-wrap"><table><thead><tr><th>Horário</th><th>Lado</th><th>Preço</th><th>Quantidade</th><th>Resultado</th></tr></thead><tbody id="events"></tbody></table></div></section>
+<section class="panel" id="backtestPanel"><div class="section-head"><div><h2>Teste com histórico real</h2><p>Mesmas regras, velas fechadas de 5 minutos. Sem execução de ordens reais.</p></div></div><div class="row"><label>Período<select id="hours"><option value="24">24 horas</option><option value="72">72 horas</option></select></label><button class="btn" type="button" id="backtest">Executar teste histórico</button></div><p id="backtestStatus" role="status" class="muted"></p><div id="backtestMetrics" class="metrics"></div><div id="backtestComparison" class="table-wrap"></div></section>
+</div></div>
+<div class="warning bottom">PEPE é volátil. A meta diária é um gatilho de saída, não uma previsão de rendimento. A simulação não representa liquidez, fila de ordens, execução parcial ou taxas exatas. Valores em reais da sessão são estimativas ao câmbio inicial (ou atual para capital em USDT). Não há garantia de lucro; as perdas podem superar o limite configurado.</div>
+</div></main>
+<script src="/js/admin-pepe.js?v=2"></script>
+</body></html>

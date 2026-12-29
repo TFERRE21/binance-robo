@@ -75,7 +75,7 @@ app.use(express.static(path.join(__dirname, "../publico"), {
 }));
 
 const supportChatGuard=require("./services/supportChatGuard").createSupportChatGuard();
-const supportTopics=require("../publico/js/support");
+const supportAssistant=require("./services/supportAssistant");
 app.post("/api/support/chat", async function (req, res) {
   const permit=supportChatGuard.acquire(req.body?.message);
   if(!permit.ok){
@@ -83,78 +83,12 @@ app.post("/api/support/chat", async function (req, res) {
     return res.status(permit.status).json({ok:false,erro:permit.message});
   }
   try {
-    const mensagem=permit.message;
-    const local=supportTopics.answerQuestion(mensagem);
-    const unavailable=()=>{const d=supportTopics.fallback();return res.json({ok:true,resposta:d.text,links:d.links,source:"guides"});};
-    if(local)return res.json({ok:true,resposta:local.text,links:local.links,source:"guides"});
-
-    const apiKey = process.env.OPENAI_API_KEY;
-
-    if (!apiKey) {
-      return unavailable();
-    }
-
-    const respostaOpenAI = await fetch(
-      "https://api.openai.com/v1/chat/completions",
-      {
-        method: "POST",
-        signal: AbortSignal.timeout(20000),
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": "Bearer " + apiKey
-        },
-        body: JSON.stringify({
-          model: process.env.OPENAI_MODEL || "gpt-4o-mini",
-          messages: [
-            {
-              role: "system",
-              content:
-                "Você é o assistente oficial de suporte do CRIPTOPRO. " +
-                "Responda em português do Brasil, de forma clara, objetiva " +
-                "e amigável. Ajude o usuário com dúvidas sobre o painel, " +
-                "Binance, Bybit, OKX, KuCoin, Bitget, robôs, planos e funcionalidades do CRIPTOPRO. " +
-                "Não solicite senhas, chaves de API, códigos de verificação ou dados de cartão; " +
-                "não prometa rentabilidade nem autorize transações."
-            },
-            {
-              role: "user",
-              content: mensagem
-            }
-          ],
-          temperature: 0.3,
-          max_tokens: 500
-        })
-      }
-    );
-
-    const dados = await respostaOpenAI.json();
-
-    if (!respostaOpenAI.ok) {
-      console.error("CRIPTOPRO SUPORTE - ERRO OPENAI:", respostaOpenAI.status);
-
-      return unavailable();
-    }
-
-    const texto =
-      dados?.choices?.[0]?.message?.content?.trim();
-
-    if (!texto) {
-      return unavailable();
-    }
-
-    return res.json({
-      ok: true,
-      resposta: texto
-    });
-
-  } catch (erro) {
-    console.error("CRIPTOPRO SUPORTE - ERRO:", erro?.name || "Error");
-
-    const d=supportTopics.fallback();
+    const d=await supportAssistant.answer(permit.message,req.body?.history);
+    return res.json({ok:true,resposta:d.text,links:d.links,source:d.source});
+  }catch(erro){
+    const d=require("../publico/js/support").fallback();
     return res.json({ok:true,resposta:d.text,links:d.links,source:"guides"});
-  } finally {
-    permit.release();
-  }
+  }finally{permit.release();}
 });
 
 // =========================================================
@@ -632,6 +566,7 @@ app.use("/api/panel/controls", require("./routes/controlCenter").router);
 app.use("/api/admin/referrals", require("./routes/controlCenter").admin);
 app.use("/api/panel", panelRoutes);
 app.use("/api/subscription", subscriptionRoutes);
+app.use("/api/admin/pepe-lab", require("./routes/pepeLab"));
 app.use("/api/admin", adminRoutes);
 app.use("/api/notifications", notificationRoutes);
 
@@ -662,6 +597,7 @@ require("./services/gridSpotStore").run();
 require("./services/gridSpotReal").run();
 require("./services/proactiveAlerts").run();
 require("./services/walletCalendar").run();
+require("./services/pepeLab").run();
 require("./services/accountRisk").ensure().catch(()=>console.warn("[ACCOUNT RISK] aguardando banco."));
 
 /*

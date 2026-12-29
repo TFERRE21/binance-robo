@@ -8,6 +8,7 @@ const {canOperate,getUserAccess}=require('./accessPolicy');
 const {validateBuy}=require('./spotMarketOrders');
 const {createMarketData,safe,validSymbol}=require('./spotMarketData'),market=createMarketData();
 const ACTIVE=['RUNNING','STOPPING','REVIEW'];
+const lab=require('./pepeLabRules');
 const enabled=()=>process.env.GRID_SPOT_REAL_ENABLED==='true';
 // An explicit server setting is authoritative. With no setting, only the configured
 // administrator may opt in an account they own; never enable all users implicitly.
@@ -70,18 +71,19 @@ function plan(c,p,price,time){
   if(!p.limit||p.quote!=='USDT')throw safe('O par não aceita ordens limite com USDT.');
   if(protectedGrid(c)&&!p.marketSell)throw safe('O par não permite saída automática a mercado.');
   const base=grid.init({...c,mode:'paper'},price,time);
-  const budget=c.capital/c.grids*.98; // reserve 2% of total; never assume external balances.
+  const split=c.lab?lab.budgets(c,base.slots,price):null;
   const slots=base.slots.map((s,i)=>{
+    const budget=split?split.budgets[i]:c.capital/c.grids*.98; // reserve 2% of total
     const low=floor(s.low,p.tick),high=floor(s.high,p.tick);
     if(n(high)<=n(low)||n(high)/n(low)<=((1+c.fee)/(1-c.fee)))throw safe('Grades muito próximas após aplicar o incremento de preço.');
     const quantity=floor(budget/n(low)/(1+Math.max(c.fee,.01)),p.step);
     validateBuy(p,{type:'LIMIT',quantity,price:low},String(c.capital),floor(price,p.tick));
     if(n(floor(n(quantity)*.98,p.step))*n(high)<n(p.minCost||0))throw safe('Capital por grid insuficiente após descontos de taxas e arredondamento.');
-    return {index:i,low:n(low),high:n(high),buyPrice:low,sellPrice:high,budget,cash:budget,qty:0,cost:0,phase:'WAIT_BUY',order:null};
+    return {index:i,...(split?{tranche:split.groups[i]}:{}),low:n(low),high:n(high),buyPrice:low,sellPrice:high,budget,cash:budget,qty:0,cost:0,phase:'WAIT_BUY',order:null};
   });
   return {config:c,status:'RUNNING',startedAt:time,lastTime:time,startPrice:price,lower:base.lower,upper:base.upper,price,
-    slots,events:[],points:[],buys:0,sells:0,tradeCount:0,cycles:0,completedGridCycles:0,realized:0,gridProfit:0,
-    fees:0,otherFees:{},cash:c.capital,base:0,equity:c.capital,roi:0,pnl:0,peak:c.capital,drawdown:0,reserve:c.capital-slots.length*budget,dust:0};
+    slots,...(split?{lab:{trigger:split.trigger,released:false,day:require('./walletCalendarRules').dayKey(time),dayStart:c.capital,dayStartedAt:time,dayReturn:0,lotStep:p.step,minCost:p.minCost,buyBlocked:'Aguardando análise',study:null}}:{}),events:[],points:[],buys:0,sells:0,tradeCount:0,cycles:0,completedGridCycles:0,realized:0,gridProfit:0,
+    fees:0,otherFees:{},cash:c.capital,base:0,equity:c.capital,roi:0,pnl:0,peak:c.capital,drawdown:0,reserve:c.capital-slots.reduce((n,x)=>n+x.budget,0),dust:0};
 }
 const protectedGrid=c=>c.stop>0||c.target>0;
 function mark(s,price,time){
@@ -195,9 +197,10 @@ async function enableAccount(userId,body,{getAccount=account,runLocked=locked,en
     return {name:a.name,enabled:true,canEnableReal:false,canTrade:true,permissionsKnown:true,free,updatedAt:Date.now()};
   });
 }
-async function start(userId,body,{ensureSchema=ensure,getAccess=getUserAccess,runLocked=locked,readUsage=robotUsage,getAccount=account,marketData=market,checkEnabled=enabledForAccount}={}){
+async function start(userId,body,{ensureSchema=ensure,getAccess=getUserAccess,runLocked=locked,readUsage=robotUsage,getAccount=account,marketData=market,checkEnabled=enabledForAccount,labConfig=null}={}){
   if(!enabled()&&!canSelfEnable(userId))throw safe('Grid real ainda não liberado no servidor. Solicite ativação após teste.',403);
   await ensureSchema();const c=realConfig(body);
+  if(labConfig){if(!lab.canReal(userId)||c.symbol!==lab.SYMBOL||!labConfig.settings)throw safe('Laboratório privado não autorizado.',403);c.lab=labConfig;}
   if(!canOperate(await getAccess(userId)))throw safe('Plano ativo ou teste válido necessário.',403);
   return runLocked(userId,async q=>{
     const active=await q.query("SELECT 1 FROM grid_spot_real_sessions WHERE user_id=$1 AND status=ANY($2::text[])",[userId,ACTIVE]);
@@ -208,6 +211,7 @@ async function start(userId,body,{ensureSchema=ensure,getAccess=getUserAccess,ru
     if(!await checkEnabled(userId,c.accountId,a,q))throw safe('Libere o modo real para esta conta Binance antes de iniciar.',403);
     const [info,orders,p,t,permissions]=await Promise.all([a.client.accountInfo(),a.client.openOrders(),marketData.market('binance',c.symbol),marketData.ticker('binance',c.symbol,{fresh:true}),a.permissions()]);
     if(info.canTrade!==true||permissions.enableSpotAndMarginTrading!==true||n(info.balances.find(b=>b.asset==='USDT')?.free||0)<c.capital)throw safe('Saldo USDT livre insuficiente ou API sem permissão Spot.');
+    if(c.lab&&(permissions.enableWithdrawals===true||permissions.enableInternalTransfer===true||permissions.permitsUniversalTransfer===true))throw safe('Use API dedicada à negociação Spot, sem saque ou transferência.');
     await assertNoConflictingOrders(orders,p,marketData);
     const s=plan(c,p,n(t.last),Date.now()),id=crypto.randomUUID();s.accountName=a.name;s.fingerprint=a.fingerprint;mark(s,n(t.last),Date.now());
     await q.query('INSERT INTO grid_spot_real_sessions(id,user_id,account_id,state,status) VALUES($1,$2,$3,$4,$5)',[id,userId,c.accountId,JSON.stringify(s),s.status]);
@@ -294,10 +298,10 @@ async function protectExit(q,row,s,a,marketData,persist){
   const response=await a.client.order({symbol,side:'SELL',type:'MARKET',quantity:qty,newClientOrderId:clientId,newOrderRespType:'RESULT'});
   exit.order.id=verified(response,exit,symbol);exit.order.status=response.status;await persist(q,row,s);
 }
-async function poll(q,row,{getAccount=account,marketData=market,access=getUserAccess,isEnabled=enabledForAccount,persist=write,checkRisk=require('./accountRisk').check}={}){
+async function poll(q,row,{getAccount=account,marketData=market,access=getUserAccess,isEnabled=enabledForAccount,persist=write,checkRisk=require('./accountRisk').check,readStudy=require('./pepeLabStudy').latest}={}){
   const s=row.state,symbol=s.config.symbol,a=await getAccount(q,row.user_id,row.account_id);
   if(a.fingerprint!==s.fingerprint)throw safe('Credencial alterada. Confira as ordens na conta Binance original.');
-  if(s.status==='RUNNING'&&(!await isEnabled(row.user_id,row.account_id,a,q)||!canOperate(await access(row.user_id)))){s.status='STOPPING';s.note='Acesso encerrado. Cancelando somente ordens do grid.';await persist(q,row,s);}
+  if(s.status==='RUNNING'&&((s.config.lab&&!lab.canReal(row.user_id))||!await isEnabled(row.user_id,row.account_id,a,q)||!canOperate(await access(row.user_id)))){s.status='STOPPING';s.note='Acesso encerrado. Cancelando somente ordens do grid.';await persist(q,row,s);}
   // Reconcile known and uncertain orders before any new order. Never repeat an uncertain POST.
   const partials=[];
   for(const slot of s.slots.filter(x=>x.order)){
@@ -328,11 +332,11 @@ async function poll(q,row,{getAccount=account,marketData=market,access=getUserAc
   const price=n(t.last);if(!Number.isFinite(price)||price<=0)throw safe('Cotação inválida.');
   if(protectedGrid(s.config)){
     await riskMark(s,price,Date.now(),partials,marketData);
-    const reason=riskReason(s);if(reason){s.exitReason=reason;s.status='STOPPING';s.note='Proteção global acionada; cancelando ordens antes de vender somente o saldo do grid.';await persist(q,row,s);return;}
+    const reason=riskReason(s)||(s.config.lab?lab.update(s,await readStudy().catch(()=>null),Date.now()):null);if(reason){s.exitReason=reason;s.status='STOPPING';s.note='Proteção global acionada; cancelando ordens antes de vender somente o saldo do grid.';await persist(q,row,s);return;}
   }else mark(s,price,Date.now());
   await persist(q,row,s);
   // Submit at most one order per poll. Sells have priority and are limited to verified net purchases.
-  const slot=s.slots.find(x=>x.phase==='WAIT_SELL'&&!x.order)||[...s.slots].reverse().find(x=>x.phase==='WAIT_BUY'&&!x.order&&price>x.low);
+  const slot=s.slots.find(x=>x.phase==='WAIT_SELL'&&!x.order)||[...s.slots].reverse().find(x=>x.phase==='WAIT_BUY'&&!x.order&&price>x.low&&lab.eligible(s,x));
   if(!slot)return;
   const sell=slot.phase==='WAIT_SELL',asset=sell?p.base:'USDT',free=info.balances.find(b=>b.asset===asset)?.free||'0';
   const side=sell?'SELL':'BUY',limit=sell?slot.sellPrice:slot.buyPrice;

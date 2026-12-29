@@ -23,7 +23,7 @@
   const anchors=Object.fromEntries(Object.entries(pages).map(([name,p])=>[p.anchor,name]));
   Object.assign(anchors,{accountProfile:'conta',accountSecurity:'conta',notificationsCard:'conta',notificationInbox:'conta',cpPriceAlerts:'conta',
     'cp-insight-performance':'carteira','cp-insight-portfolio':'carteira','cp-insight-report':'relatorios',
-    robotLiveCard:'robos',robotRealtimeLogCard:'robos',operationChartPanel:'posicoes',marketChartCard:'noticias'});
+    cpWalletPerformance:'planejamento',robotLiveCard:'robos',robotRealtimeLogCard:'robos',operationChartPanel:'posicoes',marketChartCard:'noticias'});
   for(const id of ['binance','bybit','okx','kucoin','bitget'])anchors['guia-'+id]='guias';
   const hash=location.hash.slice(1),url=new URL(location.href);
   const explicit=url.searchParams.get('pagina');

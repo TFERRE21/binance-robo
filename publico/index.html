@@ -4,7 +4,7 @@
 <!-- CRIPTOPRO BUILD 2026-10-06-BRL01 -->
 <meta charset="UTF-8">
 <script>if(location.hash==="#spotMarketSection")location.replace("/mercado.html");</script>
-<script src="/js/dashboard-pages.js?v=20261228-5"></script>
+<script src="/js/dashboard-pages.js?v=20261229-1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" href="/icons/criptopro-192.png">
@@ -880,7 +880,7 @@ select.plan-locked{
 .robot-strategy-tab[data-strategy="avancado"]{border-color:rgba(177,105,255,.48)}
 .robot-strategy-tab[data-strategy="elite"]{border-color:rgba(255,112,112,.48)}
 </style>
-<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261228-11">
+<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261229-1">
 <link rel="stylesheet" href="/css/small-balances.css?v=20261225-1">
 </head>
 
@@ -1030,6 +1030,7 @@ select.plan-locked{
  <div id="cpWalletOverviewTotals" class="cp-insight-grid"></div>
  <div id="cpWalletOverviewGrid" class="cp-cal-grid cp-wallet-mini-grid" aria-label="Calendário de variação patrimonial"></div>
  <p class="cp-insight-muted">Variação de saldo, incluindo valorização, depósitos e retiradas. Hoje é parcial. — significa sem dados comparáveis.</p>
+ <a class="cp-insight-btn" href="/index.html?pagina=planejamento#cpWalletPerformance">Comparar rentabilidade das corretoras →</a>
 </section>
 <section class="cp-insight-card cp-api-guide-teaser" id="cpApiGuideTeaser" data-cp-pages="overview apis" aria-labelledby="cpApiGuideTeaserTitle">
   <div class="cp-api-guide-head">
@@ -1155,6 +1156,7 @@ select.plan-locked{
   <form id="cpWalletGoalForm" class="cp-control-form"><label>Moeda<select id="cpWalletGoalCurrency"><option value="BRL">R$</option><option value="USDT">USDT</option></select></label><label>Meta de crescimento<input id="cpWalletGoalTarget" type="number" min=".01" max="1000000000" step=".01" required></label><button class="cp-insight-btn cp-control-primary" id="cpWalletGoalSave" type="submit" disabled>Salvar meta</button><button class="cp-insight-btn" id="cpWalletGoalRemove" type="button" disabled>Remover</button></form>
   <div id="cpWalletGoalProgress" class="cp-control-overview"></div>
  </div>
+ <div class="cp-control-divider" id="cpWalletPerformance"><div class="cp-api-guide-head"><div><h2>Desempenho consolidado por corretora</h2><p class="cp-insight-muted">Variação patrimonial, não lucro realizado. Aportes, retiradas e câmbio influenciam o resultado.</p></div><select id="cpPerformancePeriod" aria-label="Período de comparação"><option value="week">Semana atual</option><option value="month" selected>Mês atual</option><option value="year">Ano atual</option></select></div><p id="cpWalletPerfStatus" class="cp-insight-muted" role="status">Consultando…</p><div id="cpWalletPerfMetrics" class="cp-insight-grid"></div><canvas id="cpPerformanceChart" aria-label="Evolução do saldo consolidado" role="img" hidden></canvas><div id="cpPerformanceAccounts" class="cp-wallet-performance-table"></div></div>
  <a class="cp-insight-btn" href="/index.html?pagina=resultado-robos">Consultar resultado dos robôs separadamente</a>
 </section>
 <section class="cp-insight-card cp-controls" id="cpRobotPlanning" data-cp-pages="resultado-robos" aria-labelledby="cpPlanningTitle">
@@ -5155,7 +5157,7 @@ init();
 </script>
 
 <!-- CRIPTOPRO - SUPORTE IA -->
-<script src="/js/support.js?v=20261228-2"></script>
+<script src="/js/support.js?v=20261229-1"></script>
 <script id="cp-theme-js-v2">
 (function(){
   function initThemeButton(){
@@ -5187,6 +5189,7 @@ init();
 <script src="/js/account-settings.js?v=20261228-2"></script>
 <script src="/js/security-center.js?v=20261228-4"></script>
 <script src="/js/wallet-calendar.js?v=20261228-1"></script>
+<script src="/js/wallet-performance.js?v=20261229-1"></script>
 <script src="/js/calendar-insights.js?v=20261228-1"></script>
 <script src="/js/control-center.js?v=20261228-5"></script>
 <script src="/js/grid-radar.js?v=20261228-1"></script>

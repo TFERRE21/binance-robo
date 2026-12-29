@@ -74,4 +74,5 @@ function createMarketAssetInfo({fetcher=fetch,now=()=>Date.now(),apiKey=process.
   }
   return {getAssets};
 }
-module.exports={createMarketAssetInfo,indexList,indexCaps,resolveAsset};
+const sharedMarketAssetInfo=createMarketAssetInfo();
+module.exports={createMarketAssetInfo,sharedMarketAssetInfo,indexList,indexCaps,resolveAsset};

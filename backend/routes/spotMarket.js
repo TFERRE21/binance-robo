@@ -7,7 +7,7 @@ const {getUserAccess,canOperate}=require('../services/accessPolicy');
 const {EXCHANGES,validExchange,validSymbol,createMarketData,safe}=require('../services/spotMarketData');
 const {validateBuy,createTrader}=require('../services/spotMarketOrders');
 const marketData=createMarketData();
-const assetInfo=require('../services/marketAssetInfo').createMarketAssetInfo();
+const assetInfo=require('../services/marketAssetInfo').sharedMarketAssetInfo;
 const {buildRates}=require('../services/marketBrl');
 const {calculate,createExplainer}=require('../services/marketTechnicalAnalysis');
 const explain=createExplainer(),analysisLimits=new Map();

@@ -13,6 +13,8 @@ function settings(b={}){
  else if(b.adaptive!==undefined&&b.adaptive!==false)throw safe('Modo adaptativo inválido.');
  if(b.dynamicRange===true){if(!range.valid(b.rangeInterval))throw safe('Período da faixa dinâmica inválido.');c.dynamicRange=true;c.rangeInterval=b.rangeInterval;}
  else if(b.dynamicRange!==undefined&&b.dynamicRange!==false)throw safe('Faixa dinâmica inválida.');
+ if(b.rotation===true){c.rotation=true;c.rotationMinCap=num(b.rotationMinCap??1e9,'Capitalização mínima (USD)',1e9,1e12);}
+ else if(b.rotation!==undefined&&b.rotation!==false)throw safe('Rotação inválida.');
  return c;
 }
 function config(b,fx){
@@ -53,9 +55,9 @@ function update(s,a,time){
  l.dayReturn=l.dayStart>0?(s.equity/l.dayStart-1)*100:null;
  return l.dayReturn!==null&&l.dayReturn>=cfg.target?'DAILY_TARGET':null;
 }
-const eligible=(s,x)=>!s.config.lab||(!s.lab.buyBlocked&&(!range.enabled(s)||!['unavailable','canceling'].includes(s.lab.range?.status))&&(x.tranche!=='reserve'||s.lab.released));
+const eligible=(s,x)=>!s.config.lab||(!s.rotation?.pauseBuys&&!s.lab.buyBlocked&&(!range.enabled(s)||!['unavailable','canceling'].includes(s.lab.range?.status))&&(x.tranche!=='reserve'||s.lab.released));
 function qualification(s,c,now=Date.now()){
  // Requires actual time observed in a paper session, not merely elapsed wall clock or historical replay.
- return !!s&&s.mode==='paper'&&['RUNNING','STOPPED','DAILY_TARGET','STOP_LOSS'].includes(s.status)&&JSON.stringify(settings(s.config.lab.settings))===JSON.stringify(c)&&s.observations>=60&&s.observedMs>=1800000&&now-s.lastTime<86400000&&s.lastTime<=now&&s.buys>(s.qualificationBuys||0);
+ return !!s&&!s.rotation&&!c.rotation&&s.mode==='paper'&&['RUNNING','STOPPED','DAILY_TARGET','STOP_LOSS'].includes(s.status)&&JSON.stringify(settings(s.config.lab.settings))===JSON.stringify(c)&&s.observations>=60&&s.observedMs>=1800000&&now-s.lastTime<86400000&&s.lastTime<=now&&s.buys>(s.qualificationBuys||0);
 }
 module.exports={SYMBOL,SPAN,WARMUP,owner,canReal,settings,config,study,gate,budgets,update,eligible,qualification};

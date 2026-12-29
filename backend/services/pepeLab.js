@@ -1,6 +1,7 @@
 'use strict';
 const db=require('./db'),real=require('./gridSpotReal'),rules=require('./pepeLabRules'),paper=require('./pepeLabPaper'),{market,latest}=require('./pepeLabStudy'),{safe}=require('./spotMarketData'),crypto=require('node:crypto');
 const adaptive=require('./pepeAdaptive'),range=require('./pepeRange'),{MAX_ACTIVE}=require('./gridPortfolio');
+const rotation=require('./pepeRotation'),{sharedMarketAssetInfo}=require('./marketAssetInfo');
 const symbol=v=>require('./gridSpot').symbol(v||rules.SYMBOL);
 let schema,busy=false;
 function assertOwner(id){if(!rules.owner(id))throw safe('Laboratório exclusivo do administrador.',403);}
@@ -14,13 +15,55 @@ async function context(raw){
  const body=rules.config(c,fx),config={...real.realConfig({...body,accountId:'1',confirmation:'INICIAR GRID REAL',protectionConfirmation:'AUTORIZAR VENDA AUTOMATICA DO GRID'}),lab:body.lab};
  delete config.accountId;return {c,p,t,fx,price,body,config};
 }
+async function rotationMarket(){
+ const catalog=(await market.catalog('binance')).filter(p=>p.quote==='USDT');
+ const info=await sharedMarketAssetInfo.getAssets(catalog);
+ return {catalog,info};
+}
+async function rotationPlan(config,scan,candidate,time){
+ const k=candidate.symbol,c={...config, symbol:k,lab:{...config.lab,settings:{...config.lab.settings,symbol:k}}};
+ const [p,t]=await Promise.all([market.market('binance',k),market.ticker('binance',k,{fresh:true})]);
+ const price=Number(t.last);
+ if(!rotation.assess([{...p,ticker:t}],scan.info,c.lab.settings,Date.now()).result.get(k)?.eligible||!(price>0&&Number.isFinite(price)))throw safe('O par perdeu elegibilidade durante a conferência.',409);
+ return real.plan(c,p,price,time);
+}
+async function startRotation(raw){
+ const c=rules.settings(raw),scan=await rotationMarket(),screen=rotation.assess(scan.catalog,scan.info,c,Date.now());
+ if(!screen.valid)throw safe('Capitalização atual indisponível. Aguarde a atualização da CoinGecko.',503);
+ if(!screen.candidates.length)throw safe('Nenhum par Spot favorável com a capitalização mínima e os parâmetros escolhidos.',409);
+ const rate=await market.ticker('binance','USDTBRL').then(x=>Number(x.last)).catch(()=>null),body=rules.config(c,rate);
+ const config={...real.realConfig({...body,accountId:'1',confirmation:'INICIAR GRID REAL',protectionConfirmation:'AUTORIZAR VENDA AUTOMATICA DO GRID'}),lab:body.lab};
+ delete config.accountId;
+ // Prefer the requested eligible pair, then descending market capitalization.
+ const ranked=[...screen.candidates].sort((a,b)=>Number(b.symbol===c.symbol)-Number(a.symbol===c.symbol));
+ for(const next of ranked.slice(0,12)){try{
+  const time=Date.now(),plan=await rotationPlan(config,scan,next,time);
+  return rotation.init(paper.initialize(plan,time),time,next.symbol);
+ }catch(_){}}
+ throw safe('Nenhum dos pares favoráveis conferidos atende aos mínimos de negociação e ao capital escolhido.',409);
+}
+async function rotatePaper(s,scan,candidate,time){
+ if(!candidate||s.status!=='RUNNING')return s;
+ if(s.lastTime!==time||Date.now()-time>30000){s.rotation.status='unavailable';s.rotation.reason='Cotação de saída precisa ser atualizada.';return s;}
+ const exit=rotation.previewExit(s,s.price,time);s.rotation.exitPnl=exit.pnl;s.rotation.inventoryPnl=exit.exitProfit;
+ if(!exit.allowed){s.rotation.status='waiting_profit';return s;}
+ // No extra funding: use only the simulated net proceeds, including the reserve.
+ const config=structuredClone(s.config),ratio=config.lab.initial/(config.lab.initial+config.lab.reserve);
+ config.capital=exit.closed.equity;config.lab.initial=config.capital*ratio;config.lab.reserve=config.capital*(1-ratio);
+ // Preserve original portfolio and daily stop thresholds across symbol changes.
+ if(config.capital<=0||exit.closed.roi<=-s.config.stop||exit.closed.lab.dayStart>0&&100*(config.capital/exit.closed.lab.dayStart-1)>=s.config.lab.settings.target){s.rotation.status='risk_limit';return s;}
+ try{
+  const plan=await rotationPlan(config,scan,candidate,time);
+  return rotation.transition(s,exit,plan,time,candidate);
+ }catch(_){s.rotation.status='candidate_blocked';return s;}
+}
 const view=r=>({id:r.id,...r.state});
 async function list(id){
  assertOwner(id);await ensure();const [p,r,accounts]=await Promise.all([db.query("SELECT id,state FROM cp_pepe_lab_paper WHERE user_id=$1 ORDER BY (status='RUNNING') DESC,created_at DESC LIMIT 25",[id]),real.list(id),db.query('SELECT id,name FROM binance_accounts WHERE user_id=$1 AND active ORDER BY id',[id])]);
  return {paper:p.rows.map(view),real:r.filter(s=>s.config.lab),accounts:accounts.rows,realAllowed:rules.canReal(id),minimumForwardMinutes:30};
 }
 async function startPaper(id,raw){
- assertOwner(id);await ensure();const {p,price,config}=await context(raw),time=Date.now();let s=paper.initialize(real.plan(config,p,price,time),time);
+ assertOwner(id);await ensure();let s;if(raw.rotation===true)s=await startRotation(raw);else{const {p,price,config}=await context(raw),time=Date.now();s=paper.initialize(real.plan(config,p,price,time),time);}
  // No order at time zero. Worker observes actual prices before placing virtual orders.
  const uuid=crypto.randomUUID();
  const conn=await db.connect();
@@ -63,7 +106,7 @@ async function suggest(id,raw){
  throw safe('Capital insuficiente para a grade automática respeitar os mínimos da Binance. Ajuste o capital.');
 }
 async function backtest(id,raw){
- assertOwner(id);if(raw.dynamicRange===true&&raw.rangeInterval!=='5m')throw safe('Teste histórico da faixa dinâmica disponível em 5m. Na simulação ao vivo, todos os períodos estão disponíveis.');const {p,config,fx}=await context(raw),hours=raw.hours===72?72:24,n=hours*12,pairs=adaptive.enabled({config})?adaptive.pairsFor(config.symbol):[config.symbol],all=await Promise.all(pairs.map(k=>market.binanceHistory(k,'5m',n+rules.WARMUP))),rows=all[0];
+ assertOwner(id);if(raw.rotation===true)throw safe('Rotação automática disponível somente na simulação ao vivo (não no backtest de um único par).');if(raw.dynamicRange===true&&raw.rangeInterval!=='5m')throw safe('Teste histórico da faixa dinâmica disponível em 5m. Na simulação ao vivo, todos os períodos estão disponíveis.');const {p,config,fx}=await context(raw),hours=raw.hours===72?72:24,n=hours*12,pairs=adaptive.enabled({config})?adaptive.pairsFor(config.symbol):[config.symbol],all=await Promise.all(pairs.map(k=>market.binanceHistory(k,'5m',n+rules.WARMUP))),rows=all[0];
  if(all.some(series=>series.length!==rows.length||series.some((b,i)=>b.time!==rows[i].time)))throw safe('Históricos de mercado não alinhados.',422);
  if(rows.length!==n+rules.WARMUP)throw safe('Histórico incompleto.',422);
  const first=rows[rules.WARMUP-1],time=(first.time+rules.SPAN)*1000;
@@ -82,7 +125,7 @@ async function backtest(id,raw){
 }
 async function startReal(id,raw){
  assertOwner(id);if(!rules.canReal(id)||!['ATIVAR GRID REAL',...(symbol(raw.symbol)===rules.SYMBOL?['ATIVAR PEPE REAL']:[])].includes(raw.confirmation))throw safe('Confirme explicitamente a ativação real do laboratório.',403);
- const c=rules.settings(raw);await ensure();const rows=(await db.query('SELECT state FROM cp_pepe_lab_paper WHERE user_id=$1 AND state->\'config\'->>\'symbol\'=$2 ORDER BY created_at DESC LIMIT 25',[id,c.symbol])).rows;
+ const c=rules.settings(raw);if(c.rotation)throw safe('Rotação automática disponível somente na simulação ao vivo nesta versão.',409);await ensure();const rows=(await db.query('SELECT state FROM cp_pepe_lab_paper WHERE user_id=$1 AND state->\'config\'->>\'symbol\'=$2 ORDER BY created_at DESC LIMIT 25',[id,c.symbol])).rows;
  if(!rows.some(r=>rules.qualification(r.state,c)))throw safe('Teste estes mesmos parâmetros em simulação por pelo menos 30 minutos observados, com uma compra virtual. Não basta um backtest.',409);
  const {body}=await context(c);
  return real.start(id,{...body,accountId:String(raw.accountId||''),confirmation:'INICIAR GRID REAL',protectionConfirmation:'AUTORIZAR VENDA AUTOMATICA DO GRID'},{labConfig:body.lab});
@@ -104,13 +147,23 @@ async function tick(){
  if(busy)return;busy=true;
  try{
   await ensure();const rows=(await db.query("SELECT id,user_id,state,revision FROM cp_pepe_lab_paper WHERE status='RUNNING' ORDER BY created_at")).rows;if(!rows.length)return;
-  const quotes=new Map();
+  const quotes=new Map();let scanPromise;
   for(const r of rows){try{
    const k=r.state.config.symbol;
    if(!quotes.has(k))quotes.set(k,market.ticker('binance',k,{fresh:true}).catch(()=>null));
-   const t=await quotes.get(k);if(!t)continue;
+   const t=await quotes.get(k);if(!t||!(Number(t.last)>0&&Number.isFinite(Number(t.last))))continue;
    const a=await latest({symbol:k,adaptive:adaptive.enabled(r.state),rangeInterval:range.interval(r.state)}).catch(()=>null),time=Date.now();
-   const s=rules.owner(r.user_id)?paper.step(r.state,Number(t.last),time,a):paper.close(r.state,'ACCESS_EXPIRED',r.state.price,r.state.lastTime,false);
+   let s;
+   if(!rules.owner(r.user_id))s=paper.close(r.state,'ACCESS_EXPIRED',r.state.price,r.state.lastTime,false);
+   else{
+    const state=r.state;let scan,candidate;
+    if(state.rotation&&time-state.rotation.lastCheckedAt>=rotation.CHECK_MS){
+     if(!scanPromise)scanPromise=rotationMarket().catch(()=>({catalog:[],info:null}));
+     scan=await scanPromise;candidate=rotation.observe(state,rotation.assess(scan.catalog,scan.info,state.config.lab.settings,Date.now()),Date.now());rotation.pause(state);
+    }
+    s=paper.step(state,Number(t.last),time,a);
+    if(candidate&&s.status==='RUNNING')s=await rotatePaper(s,scan,candidate,time);
+   }
    await db.query("UPDATE cp_pepe_lab_paper SET state=$2,status=$3,revision=revision+1 WHERE id=$1 AND revision=$4 AND status='RUNNING'",[r.id,JSON.stringify(s),s.status,r.revision]);
   }catch(_){console.warn('[GRID LAB] Sessão aguardando dados.');}}
  }catch(_){console.warn('[PEPE LAB] Dados de simulação temporariamente indisponíveis.');}finally{busy=false;}

@@ -240,7 +240,7 @@ function renderRealOrders(s){
 }
 function render(){
  const s=current(),actual=s?.config.mode==='real';$('gsReturn').hidden=!backtest;$('gsSessions').disabled=!!backtest;
- $('gsSessionEmpty').hidden=!!s;$('gsSessionStats').hidden=!s;
+ $('gsSessionEmpty').hidden=!!s;$('gsSessionStats').hidden=!s;$('gsReport').hidden=!s;
  document.querySelectorAll('[data-series]').forEach(b=>{b.disabled=b.dataset.series!=='market'&&!s;});
  if(series!=='market'&&!s)setSeries('market');
  put('gsResultTitle',backtest?'Backtest · '+pairLabel(s?.config.symbol):s?(actual?'Real · ':'Simulação · ')+pairLabel(s.config.symbol)+' · '+(labels[s.status]||s.status):'Minhas estratégias');
@@ -423,6 +423,7 @@ $('gsGridMinus').addEventListener('click',()=>changeGrids(-1));$('gsGridPlus').a
 function runBacktest(){if($('gsBacktest').disabled||!$('gsForm').reportValidity())return;action(async()=>{backtest=await req('/backtest',config());setSeries('roi');message('Backtest concluído. Resultado hipotético, sem ordens reais.');});}
 $('gsForm').addEventListener('submit',e=>{e.preventDefault();if(runMode==='history'){runBacktest();return;}if($('gsStart').disabled)return;const real=runMode==='real',body=real?realBody():config();if(real&&!confirm('INICIAR GRID REAL na conta '+accountBalance.name+'? Par '+pairLabel(pair)+', capital '+usd(body.capital)+', '+body.grids+' grades. Ordens reais serão enviadas à Binance. '+(body.stop||body.target?'Proteção global: stop '+body.stop+'%, meta '+body.target+'%. Ao atingir um limite, autoriza venda a mercado apenas do saldo adquirido pelo grid, sem garantia de preço.':'Sem venda automática a mercado.')+' Confirma?'))return;action(async()=>{const r=await req('/start',body);backtest=null;selected=r.session.id;updateSessions([r.session,...sessions]);setSeries(real?'price':'roi');message(real?'Grid real registrado. Acompanhe abaixo as ordens confirmadas pela Binance.':'Simulação iniciada. O servidor continua acompanhando mesmo quando você fecha a página.');});});
 $('gsBacktest').addEventListener('click',runBacktest);
+$('gsReport').addEventListener('click',()=>{const s=current();if(!s||typeof GridReport==='undefined')return;GridReport.open(GridReport.build(s,{fx,backtest:!!backtest,orderRows:s.config.mode==='real'?GridPreview.realOrderRows(s):[]}));});
 $('gsStopBot').addEventListener('click',()=>{const s=current(),real=s?.config.mode==='real';if(!selected||!confirm(real?'Cancelar somente as ordens do grid real? Isso não inicia novas vendas; uma venda já enviada pode executar. Moedas restantes permanecem na carteira.':'Encerrar a simulação? O relatório será congelado na última cotação observada. Nenhuma venda real será enviada.'))return;action(async()=>{const r=await req('/'+selected+'/stop',real?{confirmation:'ENCERRAR GRID REAL'}:{});updateSessions(sessions.map(s=>s.id===r.session.id?r.session:s));message(real?'Cancelamento solicitado. Aguarde a confirmação de todas as ordens.':'Simulação encerrada. Valores virtuais congelados.');});});
 $('gsReturn').addEventListener('click',()=>{backtest=null;message('');setSeries(current()?'roi':'market');render();});
 $('gsSessions').addEventListener('change',e=>{selected=e.target.value;backtest=null;setSeries(current()?(current().config.mode==='real'?'price':'roi'):'market');render();});

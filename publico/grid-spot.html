@@ -6,10 +6,12 @@
 <title>Grid Spot | CriptoPro</title>
 <link rel="icon" href="/icons/criptopro-192.png">
 <link rel="stylesheet" href="/css/spot-market.css?v=20261224-3">
-<link rel="stylesheet" href="/css/grid-spot.css?v=20261227-1">
+<link rel="stylesheet" href="/css/grid-spot.css?v=20261229-2">
+<link rel="stylesheet" href="/css/grid-report.css?v=1">
 <script defer src="/js/market-page.js?v=20261224-1"></script>
 <script defer src="/js/grid-preview.js?v=20261227-1"></script>
-<script defer src="/js/grid-spot.js?v=20261227-1"></script>
+<script defer src="/js/grid-report.js?v=1"></script>
+<script defer src="/js/grid-spot.js?v=20261229-2"></script>
 </head>
 <body class="market-page">
 <header class="sm-page-header">
@@ -67,7 +69,7 @@
     <article class="sm-card gs-performance">
       <div class="gs-session-head">
         <div><h3 id="gsResultTitle">Minhas simulações</h3><p id="gsPeriod" class="sm-muted">Inicie uma estratégia ou teste o histórico.</p></div>
-        <div class="gs-actions"><select id="gsSessions" aria-label="Selecionar sessão"><option value="">Nenhuma sessão</option></select><button type="button" id="gsStopBot" class="sm-btn gs-stop-btn" hidden>Encerrar</button><button type="button" id="gsReturn" class="sm-btn" hidden>Voltar a sessões</button></div>
+        <div class="gs-actions"><button type="button" class="sm-btn gs-report-btn" id="gsReport" hidden>Compartilhar / PDF</button><select id="gsSessions" aria-label="Selecionar sessão"><option value="">Nenhuma sessão</option></select><button type="button" id="gsStopBot" class="sm-btn gs-stop-btn" hidden>Encerrar</button><button type="button" id="gsReturn" class="sm-btn" hidden>Voltar a sessões</button></div>
       </div>
       <div id="gsSessionEmpty" class="gs-session-empty"><strong>Nenhuma estratégia selecionada</strong><span>Configure a estratégia ao lado para acompanhar os resultados.</span></div>
       <div id="gsSessionStats" hidden><p id="gsSessionNote" class="sm-muted"></p>

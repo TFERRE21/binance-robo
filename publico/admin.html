@@ -104,6 +104,10 @@ h1{margin:0 0 7px;font-size:30px}.sub{color:var(--muted)}
 
 @media(max-width:1100px){.grid{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}.support-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:650px){header{padding:0 14px}.header-right .online{display:none}main{padding:17px}.grid,.support-grid{grid-template-columns:1fr}.hero{align-items:flex-start;flex-direction:column}h1{font-size:25px}}
+/* Direct access to the private trading lab; no overlapping toolbar labels. */
+.hero-actions{display:flex;align-items:flex-end;flex-direction:column;gap:9px}.hero-actions .btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.lab-launcher[hidden]{display:none!important}.lab-launcher{display:grid;grid-template-columns:minmax(240px,1.1fr) minmax(0,1fr) auto;align-items:center;gap:20px;padding:19px 22px;margin:0 0 18px;background:linear-gradient(110deg,#102b25,#101d2a 70%);border:1px solid #36594d;border-radius:16px;box-shadow:0 6px 24px #0002}.lab-title{display:flex;gap:13px;align-items:center}.lab-symbol{width:50px;height:50px;flex:none;background:#214838;color:#9af3c5;border:1px solid #426e56;border-radius:13px;display:grid;place-items:center;font-weight:900;font-size:17px}.lab-title h2{margin:0 0 5px;font-size:20px}.lab-title p{margin:0;font-size:12px;color:#a4b6c6}.lab-sessions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.lab-session{background:#0d1923;border:1px solid #2a3d48;border-radius:9px;padding:9px 12px;min-width:0}.lab-session span,.lab-session small{display:block;font-size:11px;color:#a4b6c6}.lab-session strong{display:block;margin:4px 0;font-size:19px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.lab-open{display:inline-flex;align-items:center;justify-content:center;background:#f0c52e;color:#101923;font-weight:850;text-decoration:none;border-radius:9px;padding:12px 15px;white-space:nowrap}.lab-open:hover{background:#ffde69}.lab-result-positive{color:#20d58a}.lab-result-negative{color:#ff6574}
+@media(max-width:900px){.lab-launcher{grid-template-columns:1fr auto;gap:12px}.lab-sessions{grid-column:1/-1;grid-row:2}.lab-open{grid-column:2;grid-row:1}.hero-actions{align-items:flex-start}}@media(max-width:520px){.lab-launcher{grid-template-columns:1fr;padding:14px}.lab-sessions,.lab-open{grid-column:1;grid-row:auto}.lab-title h2{font-size:18px}.lab-session strong{font-size:17px}.hero-actions{width:100%}.header-right{gap:4px}.header-right .btn{font-size:11px;padding:8px 6px}.logo{font-size:19px}}
 </style>
 <!-- Meta Pixel Code -->
 <script>
@@ -141,9 +145,14 @@ src="https://www.facebook.com/tr?id=1869366867779995&ev=PageView&noscript=1"
       <h1>Central de Administração</h1>
       <div class="sub">Visão geral do CriptoPro, clientes, assinaturas, robôs e suporte.</div>
     </div>
-    <div><a class="btn" style="background:#f0c52e;color:#071019;border-color:#f0c52e" href="/admin-pepe.html">Laboratório Grid Spot · PEPE →</a> <a class="btn" href="/indicacoes-admin.html">Programa de indicações →</a> <div class="updated" id="updated">Atualizando...</div></div>
+    <div class="hero-actions"><a class="btn" href="/indicacoes-admin.html">Programa de indicações →</a><div class="updated" id="updated">Atualizando...</div></div>
   </div>
 
+  <section class="lab-launcher" id="pepeLauncher" aria-label="Laboratório privado PEPE">
+    <div class="lab-title"><div class="lab-symbol" aria-hidden="true">PE</div><div><h2>Laboratório PEPE</h2><p>Grid inteligente · simulação e operação real</p></div></div>
+    <div class="lab-sessions"><div class="lab-session"><span>Simulação</span><strong id="pepePaperResult">—</strong><small id="pepePaperStatus">Consultando sessão...</small></div><div class="lab-session"><span>Operação real</span><strong id="pepeRealResult">—</strong><small id="pepeRealStatus">Consultando sessão...</small></div></div>
+    <a class="lab-open" href="/admin-pepe.html">Abrir laboratório →</a>
+  </section>
   <div id="error" class="error"></div>
 <div id="newTicketAlert" style="display:none;margin-bottom:18px;background:#241d08;border:1px solid #6f5a16;color:#f5d45a;border-radius:12px;padding:13px 16px;font-weight:800;cursor:pointer" onclick="focusTickets()">🔔 <span id="newTicketText">Nova mensagem aguardando atendimento.</span></div>
 
@@ -576,8 +585,27 @@ document.getElementById("replyText").addEventListener("keydown",e=>{
   }
 });
 
+let loadingPepeCard=false;
+async function loadPepeCard(){
+ if(loadingPepeCard||!token||document.hidden)return;loadingPepeCard=true;
+ try{
+  const r=await fetch('/api/admin/pepe-lab',{headers:{Authorization:'Bearer '+token},cache:'no-store'}),d=await r.json();
+  if(r.status===403){document.getElementById('pepeLauncher').hidden=true;return;}
+  if(!r.ok||!d.success)throw Error('Indisponível');
+  const names={RUNNING:'Em execução',STOPPING:'Encerrando',REVIEW:'Requer conferência',STOPPED:'Encerrada',DAILY_TARGET:'Meta atingida',STOP_LOSS:'Limite de perda'};
+  for(const [mode,id] of [['paper','Paper'],['real','Real']]){
+   const s=d[mode]?.[0],v=document.getElementById('pepe'+id+'Result'),status=document.getElementById('pepe'+id+'Status');
+   const valid=s&&typeof s.pnl==='number'&&Number.isFinite(s.pnl),rate=Number(s?.config?.lab?.fx);
+   v.textContent=valid?(rate>0?money(s.pnl*rate):s.pnl.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' USDT'):'—';
+   v.className=valid?s.pnl>0?'lab-result-positive':s.pnl<0?'lab-result-negative':'':'';
+   status.textContent=s?(Number.isFinite(s.roi)?s.roi.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'% · ':'')+(names[s.status]||'Sessão registrada'):'Nenhuma sessão';
+  }
+ }catch(_){document.getElementById('pepePaperStatus').textContent='Consulta indisponível';document.getElementById('pepeRealStatus').textContent='Consulta indisponível';}
+ finally{loadingPepeCard=false;}
+}
 loadDashboard();
 loadTickets();
+loadPepeCard();setInterval(loadPepeCard,60000);
 setInterval(loadTickets,5000);
 setInterval(loadDashboard,60000);
 </script>

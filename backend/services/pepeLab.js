@@ -73,7 +73,7 @@ async function stopReal(id,uuid,confirmation){
  if(!(await real.list(id)).some(s=>s.id===uuid&&s.config.lab))throw safe('Sessão do laboratório não encontrada.',404);
  return real.stop(id,uuid,confirmation);
 }
-async function analysis(id){assertOwner(id);const [a,t,fx,bars]=await Promise.all([latest({adaptive:true}),market.ticker('binance',rules.SYMBOL,{fresh:true}),market.ticker('binance','USDTBRL').then(x=>Number(x.last)).catch(()=>null),market.binanceHistory(rules.SYMBOL,'5m',rules.WARMUP)]);return {analysis:a,price:Number(t.last),change:t.change,fx,bars:bars.map(b=>({time:(b.time+rules.SPAN)*1000,close:Number(b.close)})),asOf:Date.now()};}
+async function analysis(id){assertOwner(id);const [a,t,fx,bars]=await Promise.all([latest({adaptive:true}),market.ticker('binance',rules.SYMBOL,{fresh:true}),market.ticker('binance','USDTBRL').then(x=>Number(x.last)).catch(()=>null),market.binanceHistory(rules.SYMBOL,'5m',rules.WARMUP)]);return {analysis:a,price:Number(t.last),change:t.change,fx,bars:bars.map(b=>({time:(b.time+rules.SPAN)*1000,open:Number(b.open),high:Number(b.high),low:Number(b.low),close:Number(b.close),volume:Number(b.volume)})),asOf:Date.now()};}
 async function tick(){
  if(busy)return;busy=true;
  try{

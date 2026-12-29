@@ -1,16 +1,18 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-cp-theme="light">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
-<title>PEPE · Robô inteligente — CriptoPro</title>
-<link rel="stylesheet" href="/css/admin-pepe.css?v=3">
+<title>Laboratório PEPE · Painel de operações — CriptoPro</title>
+<link rel="stylesheet" href="/css/admin-pepe.css?v=4">
+<link rel="stylesheet" href="/css/grid-report.css?v=1">
+<link rel="icon" href="/icons/criptopro-192.png">
 </head>
 <body>
-<header><a class="brand" href="/admin.html">Cripto<span>Pro</span> <small>ADMIN</small></a><a class="btn" href="/admin.html">← Administração</a></header>
+<header><a class="brand" href="/admin.html">Cripto<span>Pro</span> <small>ADMIN</small></a><div class="header-actions"><button type="button" id="themeToggle" class="btn">☾ Escuro</button><a class="btn" href="/admin.html">← Administração</a></div></header>
 <main>
 <div id="accessStatus" role="status">Validando acesso administrativo…</div>
 <div id="labApp" hidden>
-<div class="heading"><div class="pair"><span class="coin" aria-hidden="true">PE</span><div><h1>Robô inteligente PEPE</h1><p>PEPE/USDT · Binance Spot</p></div></div><div class="market-caption"><span>Cotação atual</span><strong id="price">—</strong><small id="priceBrl">—</small></div></div>
+<div class="heading"><div class="pair"><span class="coin" aria-hidden="true">PE</span><div><h1>Laboratório PEPE</h1><p>Grid inteligente · PEPE/USDT · Binance Spot</p></div></div><div class="market-caption"><span>Cotação atual</span><strong id="price">—</strong><small id="priceBrl">—</small></div></div>
 <div class="overview">
 <button class="overview-card" id="paperOverview" type="button"><span>Simulação</span><strong>—</strong><small>Nenhuma sessão</small></button>
 <button class="overview-card" id="realOverview" type="button"><span>Operação real</span><strong>—</strong><small>Nenhuma sessão</small></button>
@@ -18,10 +20,17 @@
 <section class="panel market-panel">
 <div class="section-head"><h2>Radar de mercado</h2><div class="head-actions"><span id="marketSignal" class="pill neutral">Consultando</span><button id="refreshAnalysis" class="btn compact">Atualizar</button></div></div>
 <div id="radarMetrics" class="metrics radar-metrics"></div>
-<details><summary>Indicadores e gráfico</summary><div class="metrics" id="studyMetrics"></div><canvas id="marketChart" aria-label="Histórico PEPE de 5 minutos" role="img" hidden></canvas><p id="studyStatus" class="muted" role="status">Consultando mercado…</p></details>
+<details><summary>Indicadores técnicos</summary><div class="metrics" id="studyMetrics"></div><p id="studyStatus" class="muted" role="status">Consultando mercado…</p></details>
 </section>
 <div class="tabs" role="tablist" aria-label="Modo de operação"><button id="paperTab" type="button" role="tab" aria-selected="true">Simulação</button><button id="realTab" type="button" role="tab" aria-selected="false">Real</button></div>
 <div class="layout">
+<section class="panel chart-panel">
+ <div class="section-head"><div><h2>Mapa de operações · PEPE</h2><p id="chartContext">Candles reais da Binance. Selecione uma sessão para ver as ordens.</p></div><div class="chart-controls" role="group" aria-label="Visualização do gráfico"><button type="button" data-chart="market" aria-pressed="true">Mercado 5m</button><button type="button" data-chart="session" aria-pressed="false">Sessão</button><button type="button" data-chart="equity" aria-pressed="false">Patrimônio</button></div></div>
+ <div class="chart-map" id="chartMap"></div>
+ <div class="chart-stage"><canvas id="marketChart" aria-label="Preço PEPE, níveis das ordens e execuções conciliadas" role="img"></canvas><div id="marketChartEmpty" class="chart-empty" role="status">Aguardando dados de mercado…</div><div id="chartTooltip" class="chart-tooltip" hidden></div></div>
+ <div class="chart-footer"><div class="chart-legend" id="chartLegend"><span><i class="dot-buy"></i> Compra</span><span><i class="dot-sell"></i> Venda</span><span><i class="dot-entry"></i> Entrada média</span><span><i class="dot-reserve"></i> Reserva</span><span>▲ / ▼ Execuções conciliadas</span></div><label class="chart-check"><input type="checkbox" id="allLevels"> Todos os níveis</label></div>
+ <p class="chart-note" id="chartNote">Alvos de ordem, não previsões de preço ou horário.</p>
+</section>
 <section class="panel config">
 <div class="section-head"><h2>Configurar robô</h2><span id="modeLabel" class="pill neutral">Virtual</span></div><p id="modeNote">Nenhuma ordem real será enviada.</p>
 <form id="settings">
@@ -40,13 +49,15 @@
 </form>
 </section>
 <div class="main-stack">
-<section class="panel"><div class="section-head"><div><h2 id="sessionTitle">Resultado da simulação</h2><p id="sessionStatus">Nenhuma sessão iniciada.</p></div><button id="stopSession" class="danger" hidden type="button">Encerrar</button></div><select id="sessionPicker" aria-label="Selecionar sessão" hidden></select><div id="sessionMetrics" class="metrics performance"></div><canvas id="sessionChart" role="img" aria-label="Evolução patrimonial" hidden></canvas><details id="sessionExtras" hidden><summary>Detalhes e progresso do teste</summary><p id="sessionDetails" class="muted"></p></details></section>
+<section class="panel"><div class="section-head"><div><h2 id="sessionTitle">Resultado da simulação</h2><p id="sessionStatus">Nenhuma sessão iniciada.</p></div><div class="head-actions"><button id="pepeReport" class="btn compact" type="button" hidden>Compartilhar / PDF</button><button id="stopSession" class="danger" hidden type="button">Encerrar</button></div></div><select id="sessionPicker" aria-label="Selecionar sessão" hidden></select><div id="sessionMetrics" class="metrics performance"></div><div class="session-mini"><canvas id="sessionChart" role="img" aria-label="Evolução patrimonial" hidden></canvas></div><details id="sessionExtras" hidden><summary>Detalhes e progresso do teste</summary><p id="sessionDetails" class="muted"></p></details></section>
 <section class="panel defense-panel"><div class="section-head"><h2>Proteção inteligente</h2><span id="defenseStatus" class="pill neutral">Sem sessão</span></div><p id="defenseReason">Ative a defesa ao criar o robô.</p><div id="actionLog" class="action-list"></div></section>
-<details class="panel" open><summary>Ordens e níveis</summary><p id="ordersNote">Aguardando sessão.</p><div class="table-wrap"><table><thead><tr><th>Grid</th><th>Compra</th><th>Venda</th><th>Capital</th><th>Situação</th></tr></thead><tbody id="orders"></tbody></table></div></details>
+<details class="panel" open><summary>Ordens e níveis</summary><p id="ordersNote">Aguardando sessão.</p><div class="table-wrap"><table><thead><tr><th>Grid</th><th>Resultado R$ / %</th><th>Compra</th><th>Venda</th><th>Capital</th><th>Qtd. ordem</th><th>Situação</th></tr></thead><tbody id="orders"></tbody></table></div></details>
 <details class="panel"><summary>Histórico de execuções</summary><div class="table-wrap"><table><thead><tr><th>Horário</th><th>Lado</th><th>Preço</th><th>Quantidade</th><th>Resultado</th></tr></thead><tbody id="events"></tbody></table></div></details>
 <details class="panel" id="backtestPanel"><summary>Teste histórico · 24h / 72h</summary><div class="row"><label>Período<select id="hours"><option value="24">24 horas</option><option value="72">72 horas</option></select></label><button class="btn" type="button" id="backtest">Executar teste</button></div><p id="backtestStatus" role="status" class="muted"></p><div id="backtestMetrics" class="metrics performance"></div><div id="backtestComparison" class="table-wrap"></div></details>
 </div></div>
 <p class="warning bottom">Meta não é promessa de lucro. Ordens limite podem não executar e perdas podem superar o limite configurado. Simulação não reproduz liquidez e fila de ordens. R$ estimado pelo câmbio da sessão (ou atual para capital em USDT).</p>
 </div></main>
-<script src="/js/admin-pepe.js?v=3"></script>
+<script src="/js/grid-report.js?v=1"></script>
+<script src="/js/pepe-chart.js?v=1"></script>
+<script src="/js/admin-pepe.js?v=4"></script>
 </body></html>

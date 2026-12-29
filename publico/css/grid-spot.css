@@ -182,3 +182,5 @@
 /* Keep the performance column immediately after the grid number, also on small screens. */
 .gs-orders-table{min-width:980px}.gs-orders-table .gs-result-heading{min-width:146px;white-space:normal}.gs-orders-table .gs-level-result{min-width:146px;max-width:205px;background:var(--sm-subtle)}.gs-level-result>strong{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}.gs-level-result>strong+strong{font-size:12px;margin-top:2px}.gs-orders-table .gs-level-result small{white-space:normal}.gs-level-result .gs-open-result[data-trend=positive]{color:var(--sm-green)}.gs-level-result .gs-open-result[data-trend=negative]{color:var(--sm-red)}.gs-level-result .gs-result-warning{color:var(--sm-accent);font-weight:700}
 @media(max-width:540px){.gs-orders-table{min-width:980px}.gs-orders-table .gs-result-heading,.gs-orders-table .gs-level-result{min-width:146px;max-width:175px}.gs-level-result>strong{font-size:14px}}
+
+.gs-report-btn{color:var(--sm-text);border-color:var(--sm-accent);white-space:nowrap}.gs-report-btn:hover{background:var(--sm-accent-soft,var(--sm-card))}

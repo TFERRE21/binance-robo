@@ -12,10 +12,10 @@ function aggregate3h(rows){
   out.push({time:a.time,open:a.open,high:Math.max(+a.high,+b.high,+c.high),low:Math.min(+a.low,+b.low,+c.low),close:c.close,volume:+a.volume + +b.volume + +c.volume});i+=2;
  }return out;
 }
-async function history(market,k,count){
+async function history(market,k,count,symbol='PEPEUSDT'){
  if(!valid(k))throw safe('Período inválido.');
- if(k!=='3h')return market.binanceHistory('PEPEUSDT',k,count);
- const rows=aggregate3h(await market.binanceHistory('PEPEUSDT','1h',count*3+2)).slice(-count);
+ if(k!=='3h')return market.binanceHistory(symbol,k,count);
+ const rows=aggregate3h(await market.binanceHistory(symbol,'1h',count*3+2)).slice(-count);
  if(rows.length!==count)throw safe('Histórico de 3h incompleto.',503);return rows;
 }
 function snapshot(rows,k,time,count=COUNT){

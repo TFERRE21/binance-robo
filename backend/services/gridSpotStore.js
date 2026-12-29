@@ -2,7 +2,7 @@
 const db=require('./db');
 const {getUserAccess,canOperate}=require('./accessPolicy');
 const {createMarketData,INTERVALS}=require('./spotMarketData');
-const grid=require('./gridSpot');
+const grid=require('./gridSpot'),{MAX_ACTIVE}=require('./gridPortfolio');
 const market=createMarketData();
 let schema,workerBusy=false;
 function ensure(){
@@ -11,7 +11,8 @@ function ensure(){
     revision BIGINT NOT NULL DEFAULT 0,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   );
-  CREATE UNIQUE INDEX IF NOT EXISTS grid_spot_one_active ON grid_spot_sessions(user_id) WHERE status='RUNNING';
+  CREATE INDEX IF NOT EXISTS grid_spot_paper_user_active ON grid_spot_sessions(user_id) WHERE status='RUNNING';
+  DROP INDEX IF EXISTS grid_spot_one_active;
   CREATE INDEX IF NOT EXISTS grid_spot_owner ON grid_spot_sessions(user_id,created_at DESC);
   CREATE INDEX IF NOT EXISTS grid_spot_active ON grid_spot_sessions(updated_at) WHERE status='RUNNING'`).catch(e=>{schema=null;throw e;});
   return schema;
@@ -47,14 +48,18 @@ async function checkMinimum(c){
 }
 async function list(userId){
   await ensure();
-  const r=await db.query('SELECT id,state FROM grid_spot_sessions WHERE user_id=$1 ORDER BY created_at DESC LIMIT 10',[userId]);return r.rows.map(view);
+  const r=await db.query("SELECT id,state FROM grid_spot_sessions WHERE user_id=$1 ORDER BY (status='RUNNING') DESC,created_at DESC LIMIT 20",[userId]);return r.rows.map(view);
 }
 async function start(userId,c){
   await ensure();await checkMinimum(c);const q=await quote(c.symbol),s=grid.init(c,q.price,q.time);
+  const conn=await db.connect();
   try{
-    const r=await db.query('INSERT INTO grid_spot_sessions(id,user_id,state,status) VALUES($1,$2,$3,$4) RETURNING id,state',[require('node:crypto').randomUUID(),userId,JSON.stringify(s),s.status]);
-    return view(r.rows[0]);
-  }catch(e){if(e.code==='23505')throw fail('Já existe uma simulação ativa. Encerre antes de iniciar outra.',409);throw e;}
+    await conn.query('BEGIN');await conn.query('SELECT pg_advisory_xact_lock(hashtext($1))',['grid-paper:'+userId]);
+    const count=await conn.query("SELECT COUNT(*)::int AS n FROM grid_spot_sessions WHERE user_id=$1 AND status='RUNNING'",[userId]);
+    if(count.rows[0].n>=MAX_ACTIVE)throw fail('Limite de '+MAX_ACTIVE+' simulações simultâneas atingido.',409);
+    const r=await conn.query('INSERT INTO grid_spot_sessions(id,user_id,state,status) VALUES($1,$2,$3,$4) RETURNING id,state',[require('node:crypto').randomUUID(),userId,JSON.stringify(s),s.status]);
+    await conn.query('COMMIT');return view(r.rows[0]);
+  }catch(e){await conn.query('ROLLBACK').catch(()=>{});throw e;}finally{conn.release();}
 }
 async function stop(userId,id){
   await ensure();

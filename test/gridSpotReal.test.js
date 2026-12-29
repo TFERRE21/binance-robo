@@ -157,7 +157,7 @@ test('real start accepts stopped robot positions and unrelated orders but never 
  try{
   let inserts=0,externalCalls=0;
   const q={query:async(sql,args)=>{
-   if(sql.startsWith('SELECT 1 FROM grid_spot_real_sessions'))return {rowCount:0,rows:[]};
+   if(sql.startsWith('SELECT id,account_id,state FROM grid_spot_real_sessions'))return {rowCount:0,rows:[]};
    assert.match(sql,/INSERT INTO grid_spot_real_sessions/);assert.equal(args[1],7);assert.equal(args[2],'47');
    const state=JSON.parse(args[3]);assert.equal(state.base,0);assert.equal(state.buys,0);assert.equal(state.config.capital,200);inserts++;return {rowCount:1};
   }};

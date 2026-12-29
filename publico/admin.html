@@ -148,8 +148,8 @@ src="https://www.facebook.com/tr?id=1869366867779995&ev=PageView&noscript=1"
     <div class="hero-actions"><a class="btn" href="/indicacoes-admin.html">Programa de indicações →</a><div class="updated" id="updated">Atualizando...</div></div>
   </div>
 
-  <section class="lab-launcher" id="pepeLauncher" aria-label="Laboratório privado PEPE">
-    <div class="lab-title"><div class="lab-symbol" aria-hidden="true">PE</div><div><h2>Laboratório PEPE</h2><p>Grid inteligente · simulação e operação real</p></div></div>
+  <section class="lab-launcher" id="pepeLauncher" aria-label="Laboratório privado Grid Spot">
+    <div class="lab-title"><div class="lab-symbol" aria-hidden="true">GS</div><div><h2>Laboratório Grid Spot</h2><p>Múltiplas moedas · simulação e operação real</p></div></div>
     <div class="lab-sessions"><div class="lab-session"><span>Simulação</span><strong id="pepePaperResult">—</strong><small id="pepePaperStatus">Consultando sessão...</small></div><div class="lab-session"><span>Operação real</span><strong id="pepeRealResult">—</strong><small id="pepeRealStatus">Consultando sessão...</small></div></div>
     <a class="lab-open" href="/admin-pepe.html">Abrir laboratório →</a>
   </section>
@@ -594,11 +594,11 @@ async function loadPepeCard(){
   if(!r.ok||!d.success)throw Error('Indisponível');
   const names={RUNNING:'Em execução',STOPPING:'Encerrando',REVIEW:'Requer conferência',STOPPED:'Encerrada',DAILY_TARGET:'Meta atingida',STOP_LOSS:'Limite de perda'};
   for(const [mode,id] of [['paper','Paper'],['real','Real']]){
-   const s=d[mode]?.[0],v=document.getElementById('pepe'+id+'Result'),status=document.getElementById('pepe'+id+'Status');
-   const valid=s&&typeof s.pnl==='number'&&Number.isFinite(s.pnl),rate=Number(s?.config?.lab?.fx);
-   v.textContent=valid?(rate>0?money(s.pnl*rate):s.pnl.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' USDT'):'—';
-   v.className=valid?s.pnl>0?'lab-result-positive':s.pnl<0?'lab-result-negative':'':'';
-   status.textContent=s?(Number.isFinite(s.roi)?s.roi.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'% · ':'')+(names[s.status]||'Sessão registrada'):'Nenhuma sessão';
+   const rows=(d[mode]||[]).filter(s=>mode==='real'?['RUNNING','STOPPING','REVIEW'].includes(s.status):s.status==='RUNNING'),v=document.getElementById('pepe'+id+'Result'),status=document.getElementById('pepe'+id+'Status');
+   const pnl=rows.reduce((n,s)=>n+(Number.isFinite(s.pnl)?s.pnl:0),0),capital=rows.reduce((n,s)=>n+Number(s.config.capital||0),0);
+   v.textContent=rows.length?pnl.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' USDT':'—';
+   v.className=pnl>0?'lab-result-positive':pnl<0?'lab-result-negative':'';
+   status.textContent=rows.length?rows.length+' ativo(s) · '+(capital>0?(100*pnl/capital).toLocaleString('pt-BR',{maximumFractionDigits:2})+'%':'—'):'Nenhuma sessão ativa';
   }
  }catch(_){document.getElementById('pepePaperStatus').textContent='Consulta indisponível';document.getElementById('pepeRealStatus').textContent='Consulta indisponível';}
  finally{loadingPepeCard=false;}

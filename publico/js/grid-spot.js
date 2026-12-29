@@ -39,6 +39,8 @@ const req=(path,body)=>fetchJson(API+path,body);
 function config(){const n=id=>Number($(id).value),fixed=$('gsRangeMode').value==='price',down=n('gsDown'),up=n('gsUp');return {mode:'paper',symbol:pair,rangeMode:$('gsRangeMode').value,rangeLow:n('gsRangeLow'),rangeHigh:n('gsRangeHigh'),capital:n('gsCapital'),down:fixed&&!(down>=.5&&down<=50)?5:down,up:fixed&&!(up>=.5&&up<=100)?5:up,grids:n('gsGrids'),fee:n('gsFee'),stop:n('gsStop'),target:n('gsTarget'),trail:n('gsTrail'),trailStart:n('gsTrailStart'),stopPrice:n('gsStopPrice'),targetPrice:n('gsTargetPrice'),interval:$('gsInterval').value};}
 function realBody(){const protect=$('gsProtectReal').checked;return {...config(),mode:'real',accountId:$('gsAccount').value,stop:protect?Number($('gsRealStop').value):0,target:protect?Number($('gsRealTarget').value):0,trail:0,stopPrice:0,targetPrice:0,confirmation:'INICIAR GRID REAL',...(protect?{protectionConfirmation:'AUTORIZAR VENDA AUTOMATICA DO GRID'}:{})};}
 function setPressed(selector,predicate){document.querySelectorAll(selector).forEach(b=>b.setAttribute('aria-pressed',String(predicate(b))));}
+const active=s=>GridPortfolio.active(s);
+const availableBalance=()=>accountBalance?.available??null;
 function current(){return backtest?.state||sessions.find(s=>s.id===selected)||null;}
 function preview(){
  const c=runMode==='real'?realBody():config(),p=quote?.price;model=GridPreview.estimate(c,p);
@@ -65,12 +67,13 @@ function preview(){
  setButtons();filterPairs();renderLevels();draw();
 }
 function setButtons(){
- const real=runMode==='real',running=sessions.some(s=>real?s.config.mode==='real'&&['RUNNING','STOPPING','REVIEW'].includes(s.status):s.config.mode!=='real'&&s.status==='RUNNING'),stale=!quote||Date.now()-quote.time>60000;
+ const real=runMode==='real',count=sessions.filter(s=>active(s)&&(real?s.config.mode==='real':s.config.mode!=='real')).length,
+  limited=count>=5,duplicate=real&&(accountBalance?.activeSymbols?.includes(pair)||sessions.some(s=>active(s)&&s.config.mode==='real'&&String(s.config.accountId)===$('gsAccount').value&&s.config.symbol===pair)),running=limited||duplicate,stale=!quote||Date.now()-quote.time>60000;
  const robot=accountBalance?.robotState,robotsActive=!!(robot?.activeRobotIds?.length||robot?.engineRunning);
  const robotMessage=balanceLoading?'Consultando situação dos robôs...':!robot?'Situação dos robôs ainda não confirmada.':robot.activeRobotIds?.length?'Robô(s) '+robot.activeRobotIds.map(id=>'#'+id).join(', ')+' ligado(s) nesta API.':robot.engineRunning?'Um motor ainda está encerrando. Aguarde alguns segundos.':'Nenhum robô ativo nesta conta.'+(robot.openPositions>0?' '+robot.openPositions+' posições registradas anteriormente serão preservadas.':'');
  put('gsRobotState',robotMessage);$('gsRobotState').dataset.idle=robot&&!balanceLoading?String(!robotsActive):'';$('gsRefreshAccount').disabled=busy||balanceLoading||!$('gsAccount').value;
  const unlocked=accountBalance?.enabled===true,needsActivation=real&&!unlocked&&canEnableReal&&!!$('gsAccount').value;
- const noReal=real&&(!unlocked||robotsActive||balanceLoading||fitCapital()===null||!accountBalance?.canTrade||Number(accountBalance?.free)<Number($('gsCapital').value)||Number($('gsGrids').value)>20);
+ const noReal=real&&(!unlocked||robotsActive||balanceLoading||fitCapital()===null||!accountBalance?.canTrade||Number(availableBalance())<Number($('gsCapital').value)||Number($('gsGrids').value)>20);
  $('gsRealAccess').hidden=!needsActivation;
  $('gsEnableReal').disabled=busy||refreshing||balanceLoading||fitCapital()===null||accountBalance?.canTrade!==true||accountBalance?.canEnableReal!==true;
  put('gsRealAccessNote',balanceLoading?'Consultando permissões da API...':!accountBalance?'Não foi possível confirmar o saldo e as permissões da API.':!accountBalance.canTrade?'Habilite a permissão de negociação Spot da API Binance.':'Libere apenas '+accountBalance.name+'. Nenhuma ordem é enviada nesta etapa.');
@@ -83,7 +86,7 @@ function setButtons(){
  const s=current(),actual=s?.config.mode==='real';
  $('gsStopBot').hidden=!!backtest||!(actual?['RUNNING','STOPPING','REVIEW'].includes(s.status):s?.status==='RUNNING');$('gsStopBot').disabled=busy||refreshing||s?.status==='STOPPING';
  put('gsStopBot',actual?'Encerrar / cancelar ordens':'Encerrar');
- put('gsRunHint',real&&balanceLoading?'Consultando saldo e permissões da Binance.':real&&!accountBalance?'Saldo e permissões da conta ainda não confirmados.':real&&!unlocked?(needsActivation?'Libere o modo real na conta selecionada acima.':'Modo real bloqueado pela configuração do servidor.'):real&&!accountBalance?.canTrade?'API sem permissão Spot confirmada.':real&&robotsActive?robotMessage+' Atualize a situação depois de desligar.':real&&fitCapital()===null?'Confirme o saldo livre atualizado.':real&&Number(accountBalance?.free)<Number($('gsCapital').value)?'Saldo USDT livre insuficiente.':runMode!=='history'&&running?'Já existe uma estratégia ativa neste modo. Encerre antes de iniciar outra.':runMode!=='history'&&stale?'Uma cotação recente é necessária.':'');
+ put('gsRunHint',real&&balanceLoading?'Consultando saldo e permissões da Binance.':real&&!accountBalance?'Saldo e permissões da conta ainda não confirmados.':real&&!unlocked?(needsActivation?'Libere o modo real na conta selecionada acima.':'Modo real bloqueado pela configuração do servidor.'):real&&!accountBalance?.canTrade?'API sem permissão Spot confirmada.':real&&robotsActive?robotMessage+' Atualize a situação depois de desligar.':real&&fitCapital()===null?'Confirme o saldo livre atualizado.':real&&Number(availableBalance())<Number($('gsCapital').value)?'Saldo disponível para um novo grid insuficiente.':runMode!=='history'&&running?(duplicate?'Já existe um grid real deste par nesta conta. Escolha outra moeda.':'Limite de 5 estratégias simultâneas neste modo.'):runMode!=='history'&&stale?'Uma cotação recente é necessária.':'');
 }
 function setMode(mode){
  if(busy)return;runMode=mode;const real=mode==='real';setPressed('[data-run-mode]',b=>b.dataset.runMode===mode);
@@ -239,6 +242,7 @@ function renderRealOrders(s){
  }
 }
 function render(){
+ GridPortfolio.render($('gsPortfolio'),sessions,{selected,fx,onSelect:selectSession,disabled:busy});
  const s=current(),actual=s?.config.mode==='real';$('gsReturn').hidden=!backtest;$('gsSessions').disabled=!!backtest;
  $('gsSessionEmpty').hidden=!!s;$('gsSessionStats').hidden=!s;$('gsReport').hidden=!s;
  document.querySelectorAll('[data-series]').forEach(b=>{b.disabled=b.dataset.series!=='market'&&!s;});
@@ -256,6 +260,9 @@ function render(){
  else for(const e of [...s.events].reverse()){const tr=tbody.insertRow(),price=Number(e.price),amount=price*Number(e.qty);
   [date(e.time),e.side==='BUY'?'Compra':'Venda',(labels[e.reason]||e.reason)+(e.orderId?' · #'+e.orderId:''),(Number.isFinite(price)?decimalDisplay(Number(price.toPrecision(12)))+' USDT':'—')+'\n'+brl(price),decimalDisplay(e.qty)+' '+baseOf(s.config.symbol),usd(amount)+'\n'+brl(amount),fmt(e.fee,4)+' USDT'+(e.otherFees?Object.entries(e.otherFees).map(([a,v])=>' + '+v+' '+a).join(''):'')+'\n'+brl(e.fee),e.profit===null?'—':usd(e.profit)+'\n'+brl(e.profit)].forEach(v=>{tr.insertCell().textContent=v;});tr.cells[1].className=e.side==='BUY'?'sm-green':'sm-red';}
  setButtons();renderLevels();draw();
+}
+function selectSession(id){
+ if(busy)return;selected=id;backtest=null;const s=current();$('gsSessions').value=id;if(s){choosePair(s.config.symbol);setSeries(s.config.mode==='real'?'price':'roi');}else setSeries('market');render();
 }
 function updateSessions(list){
  sessions=list;const control=$('gsSessions');control.replaceChildren();
@@ -289,14 +296,14 @@ function displayPair(){
 }
 function fitCapital(){
  if(!accountBalance||Date.now()-accountBalance.receivedAt>120000)return null;
- try{return GridPreview.capitalFor(accountBalance.free,Number($('gsCapital').value));}catch(_){return null;}
+ try{return GridPreview.capitalFor(availableBalance(),Number($('gsCapital').value));}catch(_){return null;}
 }
 function renderWallet(){
- const free=accountBalance&&Date.now()-accountBalance.receivedAt<=120000?Number(accountBalance.free):null;
+ const free=accountBalance&&Date.now()-accountBalance.receivedAt<=120000?availableBalance()===null?null:Number(availableBalance()):null;
  put('gsWalletBalance',free!==null?usd(free):balanceLoading?'Consultando...':'Indisponível');
  put('gsWalletBrl',free!==null?brl(free):'—');
- $('gsUseBalance').disabled=busy||balanceLoading||free===null||free<10;
- if(accountBalance)put('gsRealBalance',accountBalance.name+' · USDT livre: '+usd(Number(accountBalance.free))+' · '+brl(Number(accountBalance.free)));
+ $('gsUseBalance').disabled=busy||balanceLoading||free===null||free<10;$('gsSplit').disabled=busy||balanceLoading||free===null||free<20;
+ if(accountBalance)put('gsRealBalance',accountBalance.name+' · Livre na Binance: '+usd(Number(accountBalance.free))+' · Reservado no saldo livre: '+usd(Number(accountBalance.reserved||0))+' · Disponível para novos grids: '+(availableBalance()===null?'—':usd(Number(availableBalance())))+'.');
 }
 function renderHighlights(classified=[],only=false,recent=false){
  const list=recent?GridPreview.topGainers(classified,only):[];
@@ -375,7 +382,7 @@ async function loadAccountBalance(){
  if(!id){accountBalance=null;put('gsRealBalance','Selecione uma conta Binance.');filterPairs();return;}
  if(!accountBalance)put('gsRealBalance','Consultando saldo livre...');renderWallet();
  try{const d=await req('/account-status?accountId='+encodeURIComponent(id));if(generation!==accountGeneration)return;
-  if(d.free===null||d.free===undefined||!Number.isFinite(Number(d.free))||Number(d.free)<0)throw Error('Saldo não confirmado.');
+  if(d.free==null||d.available==null||!Number.isFinite(Number(d.available))||Number(d.available)<0)throw Error('Saldo não confirmado.');
   accountBalance={...d,receivedAt:Date.now()};
  }catch(e){if(generation===accountGeneration){accountBalance=null;put('gsRealBalance',e.message);}}
  if(generation===accountGeneration){balanceLoading=false;filterPairs();setButtons();}
@@ -386,14 +393,15 @@ $('gsEnableReal').addEventListener('click',()=>{
  if(!confirm('LIBERAR GRID REAL apenas na conta '+name+'? Esta etapa verifica as permissões e não envia ordens. A operação real só começa após outra confirmação. Confirma?'))return;
  action(async()=>{const d=await req('/real-access',{accountId:id,confirmation:'LIBERAR GRID REAL'});
   if($('gsAccount').value!==id)return;
-  accountBalance={...accountBalance,...d,receivedAt:Date.now()};preview();message('Modo real liberado para '+d.name+'. Confira os parâmetros e confirme o início separadamente.');
+  await loadAccountBalance();preview();message('Modo real liberado para '+d.name+'. Confira os parâmetros e confirme o início separadamente.');
  });
 });
 $('gsRefreshAccount').addEventListener('click',()=>{if(!$('gsRefreshAccount').disabled)loadAccountBalance();});
 $('gsAccount').addEventListener('change',accountChanged);
 $('gsPairSearch').addEventListener('input',filterPairs);
 $('gsOnlyAffordable').addEventListener('change',filterPairs);
-$('gsUseBalance').addEventListener('click',()=>{if(busy||balanceLoading||!accountBalance||Date.now()-accountBalance.receivedAt>120000)return;const cap=GridPreview.capitalFor(accountBalance.free,1000000);if(cap!==null&&cap>=10){$('gsCapital').value=cap.toFixed(2);preview();}});
+$('gsUseBalance').addEventListener('click',()=>{if(busy||balanceLoading||!accountBalance||Date.now()-accountBalance.receivedAt>120000)return;const cap=GridPreview.capitalFor(availableBalance(),1000000);if(cap!==null&&cap>=10){$('gsCapital').value=cap.toFixed(2);preview();}});
+$('gsSplit').onclick=()=>{const count=Number($('gsSplitCount').value),free=GridPreview.capitalFor(availableBalance(),1000000);if(busy||balanceLoading||free===null||Date.now()-accountBalance.receivedAt>120000)return;const cap=Math.floor(free/count*100)/100;if(cap<10){message('Capital por estratégia abaixo de 10 USDT.',true);return;}$('gsCapital').value=cap.toFixed(2);preview();message('Capital sugerido: '+usd(cap)+' por estratégia. Revise cada moeda e inicie individualmente; nenhuma ordem enviada.');};
 function choosePair(next){
  if(busy||!pairs.some(p=>p.symbol===next))return;
  if(next===pair){setSeries('market');filterPairs();return;}
@@ -421,12 +429,12 @@ document.querySelectorAll('[data-range]').forEach(b=>b.addEventListener('click',
 function changeGrids(delta){$('gsGrids').value=Math.min(runMode==='real'?20:100,Math.max(2,(Number($('gsGrids').value)||2)+delta));preview();}
 $('gsGridMinus').addEventListener('click',()=>changeGrids(-1));$('gsGridPlus').addEventListener('click',()=>changeGrids(1));
 function runBacktest(){if($('gsBacktest').disabled||!$('gsForm').reportValidity())return;action(async()=>{backtest=await req('/backtest',config());setSeries('roi');message('Backtest concluído. Resultado hipotético, sem ordens reais.');});}
-$('gsForm').addEventListener('submit',e=>{e.preventDefault();if(runMode==='history'){runBacktest();return;}if($('gsStart').disabled)return;const real=runMode==='real',body=real?realBody():config();if(real&&!confirm('INICIAR GRID REAL na conta '+accountBalance.name+'? Par '+pairLabel(pair)+', capital '+usd(body.capital)+', '+body.grids+' grades. Ordens reais serão enviadas à Binance. '+(body.stop||body.target?'Proteção global: stop '+body.stop+'%, meta '+body.target+'%. Ao atingir um limite, autoriza venda a mercado apenas do saldo adquirido pelo grid, sem garantia de preço.':'Sem venda automática a mercado.')+' Confirma?'))return;action(async()=>{const r=await req('/start',body);backtest=null;selected=r.session.id;updateSessions([r.session,...sessions]);setSeries(real?'price':'roi');message(real?'Grid real registrado. Acompanhe abaixo as ordens confirmadas pela Binance.':'Simulação iniciada. O servidor continua acompanhando mesmo quando você fecha a página.');});});
+$('gsForm').addEventListener('submit',e=>{e.preventDefault();if(runMode==='history'){runBacktest();return;}if($('gsStart').disabled)return;const real=runMode==='real',body=real?realBody():config();if(real&&!confirm('INICIAR GRID REAL na conta '+accountBalance.name+'? Par '+pairLabel(pair)+', capital '+usd(body.capital)+', '+body.grids+' grades. Ordens reais serão enviadas à Binance. '+(body.stop||body.target?'Proteção global: stop '+body.stop+'%, meta '+body.target+'%. Ao atingir um limite, autoriza venda a mercado apenas do saldo adquirido pelo grid, sem garantia de preço.':'Sem venda automática a mercado.')+' Confirma?'))return;action(async()=>{const r=await req('/start',body);backtest=null;selected=r.session.id;updateSessions([r.session,...sessions]);if(real)await loadAccountBalance();setSeries(real?'price':'roi');message(real?'Grid real registrado. Acompanhe abaixo as ordens confirmadas pela Binance.':'Simulação iniciada. O servidor continua acompanhando mesmo quando você fecha a página.');});});
 $('gsBacktest').addEventListener('click',runBacktest);
 $('gsReport').addEventListener('click',()=>{const s=current();if(!s||typeof GridReport==='undefined')return;GridReport.open(GridReport.build(s,{fx,backtest:!!backtest,orderRows:s.config.mode==='real'?GridPreview.realOrderRows(s):[]}));});
-$('gsStopBot').addEventListener('click',()=>{const s=current(),real=s?.config.mode==='real';if(!selected||!confirm(real?'Cancelar somente as ordens do grid real? Isso não inicia novas vendas; uma venda já enviada pode executar. Moedas restantes permanecem na carteira.':'Encerrar a simulação? O relatório será congelado na última cotação observada. Nenhuma venda real será enviada.'))return;action(async()=>{const r=await req('/'+selected+'/stop',real?{confirmation:'ENCERRAR GRID REAL'}:{});updateSessions(sessions.map(s=>s.id===r.session.id?r.session:s));message(real?'Cancelamento solicitado. Aguarde a confirmação de todas as ordens.':'Simulação encerrada. Valores virtuais congelados.');});});
+$('gsStopBot').addEventListener('click',()=>{const s=current(),real=s?.config.mode==='real';if(!selected||!confirm(real?'Cancelar somente as ordens de '+pairLabel(s.config.symbol)+' na conta '+s.accountName+'? Isso não inicia novas vendas; uma venda já enviada pode executar. Moedas restantes permanecem na carteira.':'Encerrar a simulação? O relatório será congelado na última cotação observada. Nenhuma venda real será enviada.'))return;action(async()=>{const r=await req('/'+selected+'/stop',real?{confirmation:'ENCERRAR GRID REAL'}:{});updateSessions(sessions.map(s=>s.id===r.session.id?r.session:s));if(real)await loadAccountBalance();message(real?'Cancelamento solicitado. Aguarde a confirmação de todas as ordens.':'Simulação encerrada. Valores virtuais congelados.');});});
 $('gsReturn').addEventListener('click',()=>{backtest=null;message('');setSeries(current()?'roi':'market');render();});
-$('gsSessions').addEventListener('change',e=>{selected=e.target.value;backtest=null;setSeries(current()?(current().config.mode==='real'?'price':'roi'):'market');render();});
+$('gsSessions').addEventListener('change',e=>{selectSession(e.target.value);});
 document.querySelectorAll('[data-series]').forEach(b=>b.addEventListener('click',()=>setSeries(b.dataset.series)));
 document.querySelectorAll('[data-market-interval]').forEach(b=>b.addEventListener('click',()=>{if(marketInterval===b.dataset.marketInterval)return;marketInterval=b.dataset.marketInterval;candles=[];candlesAt=null;setPressed('[data-market-interval]',x=>x===b);$('gsChartHover').hidden=true;loadMarket();}));
 $('gsChart').addEventListener('pointermove',e=>{

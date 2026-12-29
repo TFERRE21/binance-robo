@@ -5,8 +5,9 @@ router.use(auth,(req,res,next)=>{if(!rules.owner(user(req)))return res.status(40
 const wrap=fn=>async(req,res)=>{try{res.json({success:true,...await fn(req)});}catch(e){res.status(e.safe?e.status||400:503).json({success:false,message:e.safe?e.message:'Laboratório indisponível. Confira a situação antes de repetir.'});}};
 const limit=(key,count)=>security.limit('pepe-lab-'+key,count,60,100);
 router.get('/',limit('list',30),wrap(req=>lab.list(user(req))));
-router.get('/analysis',limit('analysis',12),wrap(req=>lab.analysis(user(req))));
-router.get('/chart',limit('chart',60),wrap(req=>lab.chart(user(req),req.query.interval)));
+router.get('/pairs',limit('pairs',6),wrap(req=>lab.pairs(user(req))));
+router.get('/analysis',limit('analysis',12),wrap(req=>lab.analysis(user(req),req.query.symbol)));
+router.get('/chart',limit('chart',60),wrap(req=>lab.chart(user(req),req.query.interval,req.query.symbol)));
 router.post('/:id/range',limit('range',6),wrap(async req=>{if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(req.params.id))throw require('../services/spotMarketData').safe('Sessão inválida.');return {session:await lab.configureRange(user(req),req.params.id,req.body)};}));
 router.get('/account',limit('account',10),wrap(req=>{if(!/^\d{1,10}$/.test(String(req.query.id||'')))throw require('../services/spotMarketData').safe('Selecione uma conta.');return real.accountStatus(user(req),req.query.id);}));
 router.post('/grant',limit('grant',4),wrap(req=>real.enableAccount(user(req),req.body)));

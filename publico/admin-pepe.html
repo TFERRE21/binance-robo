@@ -2,9 +2,10 @@
 <html lang="pt-BR" data-cp-theme="light">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
-<title>Laboratório PEPE · Painel de operações — CriptoPro</title>
+<title>Laboratório Grid Spot · Painel de operações — CriptoPro</title>
 <link rel="stylesheet" href="/css/admin-pepe.css?v=5">
 <link rel="stylesheet" href="/css/grid-report.css?v=1">
+<link rel="stylesheet" href="/css/grid-portfolio.css?v=1">
 <link rel="icon" href="/icons/criptopro-192.png">
 </head>
 <body>
@@ -12,7 +13,7 @@
 <main>
 <div id="accessStatus" role="status">Validando acesso administrativo…</div>
 <div id="labApp" hidden>
-<div class="heading"><div class="pair"><span class="coin" aria-hidden="true">PE</span><div><h1>Laboratório PEPE</h1><p>Grid inteligente · PEPE/USDT · Binance Spot</p></div></div><div class="market-caption"><span>Cotação atual</span><strong id="price">—</strong><small id="priceBrl">—</small></div></div>
+<div class="heading"><div class="pair"><span class="coin" id="labCoin" aria-hidden="true">PE</span><div><h1>Laboratório Grid Spot</h1><p id="labPairTitle">Grid inteligente · PEPE/USDT · Binance Spot</p></div></div><div class="market-caption"><span>Cotação atual</span><strong id="price">—</strong><small id="priceBrl">—</small></div></div>
 <div class="overview">
 <button class="overview-card" id="paperOverview" type="button"><span>Simulação</span><strong>—</strong><small>Nenhuma sessão</small></button>
 <button class="overview-card" id="realOverview" type="button"><span>Operação real</span><strong>—</strong><small>Nenhuma sessão</small></button>
@@ -23,31 +24,33 @@
 <details><summary>Indicadores técnicos</summary><div class="metrics" id="studyMetrics"></div><p id="studyStatus" class="muted" role="status">Consultando mercado…</p></details>
 </section>
 <div class="tabs" role="tablist" aria-label="Modo de operação"><button id="paperTab" type="button" role="tab" aria-selected="true">Simulação</button><button id="realTab" type="button" role="tab" aria-selected="false">Real</button></div>
+<section class="gp-panel"><h2>Robôs do laboratório</h2><p class="gp-muted">Até 5 simulações e 5 reais em paralelo (limite real compartilhado com Grid Spot). Selecione um card para acompanhar ou encerrar.</p><div id="labPortfolio"></div></section>
 <div class="layout">
 <section class="panel chart-panel">
- <div class="section-head"><div><h2>Mapa de operações · PEPE</h2><p id="chartContext">Candles reais da Binance. Selecione uma sessão para ver as ordens.</p></div><div class="chart-controls" role="group" aria-label="Visualização do gráfico"><button type="button" data-chart="market" aria-pressed="true">Mercado</button><button type="button" data-chart="session" aria-pressed="false">Sessão</button><button type="button" data-chart="equity" aria-pressed="false">Patrimônio</button></div></div>
+ <div class="section-head"><div><h2 id="mapTitle">Mapa de operações · PEPE</h2><p id="chartContext">Candles reais da Binance. Selecione uma sessão para ver as ordens.</p></div><div class="chart-controls" role="group" aria-label="Visualização do gráfico"><button type="button" data-chart="market" aria-pressed="true">Mercado</button><button type="button" data-chart="session" aria-pressed="false">Sessão</button><button type="button" data-chart="equity" aria-pressed="false">Patrimônio</button></div></div>
  <div class="market-timebar" id="marketTimebar"><div id="marketPeriods" role="group" aria-label="Período das velas"></div><span id="marketWindow" class="muted" role="status">Consultando candles…</span></div>
  <div class="range-strip" id="rangeStrip"><div><span>Mínima recente</span><strong id="rangeMin">—</strong></div><div class="range-track"><i></i><span id="rangeMarker"></span></div><div><span>Máxima recente</span><strong id="rangeMax">—</strong></div></div>
  <div id="rangeSummary" class="range-summary" role="status"></div>
  <div class="chart-map" id="chartMap"></div>
- <div class="chart-stage"><canvas id="marketChart" aria-label="Preço PEPE, níveis das ordens e execuções conciliadas" role="img"></canvas><div id="marketChartEmpty" class="chart-empty" role="status">Aguardando dados de mercado…</div><div id="chartTooltip" class="chart-tooltip" hidden></div></div>
+ <div class="chart-stage"><canvas id="marketChart" aria-label="Preço do par, níveis das ordens e execuções conciliadas" role="img"></canvas><div id="marketChartEmpty" class="chart-empty" role="status">Aguardando dados de mercado…</div><div id="chartTooltip" class="chart-tooltip" hidden></div></div>
  <div class="chart-footer"><div class="chart-legend" id="chartLegend"><span><i class="dot-buy"></i> Compra</span><span><i class="dot-sell"></i> Venda</span><span><i class="dot-entry"></i> Entrada média</span><span><i class="dot-reserve"></i> Reserva</span><span><i class="dot-range"></i> Mín. / máx. recentes</span><span>▲ / ▼ Execuções conciliadas</span></div><label class="chart-check"><input type="checkbox" id="allLevels"> Todos os níveis</label></div>
  <p class="chart-note" id="chartNote">Alvos de ordem, não previsões de preço ou horário.</p>
 </section>
 <section class="panel config">
 <div class="section-head"><h2>Configurar robô</h2><span id="modeLabel" class="pill neutral">Virtual</span></div><p id="modeNote">Nenhuma ordem real será enviada.</p>
 <form id="settings">
+<label>Pesquisar moeda<input type="search" id="labPairSearch" placeholder="BTC, ETH, SOL, PEPE" autocomplete="off"></label><label>Par de negociação<select id="labSymbol"><option value="PEPEUSDT">PEPE/USDT</option></select></label><p id="labPairStatus" class="muted" role="status"></p>
 <label>Moeda do capital<select id="currency"><option value="BRL">Real (R$)</option><option value="USDT">USDT</option></select></label>
 <div class="form-grid"><label>Capital inicial<input id="initial" type="number" min="1" max="1000000" step=".01" value="3000" required></label><label>Capital reservado<input id="reserve" type="number" min="1" max="1000000" step=".01" value="1000" required></label></div>
 <div class="capital-summary" id="capitalSummary" aria-live="polite"></div>
 <div class="form-grid"><label>Meta diária (%)<input id="target" type="number" min=".1" max="10" step=".1" value="3" required></label><label>Limite de perda (%)<input id="stop" type="number" min=".1" max="50" step=".1" value="5" required></label></div>
-<div class="adaptive-box"><label class="check"><input id="adaptive" type="checkbox" checked><span><b>Defesa automática</b><small>PEPE + BTC + ETH, SOL e BNB</small></span></label><button id="suggest" class="btn accent" type="button">✦ Gerar estratégia automática</button><p id="suggestStatus" role="status">Ajusta as grades e filtros ao mercado; não inicia ordens.</p></div>
+<div class="adaptive-box"><label class="check"><input id="adaptive" type="checkbox" checked><span><b>Defesa automática</b><small>Par escolhido + BTC, ETH, SOL e BNB</small></span></label><button id="suggest" class="btn accent" type="button">✦ Gerar estratégia automática</button><p id="suggestStatus" role="status">Ajusta as grades e filtros ao mercado; não inicia ordens.</p></div>
 <div class="adaptive-box"><label class="check"><input id="dynamicRange" type="checkbox" checked><span><b>Faixa dinâmica</b><small>Recalcula níveis de compras futuras</small></span></label><label>Período da estratégia<select id="rangeInterval"></select></label><p>Últimos 48 candles fechados. Não muda o custo das posições nem as vendas abertas; mantém a reserva e os limites de risco.</p><button id="applyRange" class="btn" type="button" hidden>Aplicar à simulação ativa</button><p id="rangeConfigStatus" role="status"></p></div>
 <details id="advanced"><summary>Parâmetros avançados</summary>
 <div class="form-grid advanced-grid"><label>Queda para liberar reserva (%)<input id="drop" type="number" min=".5" max="40" step=".1" value="5" required></label><label>Quantidade de grades<input id="grids" type="number" min="4" max="20" step="1" value="8" required></label><label>Faixa abaixo (%)<input id="down" type="number" min="1" max="50" step=".1" value="12" required></label><label>Faixa acima (%)<input id="up" type="number" min="1" max="50" step=".1" value="8" required></label><label>Taxa por lado (%)<input id="fee" type="number" min=".01" max="1" step=".01" value=".1" required></label><label>Margem de lucro na defesa (%)<input id="protectMin" type="number" min=".05" max="2" step=".05" value=".2" required></label><label>ATR máximo (%)<input id="maxAtr" type="number" min=".1" max="15" step=".1" value="2" required></label><label>RSI mínimo<input id="rsiMin" type="number" min="1" max="90" step="1" value="30" required></label><label>RSI máximo<input id="rsiMax" type="number" min="10" max="99" step="1" value="70" required></label></div>
 <label>Filtro de tendência<select id="trend"><option value="not-bearish">Evitar tendência baixista</option><option value="bullish">Somente alta</option><option value="any">Qualquer tendência</option></select></label><p>Reserva depende da queda e dos filtros. 2% do capital fica fora das grades.</p>
 </details>
-<div id="realControls" hidden><button id="copyPaper" class="btn" type="button">Usar parâmetros da última simulação</button><label>Conta Binance<select id="account"></select></label><div id="accountInfo" class="muted" role="status">Selecione a conta.</div><button class="btn" id="checkAccount" type="button">Consultar saldo e permissões</button><button class="btn" id="grant" type="button" hidden>Autorizar API para Grid real</button><details><summary>Condições de operação real</summary><p>Meta diária ou limite de perda podem acionar venda a mercado do saldo do grid. Encerrar manualmente cancela ordens, mas não liquida o saldo. A defesa tenta preservar lucro com ordens limite, sem garantia de execução.</p></details></div>
+<div id="realControls" hidden><button id="copyPaper" class="btn" type="button">Usar parâmetros da simulação deste par</button><label>Conta Binance<select id="account"></select></label><div id="accountInfo" class="muted" role="status">Selecione a conta.</div><button class="btn" id="checkAccount" type="button">Consultar saldo e permissões</button><div class="gp-split"><label>Dividir saldo disponível em<select id="labSplitCount"><option value="2">2 novas estratégias</option><option value="3">3 novas estratégias</option><option value="4">4 novas estratégias</option><option value="5">5 novas estratégias</option></select></label><button class="btn" id="labSplit" type="button">Calcular capital por robô</button></div><button class="btn" id="grant" type="button" hidden>Autorizar API para Grid real</button><details><summary>Condições de operação real</summary><p>Meta diária ou limite de perda podem acionar venda a mercado do saldo do grid. Encerrar manualmente cancela ordens, mas não liquida o saldo. A defesa tenta preservar lucro com ordens limite, sem garantia de execução.</p></details></div>
 <button type="submit" id="start" class="primary">Iniciar simulação</button>
 <p id="actionStatus" class="muted" role="status"></p>
 </form>
@@ -61,7 +64,8 @@
 </div></div>
 <p class="warning bottom">Meta não é promessa de lucro. Ordens limite podem não executar e perdas podem superar o limite configurado. Simulação não reproduz liquidez e fila de ordens. R$ estimado pelo câmbio da sessão (ou atual para capital em USDT).</p>
 </div></main>
-<script src="/js/grid-report.js?v=1"></script>
+<script src="/js/grid-report.js?v=2"></script>
 <script src="/js/pepe-chart.js?v=1"></script>
-<script src="/js/admin-pepe.js?v=5"></script>
+<script src="/js/grid-portfolio.js?v=1"></script>
+<script src="/js/admin-pepe.js?v=6"></script>
 </body></html>

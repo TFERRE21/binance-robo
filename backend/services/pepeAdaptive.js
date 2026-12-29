@@ -12,14 +12,15 @@ function features(rows,time,span=60,quote=null){
  const values=c.map(r=>Number(r.close)),last=values.at(-1),price=positive(quote)?quote:last;
  return {at:(c.at(-1).time+span)*1000,price,one:pct(price,values.at(-2)),three:pct(price,values.at(-4)),five:pct(price,values.at(-6)),live:pct(price,last)};
 }
-function signal(feat,time,span=60){
- const pairs=Object.fromEntries(PAIRS.map(k=>[k,feat?.[k]||null])),fresh=x=>x&&[x.one,x.three,x.five,x.live,x.at].every(finite)&&x.at<=time&&time-x.at<=span*2000;
- if(!PAIRS.every(k=>fresh(pairs[k])))return {level:'unavailable',at:time,span,reason:'Dados de PEPE, BTC ou mercado incompletos.',pepe:pairs.PEPEUSDT,btc:pairs.BTCUSDT,breadth:null,average:null};
- const pepe=pairs.PEPEUSDT,btc=pairs.BTCUSDT,alts=PAIRS.slice(2).map(k=>pairs[k]),breadth=alts.filter(x=>x.three<-.35).length,average=alts.reduce((n,x)=>n+x.three,0)/alts.length;
+const pairsFor=(symbol=PAIRS[0])=>[...new Set([symbol,...PAIRS.slice(1)])];
+function signal(feat,time,span=60,symbol=PAIRS[0]){
+ const names=pairsFor(symbol),pairs=Object.fromEntries(names.map(k=>[k,feat?.[k]||null])),fresh=x=>x&&[x.one,x.three,x.five,x.live,x.at].every(finite)&&x.at<=time&&time-x.at<=span*2000;
+ if(!names.every(k=>fresh(pairs[k])))return {level:'unavailable',at:time,span,reason:'Dados do par, BTC ou mercado incompletos.',pepe:pairs[symbol],btc:pairs.BTCUSDT,breadth:null,average:null};
+ const pepe=pairs[symbol],btc=pairs.BTCUSDT,alts=PAIRS.slice(2).map(k=>pairs[k]),breadth=alts.filter(x=>x.three<-.35).length,average=alts.reduce((n,x)=>n+x.three,0)/alts.length;
  // For 5-min historical replay, widen thresholds to avoid calling the longer interval 1 minute.
  const scale=span===60?1:Math.sqrt(span/60),warnings=[];
  if(btc.one<=-.40*scale||btc.three<=-.75*scale||btc.live<=-.30*scale)warnings.push('BTC em queda rápida');
- if(pepe.one<=-1.20*scale||pepe.three<=-2*scale||pepe.live<=-.90*scale)warnings.push('PEPE em queda rápida');
+ if(pepe.one<=-1.20*scale||pepe.three<=-2*scale||pepe.live<=-.90*scale)warnings.push(symbol.replace(/USDT$/,'')+' em queda rápida');
  if(breadth>=2&&average<=-.65*scale)warnings.push('Pressão de venda em ETH, SOL e BNB');
  const caution=!warnings.length&&(btc.three<=-.30*scale||pepe.three<=-.8*scale||breadth>=2&&average<=-.35*scale);
  return {level:warnings.length?'defense':caution?'caution':'normal',at:time,span,reason:warnings.join(' · ')||(caution?'Força de compra diminuindo':'Sem gatilho de queda rápida'),pepe,btc,breadth,average};
@@ -66,4 +67,4 @@ function safeParams(settings,analysis){
  const pressure=analysis.market?.level!=='normal',down=Math.round(clamp(atr*(pressure?12:9),8,30)*10)/10,up=Math.round(clamp(atr*6,4,18)*10)/10;
  return {...settings,adaptive:true,protectMin:settings.protectMin??.2,down,up,drop:Math.round(down*.45*10)/10,grids:pressure?6:8,maxAtr:Math.round(clamp(atr*1.6,1,8)*10)/10,rsiMin:30,rsiMax:65,trend:pressure?'bullish':'not-bearish'};
 }
-module.exports={PAIRS,features,signal,append,enabled,update,target,safeParams};
+module.exports={PAIRS,pairsFor,features,signal,append,enabled,update,target,safeParams};

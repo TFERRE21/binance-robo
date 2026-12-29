@@ -70,7 +70,7 @@ test('new configuration preserves all JS IDs and uses selected pair and authenti
 });
 test('UI controls update the preview, load selected market data and submit paper configuration by default',async()=>{
  const vm=require('node:vm'),read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
- const html=read('publico/grid-spot.html'),calls=[];
+ const html=read('publico/grid-spot.html'),calls=[];let activated=false;
  class Element{
   constructor(value=''){this.value=value;this.dataset={};this.style={};this.events={};this.children=[];this.classList={toggle(){}};this.hidden=false;this.disabled=false;}
   addEventListener(name,fn){this.events[name]=fn;}
@@ -101,15 +101,15 @@ test('UI controls update the preview, load selected market data and submit paper
    if(url.includes('/quote?')){const symbol=new URL(url,'https://example.test').searchParams.get('symbol');data={quote:{symbol,price:symbol==='ETHUSDT'?2500:50000,time:Date.now(),change:1.2},brl:5.5};}
    else if(url.endsWith('/pairs'))data={pairs:[{symbol:'BTCUSDT',base:'BTC',price:'50000',change:1.2,limit:true,tick:'0.01',step:'0.00001',minQty:'0.00001',minCost:'5'},{symbol:'ETHUSDT',base:'ETH',price:'2500',change:4.5,limit:true,tick:'0.01',step:'0.0001',minQty:'0.0001',minCost:'5'},{symbol:'PEPEUSDT',base:'PEPE',price:'0.000005',change:8,limit:true,tick:'0.00000001',step:'1',minQty:'1',minCost:'100'}]};
    else if(url.endsWith('/accounts'))data={accounts:[{id:'9',name:'Sergio'},{id:'10',name:'Outra'}],realEnabled:false,canEnableReal:true};
-   else if(url.includes('/account-status?'))data={name:url.includes('accountId=10')?'Outra':'Sergio',free:'72.609999',canTrade:true,enabled:false,canEnableReal:true,robotState:{activeRobotIds:url.includes('accountId=10')?['5']:[],engineRunning:false,openPositions:5}};
-   else if(url.endsWith('/real-access'))data={name:'Sergio',free:'72.609999',canTrade:true,enabled:true,canEnableReal:false};
+   else if(url.includes('/account-status?'))data={name:url.includes('accountId=10')?'Outra':'Sergio',free:'72.609999',available:'72.609999',reserved:0,canTrade:true,enabled:activated&&!url.includes('accountId=10'),canEnableReal:!activated||url.includes('accountId=10'),robotState:{activeRobotIds:url.includes('accountId=10')?['5']:[],engineRunning:false,openPositions:5}};
+   else if(url.endsWith('/real-access')){activated=true;data={name:'Sergio',free:'72.609999',canTrade:true,enabled:true,canEnableReal:false};}
    else if(url.endsWith('/sessions'))data={sessions:[]};
    else if(url.includes('/candles?'))data={rows:[[Date.now()-3600000,'50000','51000','49000','50500','1']]};
    else if(url.endsWith('/backtest'))data={state:model,from:model.startedAt,to:model.lastTime,observations:1};
    else if(url.endsWith('/start'))data={session:body.mode==='real'?realSession:session};
    else throw Error('Unexpected '+url);return {ok:true,status:200,json:async()=>({success:true,...data})};
   }};
- vm.runInNewContext(read('publico/js/grid-spot.js'),context);
+ vm.runInNewContext(read('publico/js/grid-portfolio.js'),context);vm.runInNewContext(read('publico/js/grid-spot.js'),context);
  const flush=()=>new Promise(resolve=>setImmediate(resolve));await flush();
  const get=id=>elements.get(id),click=(selector,key,value)=>buttons[selector].find(b=>b.dataset[key]===value).events.click();
  assert.match(get('gsPreviewLower').textContent,/47\.500/);
@@ -137,7 +137,7 @@ test('UI controls update the preview, load selected market data and submit paper
  get('gsBacktest').events.click();await flush();const backtest=calls.find(x=>x.url.endsWith('/backtest'));assert.equal(backtest.body.mode,'paper');assert.equal(backtest.body.symbol,'BTCUSDT');assert.equal(backtest.body.grids,20);
  click('[data-run-mode]','runMode','live');assert.equal(get('gsStart').hidden,false);assert.equal(get('gsBacktest').hidden,true);
  get('gsForm').events.submit({preventDefault(){}});await flush();const live=calls.find(x=>x.url.endsWith('/start'));assert.equal(live.body.mode,'paper');assert.equal(live.body.capital,1000);
- assert.equal(get('gsStart').disabled,true);assert.equal(get('gsStopBot').hidden,false);
+ assert.equal(get('gsStart').disabled,false,'Another simulation can be started');assert.equal(get('gsStopBot').hidden,false);
  assert.match(get('gsAccountStatus').textContent,/Sergio/);
  get('gsPair').value='ETHUSDT';get('gsPair').events.change();await flush();assert.equal(get('gsPairTitle').textContent,'ETH/USDT');assert.match(get('gsPrice').textContent,/2\.500/);assert.ok(calls.some(x=>x.url.includes('candles?symbol=ETHUSDT')));
  click('[data-run-mode]','runMode','real');await flush();assert.equal(get('gsStart').disabled,true);assert.match(get('gsRunHint').textContent,/Libere o modo real/);
@@ -161,6 +161,8 @@ test('UI controls update the preview, load selected market data and submit paper
  assert.match(orderRows[1].cells[6].children[0].textContent,/0,002 ETH/);assert.match(orderRows[2].cells[7].children[3].textContent,/900/);
  assert.match(get('gsEvents').children[0].cells[2].textContent,/900/);
  click('[data-series]','series','market');await flush();assert.equal(get('gsRealOrders').hidden,false);
+ assert.equal(get('gsStart').disabled,true,'Duplicate real symbol in same account cannot start');
+ get('gsPair').value='BTCUSDT';get('gsPair').events.change();await flush();assert.equal(get('gsStart').disabled,false,'Different real pair is permitted with available funds');
  get('gsAccount').value='10';get('gsAccount').events.change();await flush();
  assert.equal(get('gsStart').disabled,true);assert.equal(get('gsRealAccess').hidden,false);assert.match(get('gsRealAccessNote').textContent,/Outra/);assert.match(get('gsRobotState').textContent,/#5/);
  const reads=calls.filter(x=>x.url.includes('/account-status?')).length;get('gsRefreshAccount').events.click();await flush();assert.equal(calls.filter(x=>x.url.includes('/account-status?')).length,reads+1);

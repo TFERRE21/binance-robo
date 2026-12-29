@@ -1,5 +1,6 @@
 'use strict';
 const db=require('./db'),real=require('./gridSpotReal'),rules=require('./pepeLabRules'),paper=require('./pepeLabPaper'),{market,latest}=require('./pepeLabStudy'),{safe}=require('./spotMarketData'),crypto=require('node:crypto');
+const adaptive=require('./pepeAdaptive');
 let schema,busy=false;
 function assertOwner(id){if(!rules.owner(id))throw safe('Laboratório exclusivo do administrador.',403);}
 function ensure(){if(!schema)schema=db.query(`CREATE TABLE IF NOT EXISTS cp_pepe_lab_paper(
@@ -30,11 +31,27 @@ async function stopPaper(id,uuid){
  await conn.query('UPDATE cp_pepe_lab_paper SET state=$3,status=$4,revision=revision+1 WHERE id=$1 AND user_id=$2',[uuid,id,JSON.stringify(s),s.status]);await conn.query('COMMIT');return {id:uuid,...s};
  }catch(e){await conn.query('ROLLBACK').catch(()=>{});throw e;}finally{conn.release();}
 }
+async function suggest(id,raw){
+ assertOwner(id);
+ const [ctx,a]=await Promise.all([context(raw),latest({adaptive:true})]);
+ if(a.market.level==='unavailable')throw safe('Dados de mercado insuficientes para gerar estratégia.',503);
+ const suggested=adaptive.safeParams(ctx.c,a);if(!suggested)throw safe('Volatilidade indisponível.',503);
+ for(const grids of [...new Set([suggested.grids,6,4,8,10])]){
+  try{
+   const c=rules.settings({...suggested,grids}),body=rules.config(c,ctx.fx),config={...ctx.config,...real.realConfig({...body,accountId:'1',confirmation:'INICIAR GRID REAL',protectionConfirmation:'AUTORIZAR VENDA AUTOMATICA DO GRID'}),lab:body.lab};
+   real.plan(config,ctx.p,ctx.price,Date.now());return {settings:c,analysis:a,price:ctx.price};
+  }catch(_){}
+ }
+ throw safe('Capital insuficiente para a grade automática respeitar os mínimos da Binance. Ajuste o capital.');
+}
 async function backtest(id,raw){
- assertOwner(id);const {p,config,fx}=await context(raw),hours=raw.hours===72?72:24,n=hours*12,rows=await market.binanceHistory(rules.SYMBOL,'5m',n+rules.WARMUP);
+ assertOwner(id);const {p,config,fx}=await context(raw),hours=raw.hours===72?72:24,n=hours*12,all=await Promise.all((adaptive.enabled({config})?adaptive.PAIRS:[rules.SYMBOL]).map(k=>market.binanceHistory(k,'5m',n+rules.WARMUP))),rows=all[0];
+ if(all.some(series=>series.length!==rows.length||series.some((b,i)=>b.time!==rows[i].time)))throw safe('Históricos de mercado não alinhados.',422);
  if(rows.length!==n+rules.WARMUP)throw safe('Histórico incompleto.',422);
  const first=rows[rules.WARMUP-1],time=(first.time+rules.SPAN)*1000;
- const observations=rows.slice(rules.WARMUP).map((b,k)=>{const i=k+rules.WARMUP,at=(b.time+rules.SPAN)*1000;return {price:Number(b.close),at,analysis:rules.study(rows.slice(i-rules.WARMUP+1,i+1),at)};});
+ const observations=rows.slice(rules.WARMUP).map((b,k)=>{const i=k+rules.WARMUP,at=(b.time+rules.SPAN)*1000;const analysis=rules.study(rows.slice(i-rules.WARMUP+1,i+1),at);
+ if(adaptive.enabled({config}))analysis.market=adaptive.signal(Object.fromEntries(adaptive.PAIRS.map((k,j)=>[k,adaptive.features(all[j].slice(i-6,i+1),at,300)])),at,300);
+ return {price:Number(b.close),at,analysis};});
  function simulate(target){
   const c=structuredClone(config);c.lab.settings.target=target;
   let s=paper.initialize(real.plan(c,p,Number(first.close),time),time);
@@ -42,7 +59,7 @@ async function backtest(id,raw){
   if(s.status==='RUNNING')s.status='BACKTEST_END';return s;
  }
  const s=simulate(config.lab.settings.target),comparison=[...new Set([3,5,config.lab.settings.target])].sort((a,b)=>a-b).map(target=>{const r=target===config.lab.settings.target?s:simulate(target);return {target,status:r.status,roi:r.roi,pnl:r.pnl,drawdown:r.drawdown,cycles:r.completedGridCycles,lastTime:r.lastTime};});
- return {state:s,comparison,fx,hours,source:'Candles fechados de 5 min; sem confirmação de execução, sem fila de ordens ou dados intrabar.'};
+ return {state:s,comparison,fx,hours,source:'Candles fechados de 5 min; defesa aproximada (ao vivo: 1 min + cotação). Sem fila de ordens ou dados intrabar.'};
 }
 async function startReal(id,raw){
  assertOwner(id);if(!rules.canReal(id)||raw.confirmation!=='ATIVAR PEPE REAL')throw safe('Confirme explicitamente a ativação real do laboratório.',403);
@@ -56,12 +73,12 @@ async function stopReal(id,uuid,confirmation){
  if(!(await real.list(id)).some(s=>s.id===uuid&&s.config.lab))throw safe('Sessão do laboratório não encontrada.',404);
  return real.stop(id,uuid,confirmation);
 }
-async function analysis(id){assertOwner(id);const [a,t,fx,bars]=await Promise.all([latest(),market.ticker('binance',rules.SYMBOL,{fresh:true}),market.ticker('binance','USDTBRL').then(x=>Number(x.last)).catch(()=>null),market.binanceHistory(rules.SYMBOL,'5m',rules.WARMUP)]);return {analysis:a,price:Number(t.last),change:t.change,fx,bars:bars.map(b=>({time:(b.time+rules.SPAN)*1000,close:Number(b.close)})),asOf:Date.now()};}
+async function analysis(id){assertOwner(id);const [a,t,fx,bars]=await Promise.all([latest({adaptive:true}),market.ticker('binance',rules.SYMBOL,{fresh:true}),market.ticker('binance','USDTBRL').then(x=>Number(x.last)).catch(()=>null),market.binanceHistory(rules.SYMBOL,'5m',rules.WARMUP)]);return {analysis:a,price:Number(t.last),change:t.change,fx,bars:bars.map(b=>({time:(b.time+rules.SPAN)*1000,close:Number(b.close)})),asOf:Date.now()};}
 async function tick(){
  if(busy)return;busy=true;
  try{
   await ensure();const rows=(await db.query("SELECT id,user_id,state,revision FROM cp_pepe_lab_paper WHERE status='RUNNING' LIMIT 5")).rows;if(!rows.length)return;
-  const [t,a]=await Promise.all([market.ticker('binance',rules.SYMBOL,{fresh:true}),latest().catch(()=>null)]),time=Date.now();
+  const [t,a]=await Promise.all([market.ticker('binance',rules.SYMBOL,{fresh:true}),latest({adaptive:rows.some(r=>adaptive.enabled(r.state))}).catch(()=>null)]),time=Date.now();
   for(const r of rows){
    const s=rules.owner(r.user_id)?paper.step(r.state,Number(t.last),time,a):paper.close(r.state,'ACCESS_EXPIRED',r.state.price,r.state.lastTime,false);
    await db.query("UPDATE cp_pepe_lab_paper SET state=$2,status=$3,revision=revision+1 WHERE id=$1 AND revision=$4 AND status='RUNNING'",[r.id,JSON.stringify(s),s.status,r.revision]);
@@ -69,4 +86,4 @@ async function tick(){
  }catch(_){console.warn('[PEPE LAB] Dados de simulação temporariamente indisponíveis.');}finally{busy=false;}
 }
 function run(){return setInterval(tick,15000).unref();}
-module.exports={list,startPaper,stopPaper,startReal,stopReal,backtest,analysis,run};
+module.exports={list,startPaper,stopPaper,startReal,stopReal,backtest,analysis,suggest,run};

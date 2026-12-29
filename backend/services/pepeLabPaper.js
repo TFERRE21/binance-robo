@@ -1,6 +1,6 @@
 'use strict';
 // Simulated orders only: no credentials, no private API or route to real orders.
-const rules=require('./pepeLabRules');
+const rules=require('./pepeLabRules'),adaptive=require('./pepeAdaptive');
 function mark(s,price,time){
  const fee=s.config.fee;s.price=price;s.lastTime=time;s.cash=s.reserve+s.slots.reduce((n,x)=>n+x.cash,0);s.base=(s.dust||0)+s.slots.reduce((n,x)=>n+x.qty,0);
  s.equity=s.cash+s.base*price*(1-fee);s.pnl=s.equity-s.config.capital;s.roi=s.pnl/s.config.capital*100;s.peak=Math.max(s.peak,s.equity);s.drawdown=Math.max(s.drawdown,(s.peak-s.equity)/s.peak*100);
@@ -11,6 +11,7 @@ function initialize(plan,time){
 }
 function event(s,x,side,price,qty,fee,time,profit=null,reason='GRID'){
  s.tradeCount++;if(side==='BUY')s.buys++;else s.sells++;
+ if(s.realizedBreakdown&&side==='SELL'&&profit!==null){if(profit>=0)s.realizedBreakdown.gain+=profit;else s.realizedBreakdown.loss+=profit;}
  s.events.push({side,price,qty,fee,time,profit,reason,slot:x.index});if(s.events.length>300)s.events.shift();
 }
 function close(s,reason,price,time,liquidate){
@@ -34,13 +35,27 @@ function step(state,price,time,analysis){
   if(o.side==='BUY'&&price<p){const qty=o.quantity,fee=qty*p*feeRate,cost=qty*p+fee;
    x.cash-=cost;x.cost=cost;x.qty=qty;x.phase='WAIT_SELL';s.fees+=fee;event(s,x,'BUY',p,qty,fee,time);x.order=null;
   }else if(o.side==='SELL'&&price>p){const qty=o.quantity,fee=qty*p*feeRate,basis=x.cost*qty/x.qty,pnl=qty*p-fee-basis;
-   s.dust+=x.qty-qty;s.dustCost+=x.cost-basis;x.cash+=qty*p-fee;x.qty=0;x.cost=0;x.phase='WAIT_BUY';s.fees+=fee;s.realized+=pnl;s.gridProfit+=pnl;s.cycles++;s.completedGridCycles++;event(s,x,'SELL',p,qty,fee,time,pnl);x.order=null;
+   s.dust+=x.qty-qty;s.dustCost+=x.cost-basis;x.cash+=qty*p-fee;x.qty=0;x.cost=0;x.phase='WAIT_BUY';s.fees+=fee;s.realized+=pnl;if(!o.protection){s.gridProfit+=pnl;s.cycles++;s.completedGridCycles++;}event(s,x,'SELL',p,qty,fee,time,pnl,o.protection?'ADAPTIVE_EXIT':'GRID');x.order=null;if(x.originalSellPrice)x.sellPrice=x.originalSellPrice;x.lastRepriceAt=null;
   }
  }
  mark(s,price,time);const target=rules.update(s,analysis,time),reason=s.roi<=-s.config.stop?'STOP_LOSS':target;if(reason)return close(s,reason,price,time,true);
+ if(adaptive.enabled(s)){
+  let changed=false;
+  for(const x of s.slots.filter(x=>x.order)){
+   const next=x.order.side==='SELL'&&(!x.lastRepriceAt||time-x.lastRepriceAt>=30000)?adaptive.target(s,x,s.lab.tick):null;
+   if(next||x.order.side==='BUY'&&s.lab.defense?.buyPaused){
+    adaptive.append(s,next?'REPRICE_SELL':'PAUSE_BUY',time,{slot:x.index,from:x.order.price,to:next||null,reason:s.lab.defense.reason});
+    adaptive.append(s,'CANCEL_CONFIRMED',time,{slot:x.index,side:x.order.side,status:'SIMULATED_CANCELED'});x.order=null;changed=true;
+   }
+  }
+  if(changed)return s;
+ }
  const x=s.slots.find(x=>x.phase==='WAIT_SELL'&&!x.order)||[...s.slots].reverse().find(x=>x.phase==='WAIT_BUY'&&!x.order&&price>x.low&&rules.eligible(s,x));
- if(x){const side=x.phase==='WAIT_SELL'?'SELL':'BUY',limit=side==='SELL'?x.sellPrice:x.buyPrice,quantity=quant(side==='SELL'?x.qty*.99:Math.min(x.cash,x.budget)/Number(limit)/(1+Math.max(feeRate,.01)),s);
-  if(quantity>0&&quantity*Number(limit)>=Number(s.lab.minCost||0))x.order={side,price:limit,quantity,placedAt:time,status:'SIMULATED_OPEN'};
+ if(x){const side=x.phase==='WAIT_SELL'?'SELL':'BUY',next=side==='SELL'?adaptive.target(s,x,s.lab.tick):null,limit=side==='SELL'?(next||x.sellPrice):x.buyPrice,quantity=quant(side==='SELL'?x.qty*.99:Math.min(x.cash,x.budget)/Number(limit)/(1+Math.max(feeRate,.01)),s);
+  if(quantity>0&&quantity*Number(limit)>=Number(s.lab.minCost||0)){
+   if(next){adaptive.append(s,'SELL_ADJUSTED',time,{slot:x.index,from:x.sellPrice,to:limit,reason:s.lab.defense.reason});x.sellPrice=limit;x.lastRepriceAt=time;}
+   x.order={side,price:limit,quantity,placedAt:time,status:'SIMULATED_OPEN',...(side==='SELL'&&adaptive.enabled(s)&&Number(limit)<Number(x.originalSellPrice||x.high)?{protection:true}:{})};
+  }
   else{s.status='REVIEW';s.note='Quantidade virtual abaixo do mínimo da corretora; revise a estratégia.';}}
 
  return s;

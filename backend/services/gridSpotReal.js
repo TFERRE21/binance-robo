@@ -8,7 +8,7 @@ const {canOperate,getUserAccess}=require('./accessPolicy');
 const {validateBuy}=require('./spotMarketOrders');
 const {createMarketData,safe,validSymbol}=require('./spotMarketData'),market=createMarketData();
 const ACTIVE=['RUNNING','STOPPING','REVIEW'];
-const lab=require('./pepeLabRules');
+const lab=require('./pepeLabRules'),adaptive=require('./pepeAdaptive');
 const enabled=()=>process.env.GRID_SPOT_REAL_ENABLED==='true';
 // An explicit server setting is authoritative. With no setting, only the configured
 // administrator may opt in an account they own; never enable all users implicitly.
@@ -79,11 +79,11 @@ function plan(c,p,price,time){
     const quantity=floor(budget/n(low)/(1+Math.max(c.fee,.01)),p.step);
     validateBuy(p,{type:'LIMIT',quantity,price:low},String(c.capital),floor(price,p.tick));
     if(n(floor(n(quantity)*.98,p.step))*n(high)<n(p.minCost||0))throw safe('Capital por grid insuficiente após descontos de taxas e arredondamento.');
-    return {index:i,...(split?{tranche:split.groups[i]}:{}),low:n(low),high:n(high),buyPrice:low,sellPrice:high,budget,cash:budget,qty:0,cost:0,phase:'WAIT_BUY',order:null};
+    return {index:i,...(split?{tranche:split.groups[i],originalSellPrice:high}:{}),low:n(low),high:n(high),buyPrice:low,sellPrice:high,budget,cash:budget,qty:0,cost:0,phase:'WAIT_BUY',order:null};
   });
   return {config:c,status:'RUNNING',startedAt:time,lastTime:time,startPrice:price,lower:base.lower,upper:base.upper,price,
-    slots,...(split?{lab:{trigger:split.trigger,released:false,day:require('./walletCalendarRules').dayKey(time),dayStart:c.capital,dayStartedAt:time,dayReturn:0,lotStep:p.step,minCost:p.minCost,buyBlocked:'Aguardando análise',study:null}}:{}),events:[],points:[],buys:0,sells:0,tradeCount:0,cycles:0,completedGridCycles:0,realized:0,gridProfit:0,
-    fees:0,otherFees:{},cash:c.capital,base:0,equity:c.capital,roi:0,pnl:0,peak:c.capital,drawdown:0,reserve:c.capital-slots.reduce((n,x)=>n+x.budget,0),dust:0};
+    slots,...(split?{lab:{trigger:split.trigger,released:false,day:require('./walletCalendarRules').dayKey(time),dayStart:c.capital,dayStartedAt:time,dayReturn:0,lotStep:p.step,tick:p.tick,minCost:p.minCost,actions:[],buyBlocked:'Aguardando análise',study:null}}:{}),events:[],points:[],buys:0,sells:0,tradeCount:0,cycles:0,completedGridCycles:0,realized:0,gridProfit:0,
+    fees:0,otherFees:{},...(split?{realizedBreakdown:{gain:0,loss:0},dustCost:0}:{}),cash:c.capital,base:0,equity:c.capital,roi:0,pnl:0,peak:c.capital,drawdown:0,reserve:c.capital-slots.reduce((n,x)=>n+x.budget,0),dust:0};
 }
 const protectedGrid=c=>c.stop>0||c.target>0;
 function mark(s,price,time){
@@ -123,13 +123,14 @@ function settle(s,slot,order,trades,reason='GRID'){
       const basis=slot.cost*Math.min(1,sold/slot.qty);
       profit=f.quote-f.quoteFee-basis;slot.cash+=f.quote-f.quoteFee;
       slot.qty=Math.max(0,slot.qty-sold);slot.cost-=basis;s.sells++;s.realized+=profit;
+      if(s.realizedBreakdown){if(profit>=0)s.realizedBreakdown.gain+=profit;else s.realizedBreakdown.loss+=profit;}
       if(order.status==='FILLED'&&reason==='GRID'){s.cycles++;s.completedGridCycles++;s.gridProfit+=profit;}
     }
     s.events.push({side,reason,price:f.quote/f.qty,qty:f.qty,fee:f.quoteFee+f.baseFee*(f.quote/f.qty),otherFees:f.other,profit,time:Date.now(),orderId:idString(order.orderId)});
     s.tradeCount++;if(s.events.length>150)s.events.shift();
   }
   slot.lastOrder={id:idString(order.orderId),side,status:order.status,filled:f.qty};slot.order=null;
-  if(side==='SELL'&&order.status==='FILLED'&&reason==='GRID'){s.dust+=slot.qty;slot.qty=0;slot.cost=0;}
+  if(side==='SELL'&&order.status==='FILLED'&&['GRID','ADAPTIVE_EXIT'].includes(reason)){s.dust+=slot.qty;if(s.dustCost!==undefined)s.dustCost+=slot.cost;slot.qty=0;slot.cost=0;if(slot.originalSellPrice)slot.sellPrice=slot.originalSellPrice;slot.lastRepriceAt=null;}
   slot.phase=slot.qty>0?'WAIT_SELL':'WAIT_BUY';
 }
 const terminal=new Set(['FILLED','CANCELED','EXPIRED','EXPIRED_IN_MATCH','REJECTED']);
@@ -262,8 +263,8 @@ function exitQuantity(p,owned,price){
 async function protectExit(q,row,s,a,marketData,persist){
   const symbol=s.config.symbol;
   if(!s.exit){
-    s.exit={qty:s.dust+s.slots.reduce((v,x)=>v+x.qty,0),cost:s.slots.reduce((v,x)=>v+x.cost,0),cash:0,order:null,attempts:0};
-    s.dust=0;for(const slot of s.slots){slot.qty=0;slot.cost=0;slot.phase='WAIT_BUY';}
+    s.exit={qty:s.dust+s.slots.reduce((v,x)=>v+x.qty,0),cost:(s.dustCost||0)+s.slots.reduce((v,x)=>v+x.cost,0),cash:0,order:null,attempts:0};
+    s.dust=0;if(s.dustCost!==undefined)s.dustCost=0;for(const slot of s.slots){slot.qty=0;slot.cost=0;slot.phase='WAIT_BUY';}
     await persist(q,row,s);
   }
   const exit=s.exit;
@@ -308,7 +309,7 @@ async function poll(q,row,{getAccount=account,marketData=market,access=getUserAc
     let order=await a.client.getOrder({symbol,...(slot.order.id?{orderId:slot.order.id}:{origClientOrderId:slot.order.clientId})});
     slot.order.id=verified(order,slot,symbol);slot.order.status=order.status;slot.order.filled=order.executedQty;
     await persist(q,row,s);
-    if(s.status==='STOPPING'&&!terminal.has(order.status)){
+    if((s.status==='STOPPING'||slot.order.cancelIntent)&&!terminal.has(order.status)){
       try{await a.client.cancelOrder({symbol,orderId:slot.order.id});}catch(_){}
       order=await a.client.getOrder({symbol,orderId:slot.order.id});verified(order,slot,symbol);
       if(!terminal.has(order.status))throw safe('Cancelamento ainda não confirmado. Confira a Binance.');
@@ -316,8 +317,10 @@ async function poll(q,row,{getAccount=account,marketData=market,access=getUserAc
     if(terminal.has(order.status)){
       const trades=n(order.executedQty)>0?await a.client.myTrades({symbol,orderId:slot.order.id,limit:1000}):[];
       // External cancellation of a grid order stops new submissions until a user reviews.
-      if(s.status==='RUNNING'&&order.status!=='FILLED'){s.status='REVIEW';s.note='Ordem cancelada, expirada ou recusada. Encerre o grid e consulte a Binance.';}
-      settle(s,slot,order,trades);
+      const intent=slot.order.cancelIntent,reason=slot.order.protection?'ADAPTIVE_EXIT':'GRID';
+      if(s.status==='RUNNING'&&order.status!=='FILLED'&&!(intent&&order.status==='CANCELED')){s.status='REVIEW';s.note='Ordem cancelada, expirada ou recusada. Encerre o grid e consulte a Binance.';}
+      settle(s,slot,order,trades,reason);
+      if(intent)adaptive.append(s,'CANCEL_CONFIRMED',Date.now(),{slot:slot.index,side:order.side,status:order.status,reason:intent.reason});
     }else if(!['NEW','PARTIALLY_FILLED','PENDING_CANCEL'].includes(order.status))throw safe('Estado da ordem não reconhecido.');
     else if(protectedGrid(s.config)&&n(order.executedQty)>0)partials.push({index:s.slots.indexOf(slot),order,trades:await a.client.myTrades({symbol,orderId:slot.order.id,limit:1000})});
     await persist(q,row,s);
@@ -332,14 +335,48 @@ async function poll(q,row,{getAccount=account,marketData=market,access=getUserAc
   const price=n(t.last);if(!Number.isFinite(price)||price<=0)throw safe('Cotação inválida.');
   if(protectedGrid(s.config)){
     await riskMark(s,price,Date.now(),partials,marketData);
-    const reason=riskReason(s)||(s.config.lab?lab.update(s,await readStudy().catch(()=>null),Date.now()):null);if(reason){s.exitReason=reason;s.status='STOPPING';s.note='Proteção global acionada; cancelando ordens antes de vender somente o saldo do grid.';await persist(q,row,s);return;}
+    const reason=riskReason(s)||(s.config.lab?lab.update(s,await readStudy({adaptive:adaptive.enabled(s)}).catch(()=>null),Date.now()):null);if(reason){s.exitReason=reason;s.status='STOPPING';s.note='Proteção global acionada; cancelando ordens antes de vender somente o saldo do grid.';await persist(q,row,s);return;}
   }else mark(s,price,Date.now());
   await persist(q,row,s);
+  // Adaptive changes only apply to explicitly enabled new lab sessions. Journal cancellation
+  // intent before network I/O. Reconcile every fill before replacing, including partials.
+  if(adaptive.enabled(s)){
+    const time=Date.now(),changes=[];
+    for(const slot of s.slots.filter(x=>x.order)){
+      if(slot.order.side==='BUY'&&s.lab.defense?.buyPaused)changes.push({slot,kind:'PAUSE_BUY',reason:s.lab.defense.reason});
+      else if(slot.order.side==='SELL'&&(!slot.lastRepriceAt||time-slot.lastRepriceAt>=30000)){
+        const next=adaptive.target(s,slot,p.tick);
+        if(next)changes.push({slot,kind:'REPRICE_SELL',reason:s.lab.defense.reason,next});
+      }
+    }
+    if(changes.length){
+      for(const {slot,kind,reason,next} of changes){
+        slot.order.cancelIntent={kind,reason,time};adaptive.append(s,kind,time,{slot:slot.index,reason,from:slot.order.price,to:next||null});
+      }
+      await persist(q,row,s);
+      for(const {slot} of changes){
+        const orderId=slot.order.id;if(!orderId)throw safe('Ordem sem identificação; confira a Binance antes de alterar.');
+        // Cancellation is never assumed successful from its HTTP response.
+        try{await a.client.cancelOrder({symbol,orderId});}catch(_){}
+        const order=await a.client.getOrder({symbol,orderId});verified(order,slot,symbol);
+        if(!terminal.has(order.status))throw safe('Cancelamento adaptativo sem confirmação. Confira a Binance.');
+        if(!['CANCELED','FILLED'].includes(order.status))throw safe('Ordem adaptativa retornou estado inesperado.');
+        const trades=n(order.executedQty)>0?await a.client.myTrades({symbol,orderId,limit:1000}):[];
+        const reason=slot.order.protection?'ADAPTIVE_EXIT':'GRID',intent=slot.order.cancelIntent;
+        settle(s,slot,order,trades,reason);
+        adaptive.append(s,'CANCEL_CONFIRMED',Date.now(),{slot:slot.index,side:order.side,status:order.status,reason:intent.reason});
+        await persist(q,row,s);
+      }
+      // Wait for a fresh price, free balance and fully reconciled state on the next poll.
+      return;
+    }
+  }
   // Submit at most one order per poll. Sells have priority and are limited to verified net purchases.
   const slot=s.slots.find(x=>x.phase==='WAIT_SELL'&&!x.order)||[...s.slots].reverse().find(x=>x.phase==='WAIT_BUY'&&!x.order&&price>x.low&&lab.eligible(s,x));
   if(!slot)return;
   const sell=slot.phase==='WAIT_SELL',asset=sell?p.base:'USDT',free=info.balances.find(b=>b.asset===asset)?.free||'0';
-  const side=sell?'SELL':'BUY',limit=sell?slot.sellPrice:slot.buyPrice;
+  const side=sell?'SELL':'BUY',next=sell?adaptive.target(s,slot,p.tick):null,limit=sell?(next||slot.sellPrice):slot.buyPrice;
+  const protection=sell&&adaptive.enabled(s)&&Number(limit)<Number(slot.originalSellPrice||slot.high);
   // Keep a small base reserve for fees and a fixed per-slot budget; never spend another slot's cash.
   const qty=floor(sell?slot.qty*.99:Math.min(slot.cash,slot.budget)/n(limit)/(1+Math.max(s.config.fee,.01)),p.step);
   if(sell){
@@ -351,10 +388,14 @@ async function poll(q,row,{getAccount=account,marketData=market,access=getUserAc
     if(String(s.note||'').startsWith('Proteção de risco'))s.note='';
   }
   const clientId='cpg'+crypto.randomBytes(15).toString('hex');
-  slot.order={clientId,side,quantity:qty,price:limit,status:'SENDING'};
+  const previousLimit=slot.sellPrice;
+  if(next){adaptive.append(s,'SELL_SENDING',Date.now(),{slot:slot.index,from:previousLimit,to:limit,reason:s.lab.defense.reason});slot.sellPrice=limit;slot.lastRepriceAt=Date.now();}
+  slot.order={clientId,side,quantity:qty,price:limit,status:'SENDING',...(protection?{protection:true}:{})};
   await persist(q,row,s); // durable before POST; failure leaves an identifiable uncertain order.
   const response=await a.client.order({symbol,side,type:'LIMIT',timeInForce:'GTC',quantity:qty,price:limit,newClientOrderId:clientId,newOrderRespType:'RESULT'});
-  slot.order.id=verified(response,slot,symbol);slot.order.status=response.status;await persist(q,row,s);
+  slot.order.id=verified(response,slot,symbol);slot.order.status=response.status;
+  if(next&&['NEW','PARTIALLY_FILLED','FILLED'].includes(response.status))adaptive.append(s,'SELL_ADJUSTED',Date.now(),{slot:slot.index,from:previousLimit,to:limit,status:response.status,orderId:slot.order.id});
+  await persist(q,row,s);
 }
 async function tick(){
   if(working)return;working=true;

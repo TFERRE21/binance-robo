@@ -9,6 +9,7 @@ router.get('/analysis',limit('analysis',12),wrap(req=>lab.analysis(user(req))));
 router.get('/account',limit('account',10),wrap(req=>{if(!/^\d{1,10}$/.test(String(req.query.id||'')))throw require('../services/spotMarketData').safe('Selecione uma conta.');return real.accountStatus(user(req),req.query.id);}));
 router.post('/grant',limit('grant',4),wrap(req=>real.enableAccount(user(req),req.body)));
 router.post('/paper',limit('paper',5),wrap(async req=>({session:await lab.startPaper(user(req),req.body)})));
+router.post('/suggest',limit('suggest',6),wrap(req=>lab.suggest(user(req),req.body)));
 router.post('/backtest',limit('backtest',4),wrap(req=>lab.backtest(user(req),req.body)));
 router.post('/real',limit('real',3),wrap(async req=>({session:await lab.startReal(user(req),req.body)})));
 router.post('/:id/stop',limit('stop',6),wrap(async req=>{if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(req.params.id))throw require('../services/spotMarketData').safe('Sessão inválida.');return {session:req.body.mode==='real'?await lab.stopReal(user(req),req.params.id,req.body.confirmation):await lab.stopPaper(user(req),req.params.id)};}));

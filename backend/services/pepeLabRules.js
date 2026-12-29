@@ -1,7 +1,7 @@
 'use strict';
 // Pure rules shared by public-data simulation and the journaled real grid.
 const {dayKey}=require('./walletCalendarRules');
-const {safe}=require('./spotMarketData');
+const {safe}=require('./spotMarketData'),adaptive=require('./pepeAdaptive');
 const SYMBOL='PEPEUSDT',SPAN=300,WARMUP=120;
 const owner=(id,env=process.env)=>!!String(env.ADMIN_USER_ID||'').trim()&&String(id)===String(env.ADMIN_USER_ID).trim();
 const canReal=(id,env=process.env)=>owner(id,env)&&env.ADMIN_PEPE_REAL_ENABLED!=='false';
@@ -9,6 +9,8 @@ function num(v,name,min,max,integer=false){if(typeof v!=='number'||!Number.isFin
 function settings(b={}){
  const c={currency:b.currency,initial:num(b.initial,'Capital inicial',1,1000000),reserve:num(b.reserve,'Reserva',1,1000000),drop:num(b.drop,'Queda para liberar reserva (%)',.5,40),down:num(b.down,'Faixa inferior (%)',1,50),up:num(b.up,'Faixa superior (%)',1,50),grids:num(b.grids,'Grades',4,20,true),fee:num(b.fee,'Taxa estimada (%)',.01,1),target:num(b.target,'Meta diária (%)',.1,10),stop:num(b.stop,'Limite de perda total (%)',.1,50),maxAtr:num(b.maxAtr,'ATR máximo (%)',.1,15),rsiMin:num(b.rsiMin,'RSI mínimo',1,90),rsiMax:num(b.rsiMax,'RSI máximo',10,99),trend:b.trend};
  if(!['BRL','USDT'].includes(c.currency)||!['not-bearish','bullish','any'].includes(c.trend)||c.drop>=c.down||c.rsiMin>=c.rsiMax||c.initial+c.reserve>1000000)throw safe('Confira moeda, faixa, queda, filtros e capital total.');
+ if(b.adaptive===true){c.adaptive=true;c.protectMin=num(b.protectMin??.2,'Margem de proteção (%)',.05,2);}
+ else if(b.adaptive!==undefined&&b.adaptive!==false)throw safe('Modo adaptativo inválido.');
  return c;
 }
 function config(b,fx){
@@ -42,7 +44,8 @@ function budgets(c,slots,start){
 function update(s,a,time){
  if(!s.config.lab)return null;
  const cfg=s.config.lab.settings,l=s.lab;
- l.study=a||null;l.buyBlocked=gate(cfg,a,time);
+ l.study=a||null;adaptive.update(s,a,time);l.buyBlocked=gate(cfg,a,time);
+ if(l.defense?.buyPaused)l.buyBlocked=l.defense.reason;
  if(!l.released&&s.price<=l.trigger&&!l.buyBlocked){l.released=true;l.releasedAt=time;}
  const day=dayKey(time);if(l.day!==day){l.day=day;l.dayStart=s.equity;l.dayStartedAt=time;}
  l.dayReturn=l.dayStart>0?(s.equity/l.dayStart-1)*100:null;
@@ -51,6 +54,6 @@ function update(s,a,time){
 const eligible=(s,x)=>!s.config.lab||(!s.lab.buyBlocked&&(x.tranche!=='reserve'||s.lab.released));
 function qualification(s,c,now=Date.now()){
  // Requires actual time observed in a paper session, not merely elapsed wall clock or historical replay.
- return !!s&&s.mode==='paper'&&['RUNNING','STOPPED','DAILY_TARGET','STOP_LOSS'].includes(s.status)&&JSON.stringify(s.config.lab.settings)===JSON.stringify(c)&&s.observations>=60&&s.observedMs>=1800000&&now-s.lastTime<86400000&&s.lastTime<=now&&s.buys>0;
+ return !!s&&s.mode==='paper'&&['RUNNING','STOPPED','DAILY_TARGET','STOP_LOSS'].includes(s.status)&&JSON.stringify(settings(s.config.lab.settings))===JSON.stringify(c)&&s.observations>=60&&s.observedMs>=1800000&&now-s.lastTime<86400000&&s.lastTime<=now&&s.buys>0;
 }
 module.exports={SYMBOL,SPAN,WARMUP,owner,canReal,settings,config,study,gate,budgets,update,eligible,qualification};

@@ -1,8 +1,23 @@
 'use strict';
-const {createMarketData}=require('./spotMarketData'),rules=require('./pepeLabRules');
-const market=createMarketData();let cache,pending;
-async function latest(){
+const {createMarketData}=require('./spotMarketData'),rules=require('./pepeLabRules'),adaptive=require('./pepeAdaptive');
+const market=createMarketData();let cache,pending,fastCache,fastPending;
+async function fast(){
+ const now=Date.now();if(fastCache&&now-fastCache.readAt<10000)return fastCache.data;if(fastPending)return fastPending;
+ fastPending=(async()=>{
+  const parts=await Promise.allSettled(adaptive.PAIRS.map(async symbol=>{
+   const [rows,t]=await Promise.all([market.binanceHistory(symbol,'1m',7),market.ticker('binance',symbol,{fresh:true})]);
+   return [symbol,{rows,price:Number(t.last)}];
+  }));
+  const time=Date.now(),features={};for(const v of parts)if(v.status==='fulfilled'){const [k,x]=v.value;features[k]=adaptive.features(x.rows,time,60,x.price);}
+  const data=adaptive.signal(features,time,60);fastCache={data,readAt:time};return data;
+ })().finally(()=>{fastPending=null;});return fastPending;
+}
+async function slow(){
  const now=Date.now();if(cache&&now-cache.readAt<45000)return cache.data;if(pending)return pending;
  pending=(async()=>{const rows=await market.binanceHistory(rules.SYMBOL,'5m',rules.WARMUP);const data=rules.study(rows,Date.now());cache={readAt:Date.now(),data};return data;})().finally(()=>{pending=null;});return pending;
 }
-module.exports={market,latest};
+async function latest({adaptive:withMarket=false}={}){
+ if(!withMarket)return slow();
+ const [a,m]=await Promise.all([slow(),fast()]);return {...a,market:m};
+}
+module.exports={market,latest,fast};

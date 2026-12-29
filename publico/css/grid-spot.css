@@ -184,3 +184,6 @@
 @media(max-width:540px){.gs-orders-table{min-width:980px}.gs-orders-table .gs-result-heading,.gs-orders-table .gs-level-result{min-width:146px;max-width:175px}.gs-level-result>strong{font-size:14px}}
 
 .gs-report-btn{color:var(--sm-text);border-color:var(--sm-accent);white-space:nowrap}.gs-report-btn:hover{background:var(--sm-accent-soft,var(--sm-card))}
+/* Market direction is separate from the existing affordability indicator. */
+.gs-pair-market{display:grid;gap:3px;border:1px solid var(--sm-border);border-radius:9px;padding:9px 11px;background:var(--sm-subtle);font-variant-numeric:tabular-nums}
+.gs-pair-market strong{font-size:13px}.gs-pair-market small{color:var(--sm-muted);overflow-wrap:anywhere}.gs-pair-market [data-trend=up]{color:var(--sm-green)}.gs-pair-market [data-trend=down]{color:var(--sm-red)}

@@ -84,7 +84,7 @@ test('UI controls update the preview, load selected market data and submit paper
   getBoundingClientRect(){return {width:0,height:0,left:0};}
  }
  const elements=new Map([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>[m[1],new Element()]));
- const values={gsCapital:500,gsDown:5,gsUp:5,gsGrids:8,gsFee:.1,gsStop:5,gsTarget:5,gsTrail:0,gsTrailStart:3,gsStopPrice:0,gsTargetPrice:0,gsRangeMode:'percent',gsInterval:'1h'};
+ const values={gsPairSort:'cap',gsCapital:500,gsDown:5,gsUp:5,gsGrids:8,gsFee:.1,gsStop:5,gsTarget:5,gsTrail:0,gsTrailStart:3,gsStopPrice:0,gsTargetPrice:0,gsRangeMode:'percent',gsInterval:'1h'};
  for(const [id,val] of Object.entries(values))elements.get(id).value=String(val);
  const buttons={};
  for(const [attr,key] of [['data-capital','capital'],['data-range','range'],['data-series','series'],['data-run-mode','runMode'],['data-market-interval','marketInterval']]){
@@ -100,6 +100,7 @@ test('UI controls update the preview, load selected market data and submit paper
   fetch:async(url,options)=>{const body=options.body?JSON.parse(options.body):null;calls.push({url,body});let data;
    if(url.includes('/quote?')){const symbol=new URL(url,'https://example.test').searchParams.get('symbol');data={quote:{symbol,price:symbol==='ETHUSDT'?2500:50000,time:Date.now(),change:1.2},brl:5.5};}
    else if(url.endsWith('/pairs'))data={pairs:[{symbol:'BTCUSDT',base:'BTC',price:'50000',change:1.2,limit:true,tick:'0.01',step:'0.00001',minQty:'0.00001',minCost:'5'},{symbol:'ETHUSDT',base:'ETH',price:'2500',change:4.5,limit:true,tick:'0.01',step:'0.0001',minQty:'0.0001',minCost:'5'},{symbol:'PEPEUSDT',base:'PEPE',price:'0.000005',change:8,limit:true,tick:'0.00000001',step:'1',minQty:'1',minCost:'100'}]};
+   else if(url.includes('/spot-market/assets?'))data={status:'ok',updatedAt:Date.now(),source:'CoinGecko',assets:[{symbol:'BTC',name:'Bitcoin',marketCap:1000000000000,rank:1},{symbol:'ETH',name:'Ethereum',marketCap:200000000000,rank:2},{symbol:'PEPE',name:'Pepe',marketCap:1000000000,rank:58}]};
    else if(url.endsWith('/accounts'))data={accounts:[{id:'9',name:'Sergio'},{id:'10',name:'Outra'}],realEnabled:false,canEnableReal:true};
    else if(url.includes('/account-status?'))data={name:url.includes('accountId=10')?'Outra':'Sergio',free:'72.609999',available:'72.609999',reserved:0,canTrade:true,enabled:activated&&!url.includes('accountId=10'),canEnableReal:!activated||url.includes('accountId=10'),robotState:{activeRobotIds:url.includes('accountId=10')?['5']:[],engineRunning:false,openPositions:5}};
    else if(url.endsWith('/real-access')){activated=true;data={name:'Sergio',free:'72.609999',canTrade:true,enabled:true,canEnableReal:false};}
@@ -109,7 +110,7 @@ test('UI controls update the preview, load selected market data and submit paper
    else if(url.endsWith('/start'))data={session:body.mode==='real'?realSession:session};
    else throw Error('Unexpected '+url);return {ok:true,status:200,json:async()=>({success:true,...data})};
   }};
- vm.runInNewContext(read('publico/js/grid-portfolio.js'),context);vm.runInNewContext(read('publico/js/grid-spot.js'),context);
+ vm.runInNewContext(read('publico/js/grid-pairs.js'),context);vm.runInNewContext(read('publico/js/grid-portfolio.js'),context);vm.runInNewContext(read('publico/js/grid-spot.js'),context);
  const flush=()=>new Promise(resolve=>setImmediate(resolve));await flush();
  const get=id=>elements.get(id),click=(selector,key,value)=>buttons[selector].find(b=>b.dataset[key]===value).events.click();
  assert.match(get('gsPreviewLower').textContent,/47\.500/);
@@ -117,6 +118,16 @@ test('UI controls update the preview, load selected market data and submit paper
  assert.match(get('gsFitSummary').textContent,/2 pares compatíveis com 72,60 USDT/);
  assert.equal(get('gsPair').children[0].dataset.fit,'eligible');
  assert.equal(get('gsPair').children.at(-1).dataset.fit,'insufficient');
+ assert.deepEqual(Array.from(get('gsPair').children,x=>x.value),['BTCUSDT','ETHUSDT','PEPEUSDT']);
+ assert.match(get('gsPair').children[0].label,/#1 BTC\/USDT · ▲ \+1,20%/);
+ assert.match(get('gsPairMarket').textContent,/Rank global #1/);
+ assert.match(get('gsPairTrend').textContent,/Alta em 24h/);
+ get('gsPairSort').value='up';get('gsPairSort').events.change();
+ assert.deepEqual(Array.from(get('gsPair').children,x=>x.value),['PEPEUSDT','ETHUSDT','BTCUSDT']);
+ assert.equal(get('gsPair').value,'BTCUSDT','Sorting must not switch the selected trading pair');
+ get('gsPairSearch').value='Ethereum';get('gsPairSearch').events.input();
+ assert.deepEqual(Array.from(get('gsPair').children,x=>x.value),['BTCUSDT','ETHUSDT'],'Keep current position even when search filters it out');
+ get('gsPairSearch').value='';get('gsPairSort').value='cap';get('gsPairSort').events.change();
  const cards=()=>get('gsHighlights').children;
  assert.deepEqual(Array.from(cards(),x=>x.dataset.symbol),['PEPEUSDT','ETHUSDT','BTCUSDT']);
  assert.equal(cards()[0].dataset.fit,'insufficient');assert.equal(cards()[1].dataset.fit,'eligible');assert.equal(cards()[1].children[1].textContent,'+4,50%');

@@ -6,14 +6,15 @@
 <title>Grid Spot | CriptoPro</title>
 <link rel="icon" href="/icons/criptopro-192.png">
 <link rel="stylesheet" href="/css/spot-market.css?v=20261224-3">
-<link rel="stylesheet" href="/css/grid-spot.css?v=20261229-2">
+<link rel="stylesheet" href="/css/grid-spot.css?v=20261229-3">
 <link rel="stylesheet" href="/css/grid-report.css?v=1">
 <link rel="stylesheet" href="/css/grid-portfolio.css?v=1">
 <script defer src="/js/market-page.js?v=20261224-1"></script>
 <script defer src="/js/grid-preview.js?v=20261227-1"></script>
 <script defer src="/js/grid-report.js?v=2"></script>
 <script defer src="/js/grid-portfolio.js?v=1"></script>
-<script defer src="/js/grid-spot.js?v=20261229-3"></script>
+<script defer src="/js/grid-pairs.js?v=1"></script>
+<script defer src="/js/grid-spot.js?v=20261229-4"></script>
 </head>
 <body class="market-page">
 <header class="sm-page-header">
@@ -104,8 +105,10 @@
       <small id="gsAccountStatus" class="sm-muted" role="status"></small>
       <div class="gs-wallet"><div><small>Disponível para novo grid</small><strong id="gsWalletBalance" aria-live="polite">—</strong><small id="gsWalletBrl">—</small></div><button type="button" id="gsUseBalance" disabled>Usar saldo</button></div>
       <div class="gp-split"><label for="gsSplitCount">Dividir saldo disponível em</label><select id="gsSplitCount"><option value="2">2 novas estratégias</option><option value="3">3 novas estratégias</option><option value="4">4 novas estratégias</option><option value="5">5 novas estratégias</option></select><button type="button" id="gsSplit" disabled>Calcular capital por grid</button></div><label for="gsPairSearch">Pesquisar moeda</label><input id="gsPairSearch" placeholder="Ex.: BTC, ETH, SOL, PEPE" autocomplete="off" type="search">
-      <label for="gsPair">Par de negociação</label><select id="gsPair" aria-label="Par Spot USDT" disabled><option value="BTCUSDT">BTC/USDT</option></select>
+      <label for="gsPairSort">Ordenar pares por</label><select id="gsPairSort"><option value="cap">Capitalização de mercado</option><option value="up">Maiores altas (24h)</option><option value="down">Maiores quedas (24h)</option><option value="fit">Compatíveis com saldo</option><option value="name">Nome A–Z</option></select>
+      <label for="gsPair">Par de negociação · variação 24h</label><select id="gsPair" aria-label="Par Spot USDT" disabled><option value="BTCUSDT">BTC/USDT</option></select>
       <label class="gs-fit-filter"><input type="checkbox" id="gsOnlyAffordable"> Mostrar só os compatíveis</label>
+      <div class="gs-pair-market"><strong id="gsPairTrend" data-trend="unknown">—</strong><small id="gsPairMarket">—</small></div><small id="gsCapStatus" class="sm-muted">Capitalização: consultando CoinGecko…</small>
       <small id="gsPairCount" class="sm-muted" role="status">Carregando pares Spot...</small>
       <div id="gsFitSummary" class="gs-fit-summary" role="status">Aguardando saldo e condições do mercado.</div>
       <small id="gsPairFit" class="gs-fit-detail" role="status"></small>

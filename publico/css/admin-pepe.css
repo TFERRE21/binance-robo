@@ -46,3 +46,141 @@ body{font-size:14px}header{position:sticky;top:0;z-index:10;background:var(--hea
 .lab-grid-quality[data-quality=caution]{border-left-color:var(--gold)}.lab-grid-quality[data-quality=caution] strong{color:var(--text)}
 .lab-grid-quality[data-quality=unfavorable]{border-left-color:var(--red);background:var(--soft-loss)}.lab-grid-quality[data-quality=unfavorable] strong{color:var(--red)}
 .lab-quality-help{font-size:11px;color:var(--muted)}.lab-quality-help summary{cursor:pointer}
+
+/* Lab workspace: summary first, chart on the left, creation on the right. */
+main{max-width:1640px;padding:18px clamp(12px,2.3vw,34px) 24px}
+header{padding-block:9px}
+.lab-heading{margin-bottom:12px;gap:12px}
+.lab-heading h1{font-size:clamp(23px,2.3vw,30px);line-height:1.15;letter-spacing:-.8px}
+.lab-heading .pair{gap:10px;min-width:0}
+.lab-heading .coin{width:42px;height:42px;border-radius:11px;font-size:16px}
+.lab-heading .market-caption{grid-template-columns:auto;line-height:1.2;gap:2px}
+.lab-heading .market-caption strong{font-size:21px}
+.lab-heading .market-caption span,.lab-heading .market-caption small{font-size:11px}
+.overview{margin-bottom:10px;gap:10px}
+.overview-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 10px;padding:10px 14px;border-radius:10px;transition:border-color .15s}
+.overview-card:hover{border-color:var(--gold)}
+.overview-card .overview-label{display:flex;gap:7px;align-items:center;font-size:13px;font-weight:750;color:var(--text)}
+.mode-dot{width:9px;height:9px;flex:none;border:1.5px solid var(--muted);border-radius:50%;background:transparent}
+.overview-card.active .mode-dot{border-color:var(--gold);box-shadow:inset 0 0 0 2px var(--panel);background:var(--gold)}
+.overview-card>strong{font-size:23px;grid-column:2;grid-row:1;margin:0;text-align:right}
+.overview-card>small{grid-column:1/-1;font-size:11px;line-height:1.4}
+.lab-robots{padding:11px 13px;margin-bottom:10px;border-radius:12px}
+.robots-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:9px}
+.robots-toolbar h2{font-size:16px;line-height:1.25;margin:0}
+.robots-toolbar p{font-size:11px;margin-top:2px}
+.robots-actions{display:flex;gap:7px;align-items:center;min-width:0}
+#sessionPicker{width:min(31vw,305px);max-width:100%;min-height:34px;margin:0;padding:5px 9px;font-size:12px;text-overflow:ellipsis}
+#newLab{font-size:12px;min-height:34px;padding:6px 12px;white-space:nowrap}
+#labPortfolio .gp-head{display:none}
+#labPortfolio .gp-cards{grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:7px}
+#labPortfolio .gp-card{padding:8px 10px;gap:1px;max-width:270px;border-radius:8px}
+#labPortfolio .gp-card b{font-size:13px}
+#labPortfolio .gp-card strong{font-size:15px;line-height:1.35}
+#labPortfolio .gp-card small{font-size:10px}
+.workspace-nav{display:flex;align-items:center;gap:5px;margin-bottom:10px;flex-wrap:wrap}
+.workspace-nav a{font-size:12px;font-weight:700;color:var(--muted);padding:6px 12px;background:var(--panel);border:1px solid var(--border);border-radius:7px;line-height:1.35}
+.workspace-nav a:hover,.workspace-nav a:focus-visible{color:var(--text);border-color:var(--gold)}
+.layout{grid-template-columns:minmax(0,1fr) minmax(310px,365px);grid-template-areas:"summary config" "graph config" "radar config" "stack config";gap:10px;grid-template-rows:auto auto auto 1fr;align-items:start}
+.session-panel{grid-area:summary}
+.market-panel{grid-area:radar}
+.config{grid-area:config;position:static}
+.panel{border-radius:12px;padding:12px 14px}
+.panel h2{font-size:16px;line-height:1.35}
+.panel[id],.main-stack [id]{scroll-margin-top:76px}
+.session-panel .section-head{gap:6px 10px}
+.session-panel .section-head p{font-size:11px;margin-top:2px}
+.session-panel #sessionMetrics{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:10px 0 6px}
+.session-panel #sessionMetrics:empty{display:none}
+.session-panel #sessionMetrics .metric{min-height:65px;padding:8px 10px}
+.session-panel #sessionMetrics .metric:first-child{grid-column:auto}
+.session-panel #sessionMetrics .metric strong{font-size:clamp(15px,1.5vw,21px);letter-spacing:-.4px;line-height:1.25;margin:4px 0}
+.session-panel #sessionMetrics .metric:first-child strong{font-size:clamp(16px,1.6vw,23px)}
+.session-panel #sessionMetrics .metric small{font-size:10px}
+.session-panel #sessionExtras{padding-top:4px;margin:3px 0 0}
+.session-panel #sessionExtras summary{font-size:12px}
+#sessionSecondaryMetrics{grid-template-columns:repeat(3,minmax(0,1fr));margin:8px 0}
+#sessionSecondaryMetrics .metric{padding:8px 10px}
+#sessionSecondaryMetrics .metric strong{font-size:16px}
+.chart-panel .section-head{margin-bottom:7px}
+.chart-panel #chartContext{font-size:11px}
+.market-timebar{margin-bottom:6px}
+.range-strip{padding:7px 10px;margin-bottom:5px}
+.range-summary{margin-bottom:7px}
+.chart-map{gap:7px;margin-bottom:8px}
+.chart-map .metric{min-height:60px;padding:7px 9px}
+.chart-map .metric strong{font-size:14px;margin:2px 0}
+.chart-map .metric small{font-size:10px}
+.chart-stage{height:clamp(310px,35vw,430px)}
+.chart-footer{margin-top:7px}
+.radar-metrics{margin:7px 0;gap:7px}
+.radar-metrics .metric{padding:8px 10px}
+.market-panel details summary{font-size:12px}
+.config #modeNote{margin-top:3px;font-size:11px}
+.config form{gap:11px;margin-top:10px}
+.config-group{display:grid;gap:8px;padding-bottom:11px;border-bottom:1px solid var(--border)}
+.config-group h3{font-size:12px;margin:0;font-weight:780;color:var(--text)}
+.config select,.config input:not([type=checkbox]){min-height:38px;padding:7px 9px;font-size:13px}
+.config label{gap:3px;font-size:11px}
+.config .check span{font-size:12px}
+.config .check small{font-size:10px;line-height:1.35}
+.config .adaptive-box{padding:9px;gap:7px}
+.config .adaptive-box p{font-size:11px;line-height:1.4}
+.config .adaptive-box p:empty,.config-action p:empty{display:none}
+.config .btn{min-height:34px;font-size:12px;padding:6px 10px}
+.config .capital-summary{padding:9px;line-height:1.45}
+.config .pair-filters{padding:6px 8px;border:1px solid var(--border);border-radius:7px;background:var(--surface)}
+.config .pair-filters summary,.config .automation-help summary,.config .lab-quality-help summary{font-size:11px}
+.config .pair-filters[open]>summary{margin-bottom:8px}
+.filter-fields,.automation-details{display:grid;gap:7px}
+.filter-fields p{font-size:10px;line-height:1.35}
+.config .lab-pair-market,.config .lab-grid-quality{padding:7px 9px;border-radius:7px}
+.config .lab-grid-quality small{font-size:10px}
+.config .lab-quality-help p,.config .automation-help p{font-size:11px;line-height:1.5}
+#advanced{border-top:0;padding:1px 0 10px}
+.config-action{display:grid;gap:6px}
+.config-action .primary{min-height:44px}
+.config-action p{overflow-wrap:anywhere}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media(max-width:1100px){
+ .layout{grid-template-columns:minmax(0,1fr) minmax(295px,325px)}
+ .session-panel #sessionMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .chart-map{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:850px){
+ main{padding:12px 10px 18px}
+ .layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"summary" "graph" "radar" "config" "stack";grid-template-rows:auto}
+ .overview-card>strong{font-size:20px}
+ .overview-card>small{font-size:10px}
+ .chart-stage{height:340px}
+ .robots-actions{flex:1 1 auto;justify-content:flex-end}
+ #labPortfolio .gp-cards{grid-template-columns:repeat(auto-fill,minmax(min(100%,165px),1fr))}
+ #labPortfolio .gp-card{max-width:100%}
+ #sessionPicker{width:min(42vw,305px)}
+}
+@media(max-width:480px){
+ .lab-heading h1{font-size:22px}
+ .lab-heading .coin{width:35px;height:35px;font-size:14px}
+ .lab-heading .market-caption{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 7px}
+ .lab-heading .market-caption strong{font-size:16px}
+ .overview-card{grid-template-columns:minmax(0,1fr);padding:9px 10px;gap:3px}
+ .overview-card>strong{grid-column:1;grid-row:2;text-align:left;font-size:20px}
+ .overview-card>small{font-size:10px}
+ .overview-card .overview-label{font-size:12px}
+ .robots-toolbar{align-items:flex-start}
+ .robots-actions{flex:1 1 100%;justify-content:stretch}
+ #sessionPicker{width:100%;flex:1;min-width:0}
+ #newLab{flex:none}
+ #labPortfolio .gp-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #labPortfolio .gp-card strong{font-size:13px}
+ .workspace-nav{gap:4px;flex-wrap:nowrap;overflow:auto;padding-bottom:2px}
+ .workspace-nav a{font-size:11px;white-space:nowrap;padding:6px 9px}
+ .panel{padding:11px}
+ .session-panel #sessionMetrics .metric{padding:8px;min-height:67px}
+ .session-panel #sessionMetrics .metric strong{font-size:16px}
+ .session-panel #sessionMetrics .metric:first-child strong{font-size:19px}
+ #sessionSecondaryMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .chart-stage{height:300px}
+ .chart-map .metric{min-height:64px}
+ .panel[id],.main-stack [id]{scroll-margin-top:10px}
+}

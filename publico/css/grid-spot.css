@@ -187,3 +187,12 @@
 /* Market direction is separate from the existing affordability indicator. */
 .gs-pair-market{display:grid;gap:3px;border:1px solid var(--sm-border);border-radius:9px;padding:9px 11px;background:var(--sm-subtle);font-variant-numeric:tabular-nums}
 .gs-pair-market strong{font-size:13px}.gs-pair-market small{color:var(--sm-muted);overflow-wrap:anywhere}.gs-pair-market [data-trend=up]{color:var(--sm-green)}.gs-pair-market [data-trend=down]{color:var(--sm-red)}
+.gs-grid-quality{display:grid;gap:4px;border:1px solid var(--sm-border);border-left:3px solid var(--sm-muted);border-radius:9px;padding:10px 12px;background:var(--sm-subtle)}
+.gs-grid-quality strong{font-size:13px}.gs-grid-quality small{line-height:1.4;color:var(--sm-muted);overflow-wrap:anywhere}
+.gs-grid-quality[data-quality=favorable]{border-left-color:var(--sm-green);background:var(--sm-green-bg)}.gs-grid-quality[data-quality=favorable] strong,.gs-highlight-quality[data-quality=favorable]{color:var(--sm-green)}
+.gs-grid-quality[data-quality=caution]{border-left-color:var(--sm-accent)}.gs-grid-quality[data-quality=caution] strong,.gs-highlight-quality[data-quality=caution]{color:var(--sm-accent)}
+.gs-grid-quality[data-quality=unfavorable]{border-left-color:var(--sm-red)}.gs-grid-quality[data-quality=unfavorable] strong,.gs-highlight-quality[data-quality=unfavorable]{color:var(--sm-red)}
+.gs-highlight-quality{font-size:11px;font-weight:750;color:var(--sm-muted)}.gs-quality-help{font-size:11px;color:var(--sm-muted)}.gs-quality-help summary{cursor:pointer;font-weight:650}
+.gs-highlight-controls{display:grid;gap:4px;justify-items:end;min-width:0}.cp-market .gs-highlight-controls select{width:auto;max-width:100%;min-height:30px;padding:4px 7px;font-size:12px}
+.gs-highlight-gain[data-trend=down]{color:var(--sm-red)}.gs-highlight-gain[data-trend=flat],.gs-highlight-gain[data-trend=unknown]{color:var(--sm-muted)}
+@media(max-width:540px){.gs-highlight-controls select{max-width:145px}.gs-highlights-head{flex-wrap:wrap}}

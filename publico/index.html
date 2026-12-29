@@ -882,7 +882,7 @@ select.plan-locked{
 .robot-strategy-tab[data-strategy="avancado"]{border-color:rgba(177,105,255,.48)}
 .robot-strategy-tab[data-strategy="elite"]{border-color:rgba(255,112,112,.48)}
 </style>
-<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261229-1">
+<link rel="stylesheet" href="/css/dashboard-v3.css?v=20261229-2">
 <link rel="stylesheet" href="/css/small-balances.css?v=20261225-1">
 </head>
 
@@ -1187,7 +1187,7 @@ select.plan-locked{
  <p id="cpCompareStatus" role="status" class="cp-insight-status"></p><div id="cpCompareRows"></div></div>
 </section>
 <section class="cp-insight-card cp-controls" id="cpGridRadar" data-cp-pages="radar" aria-labelledby="cpRadarTitle">
- <div class="cp-api-guide-head"><div><h1 id="cpRadarTitle">Radar Grid Spot</h1><p class="cp-insight-muted">Encontre pares Spot com filtros compatíveis com o capital que você informar.</p></div><a class="cp-insight-btn" href="/grid-spot.html">Painel Grid Spot →</a></div>
+ <div class="cp-api-guide-head"><div><h1 id="cpRadarTitle">Radar Grid Spot</h1><p class="cp-insight-muted">Encontre pares Spot com filtros compatíveis com seu capital e a triagem de mercado 24h. A avaliação não mede reversões, não garante liquidez nem prevê lucro.</p></div><a class="cp-insight-btn" href="/grid-spot.html">Painel Grid Spot →</a></div>
  <form id="cpRadarForm" class="cp-control-form" autocomplete="off">
   <label>Capital para analisar<input id="cpRadarAmount" type="number" min=".01" max="1000000" step=".01" value="500" required></label>
   <label>Moeda<select id="cpRadarCurrency"><option value="BRL">R$</option><option value="USDT">USDT</option></select></label>
@@ -1199,7 +1199,7 @@ select.plan-locked{
  <p id="cpRadarStatus" class="cp-insight-status" role="status">Informe seu capital e consulte os pares.</p>
  <div id="cpRadarResults" hidden>
   <div id="cpRadarSummary" class="cp-insight-grid"></div>
-  <div class="cp-control-form"><label>Pesquisar par<input type="search" id="cpRadarSearch" placeholder="BTC, ETH, SOL…"></label><label>Ordenar por<select id="cpRadarSort"><option value="volume">Volume 24h</option><option value="range24h">Amplitude 24h</option><option value="change">Maior alta 24h</option><option value="fall">Maior baixa 24h</option><option value="symbol">Nome do par</option></select></label><label class="cp-control-check"><input id="cpRadarOnly" type="checkbox" checked> Mostrar só capital compatível</label></div>
+  <div class="cp-control-form"><label>Pesquisar par<input type="search" id="cpRadarSearch" placeholder="BTC, ETH, SOL…"></label><label>Ordenar por<select id="cpRadarSort"><option value="grid">Favoráveis ao Grid</option><option value="volume">Volume 24h</option><option value="range24h">Amplitude 24h</option><option value="change">Maior alta 24h</option><option value="fall">Maior baixa 24h</option><option value="symbol">Nome do par</option></select></label><label class="cp-control-check"><input id="cpRadarOnly" type="checkbox" checked> Mostrar só capital compatível</label><label class="cp-control-check"><input id="cpRadarOnlyGrid" type="checkbox"> Mostrar só os favoráveis ao Grid</label></div>
   <div class="cp-radar-cards" id="cpRadarCards"></div>
   <div class="cp-grid-order-nav"><button type="button" id="cpRadarPrev" class="cp-insight-btn">Anterior</button><span id="cpRadarPage"></span><button type="button" id="cpRadarNext" class="cp-insight-btn">Próxima</button></div>
   <p class="cp-insight-muted">A amplitude é (máxima ÷ mínima − 1) em 24h, não previsão de volatilidade. Verde indica estimativa de compatibilidade dos filtros de compra e venda, incluindo reservas e incrementos; não é recomendação, garantia de lucro ou autorização para operar. A faixa usa a cotação atual; o teste histórico usa o início da amostra.</p>
@@ -5214,7 +5214,7 @@ init();
 <script src="/js/wallet-performance.js?v=20261229-1"></script>
 <script src="/js/calendar-insights.js?v=20261228-1"></script>
 <script src="/js/control-center.js?v=20261228-5"></script>
-<script src="/js/grid-radar.js?v=20261228-1"></script>
+<script src="/js/grid-radar.js?v=20261229-1"></script>
 <script src="/js/grid-strategy-simulator.js?v=20261228-2"></script>
 <script src="/js/robot-health.js?v=20261228-1"></script>
 

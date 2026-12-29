@@ -7,7 +7,7 @@ test('Radar uses public market data, validates capital against current filters a
  const market={catalog:async()=>[pair,{...pair,id:'UNKNOWNUSDT',ticker:null},{...pair,id:'EXPENSIVEUSDT',minCost:'100'},{...pair,id:'NOUSDC',quote:'USDC'},{...pair,id:'BLOCKEDUSDT',limit:false}],ticker:async()=>({last:'5'})};
  const r=await radar.scan(body,market);
  assert.equal(r.rows.length,3);assert.equal(r.rows[0].fit,'eligible');assert.equal(r.rows[0].change,-4);assert.equal(r.rows[0].range24h,(110/90-1)*100);assert.equal(r.rows[0].volume,2000000);
- assert.equal(r.rows[1].fit,'unknown');assert.equal(r.rows[1].price,null);assert.equal(r.rows[2].fit,'insufficient');assert.equal(r.capital,100);
+ assert.equal(r.rows[0].quality.kind,'caution');assert.equal(r.rows[1].quality.kind,'unknown');assert.equal(r.rows[1].fit,'unknown');assert.equal(r.rows[1].price,null);assert.equal(r.rows[2].fit,'insufficient');assert.equal(r.capital,100);
  assert.equal((await radar.scan({...body,currency:'BRL',amount:500},market)).capital,100);
  await assert.rejects(()=>radar.scan({...body,grids:21},market),/grids/);
  await assert.rejects(()=>radar.scan({...body,currency:'BRL'},{...market,ticker:async()=>{throw Error();}}),/Cotação/);
@@ -68,7 +68,7 @@ test('Radar screen renders compatible cards, switches filters, and passes parame
  for(const [,id] of html.matchAll(/id="([^"]+)"/g))els.set(id,node());
  const get=id=>els.get(id);for(const [k,v] of Object.entries({cpRadarAmount:500,cpRadarCurrency:'BRL',cpRadarCount:8,cpRadarWidth:5,cpRadarFee:.1,cpRadarSort:'volume'}))get(k).value=String(v);
  get('cpRadarOnly').checked=true;
- const fixture=await radar.scan({...body,currency:'BRL',amount:500},{catalog:async()=>[pair,{...pair,id:'OTHERUSDT',base:'OTHER',minCost:'100'}],ticker:async()=>({last:'5'})});
+ const fixture=await radar.scan({...body,currency:'BRL',amount:500},{catalog:async()=>[pair,{...pair,id:'OTHERUSDT',base:'OTHER',minCost:'100',ticker:{last:'100',high:'103',low:'97',change:-1,volume:'2000000'}}],ticker:async()=>({last:'5'})});
  let url,payload;
  vm.runInNewContext(src,{window:{cpDashboardPage:'radar'},document:{createElement:node,getElementById:get},localStorage:{getItem:()=> 'test'},URLSearchParams,fetch:async(u,o)=>{url=u;payload=JSON.parse(o.body);return {ok:true,json:async()=>({success:true,...fixture})};}});
  await get('cpRadarForm').submit({preventDefault(){}});
@@ -76,5 +76,7 @@ test('Radar screen renders compatible cards, switches filters, and passes parame
  const cards=get('cpRadarCards');assert.equal(cards.children.length,1);
  const a=cards.children[0].children.find(x=>x.tag==='a');assert.match(a.href,/pagina=testes&grid=TESTUSDT&amount=500/);
  get('cpRadarOnly').checked=false;get('cpRadarOnly').change();assert.equal(cards.children.length,2);
+ get('cpRadarOnlyGrid').checked=true;get('cpRadarOnlyGrid').change();assert.equal(cards.children.length,1);
+ assert.match(cards.children[0].children.find(x=>x.tag==='a').href,/grid=OTHERUSDT/);
  get('cpRadarAmount').value='30';get('cpRadarForm').input();assert.equal(get('cpRadarResults').hidden,true);
 });

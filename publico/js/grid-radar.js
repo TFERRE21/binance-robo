@@ -16,14 +16,17 @@
   const change=el('strong',pct(r.change),tone(r.change)),m=el('div',null,'cp-radar-metrics'),daily=el('div');daily.append(el('span','Variação 24h'),change);
   m.append(daily,metric('Amplitude 24h',r.range24h==null?'—':num(r.range24h)+'%',null,''),metric('Volume 24h',usd(r.volume),null,''),metric('Mín. por ordem',usd(r.minOrder),null,''));
   const a=el('a','Simular este par','cp-insight-btn');a.href='/index.html?pagina=testes&'+new URLSearchParams({grid:r.symbol,amount:data.settings.amount,currency:data.settings.currency,width:data.settings.width,grids:data.settings.grids,fee:data.settings.fee});
-  n.append(top,price,m,el('p','Faixa atual: '+usd(r.lower,12)+' – '+usd(r.upper,12)),el('p',r.reason),a);return n;
+  const quality=r.quality||{kind:'unknown',label:'Sem avaliação',reason:'Dados de mercado insuficientes.'};
+  const signal=el('div',null,'cp-radar-quality '+quality.kind);signal.append(el('strong','Grid · '+quality.label),el('p',quality.reason));
+  n.append(top,price,m,signal,el('p','Faixa atual: '+usd(r.lower,12)+' – '+usd(r.upper,12)),el('p',r.reason),a);return n;
  }
  function render(){
   if(!data)return;
   const q=$('cpRadarSearch').value.trim().toUpperCase().replace(/\s*\/\s*/g,''),sort=$('cpRadarSort').value;
-  const rows=data.rows.filter(r=>(!$('cpRadarOnly').checked||r.fit==='eligible')&&(!q||r.symbol.includes(q)||r.base.includes(q)));
+  const rows=data.rows.filter(r=>(!$('cpRadarOnly').checked||r.fit==='eligible')&&(!$('cpRadarOnlyGrid').checked||r.quality?.kind==='favorable')&&(!q||r.symbol.includes(q)||r.base.includes(q)));
   rows.sort((a,b)=>{
    if(sort==='symbol')return a.symbol.localeCompare(b.symbol);
+   if(sort==='grid'){const rank={favorable:0,caution:1,unfavorable:2,unknown:3};return (rank[a.quality?.kind]??3)-(rank[b.quality?.kind]??3)||(b.volume??0)-(a.volume??0)||a.symbol.localeCompare(b.symbol);}
    const k=sort==='fall'?'change':sort,av=a[k],bv=b[k];
    if(av==null||bv==null)return av==null&&bv==null?a.symbol.localeCompare(b.symbol):av==null?1:-1;
    return (sort==='fall'?av-bv:bv-av)||a.symbol.localeCompare(b.symbol);
@@ -34,7 +37,7 @@
  }
  function invalidate(){revision++;data=null;$('cpRadarResults').hidden=true;status('Parâmetros alterados. Consulte novamente.');}
  form.addEventListener('input',invalidate);form.addEventListener('change',invalidate);
- for(const id of ['cpRadarSearch','cpRadarSort','cpRadarOnly'])$(id).addEventListener(id==='cpRadarSearch'?'input':'change',()=>{page=0;render();});
+ for(const id of ['cpRadarSearch','cpRadarSort','cpRadarOnly','cpRadarOnlyGrid'])$(id).addEventListener(id==='cpRadarSearch'?'input':'change',()=>{page=0;render();});
  $('cpRadarPrev').onclick=()=>{page--;render();};$('cpRadarNext').onclick=()=>{page++;render();};
  form.addEventListener('submit',async e=>{
   e.preventDefault();if(busy||!form.checkValidity())return;const rev=++revision;busy=true;go.disabled=true;data=null;$('cpRadarResults').hidden=true;status('Consultando cotações e filtros públicos da Binance…');
@@ -43,7 +46,7 @@
    const r=await fetch('/api/panel/controls/grid-radar',{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+localStorage.getItem('token'),'Content-Type':'application/json'},body:JSON.stringify(body)});
    const d=await r.json();if(rev!==revision)return;if(!r.ok||!d.success)throw Error(d.message||'Consulta indisponível.');
    data=d;const ok=d.rows.filter(x=>x.fit==='eligible').length,unknown=d.rows.filter(x=>x.fit==='unknown').length;page=0;
-   $('cpRadarSummary').replaceChildren(metric('Capital informado',usd(d.capital),brl(d.capital)),metric('Pares compatíveis',String(ok),d.rows.length+' pares analisados'),metric('Não confirmados',String(unknown),'Dados ou filtros indisponíveis'),metric('Capital reservado por grid',usd(d.capital*.98/d.settings.grids),'2% do total preservado'));
+   $('cpRadarSummary').replaceChildren(metric('Capital informado',usd(d.capital),brl(d.capital)),metric('Pares compatíveis',String(ok),d.rows.length+' pares analisados'),metric('Favoráveis ao Grid',String(d.rows.filter(x=>x.quality?.kind==='favorable').length),'Triagem 24h · não garante lucro'),metric('Não confirmados',String(unknown),'Dados ou filtros indisponíveis'),metric('Capital reservado por grid',usd(d.capital*.98/d.settings.grids),'2% do total preservado'));
    $('cpRadarResults').hidden=false;render();status('Consulta '+new Date(d.asOf).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})+' · nenhuma ordem enviada.');
   }catch(e){if(rev===revision)status(e.message,true);}finally{busy=false;go.disabled=false;}
  });

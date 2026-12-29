@@ -41,9 +41,34 @@ test('both screens load market ranking helper, offer the same sorting and use ex
   const html=read('publico/'+file+'.html'),js=read('publico/js/'+file+'.js');
   assert.ok(html.indexOf('/js/grid-pairs.js')<html.indexOf('/js/'+file+'.js'));
   assert.match(html,new RegExp('id="'+id+'"'));
-  assert.match(js,/GridPairs\.compare/);
+  assert.match(js,/GridPairs\.compare/);assert.match(js,/GridPairs\.screen/);assert.match(html,/Mostrar só os favoráveis ao Grid/);
   assert.match(js,/\/api\/panel\/spot-market\/assets\?exchange=binance/);
   assert.match(js,/loadPairs\(\);\},60000/);
  }
  assert.match(read('backend/services/gridSpotStore.js'),/volume:p\.ticker\?\.volume\?\?null/);
+});
+const qualityPair={base:'TEST',symbol:'TESTUSDT',price:100,high:103,low:97,change:-1,volume:2000000,limit:true};
+const config={rangeMode:'percent',down:5,up:5,grids:8,fee:.1};
+test('grid triage distinguishes bounded amplitude from price gains and does not claim cycles',()=>{
+ const q=G.screen(qualityPair,config);
+ assert.equal(q.kind,'favorable','a modest negative change can meet the neutral grid screen');
+ assert.ok(Math.abs(q.range-(103/97-1)*100)<1e-9);assert.ok(q.covered>2);assert.ok(q.net>0);assert.ok(q.drift<.45);
+ assert.match(G.qualityMetrics(q),/Amplitude 24h.*espaçamentos cobertos.*margem teórica/);
+ assert.equal(G.screen({...qualityPair,price:104.9,high:105,low:99,change:5.5},config).kind,'unfavorable');
+ assert.equal(G.screen({...qualityPair,high:100.2,low:99.9,change:0},config).kind,'unfavorable','small amplitude not suitable for the configured spacing');
+ assert.equal(G.screen({...qualityPair,high:110,low:90},config).kind,'caution','broad movement exceeds the configured range');
+ assert.equal(G.screen({...qualityPair,volume:249999},config).kind,'unfavorable');
+ assert.equal(G.screen({...qualityPair,volume:999999},config).kind,'caution');
+ assert.equal(G.screen(qualityPair,{...config,down:50,up:50,grids:2}).kind,'unfavorable','same market can be unsuitable with overly wide spacing');
+ assert.equal(G.screen(qualityPair,{...config,down:1,up:1,grids:100,fee:.1}).kind,'unfavorable','two fees exceed theoretical spacing');
+ assert.equal(G.screen(qualityPair,{...config,rangeMode:'price',rangeLow:102,rangeHigh:110}).kind,'unfavorable');
+ assert.equal(G.screen(qualityPair,{...config,rangeMode:'price',rangeLow:95,rangeHigh:105},true,false).kind,'unknown','absolute ranges apply only to selected asset');
+});
+test('grid triage does not classify stale, inconsistent or missing data or forbidden limit orders as favorable',()=>{
+ for(const x of [{high:null},{low:105},{price:null},{change:null},{change:90},{volume:null},{volume:-1},{limit:undefined}])assert.equal(G.screen({...qualityPair,...x},config).kind,'unknown');
+ assert.equal(G.screen(qualityPair,config,false).kind,'unknown');
+ assert.equal(G.screen({...qualityPair,limit:false},config).kind,'unfavorable');
+ assert.equal(G.screen(qualityPair,{...config,grids:0}).kind,'unknown');
+ assert.equal(G.screen(qualityPair,{...config,fee:NaN}).kind,'unknown');
+ assert.deepEqual(['unknown','unfavorable','favorable','caution'].map(kind=>({kind})).sort(G.qualityCompare).map(x=>x.kind),['favorable','caution','unfavorable','unknown']);
 });

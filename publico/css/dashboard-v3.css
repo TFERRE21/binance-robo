@@ -1026,3 +1026,4 @@ button.cp-cal-day[aria-pressed="true"]{outline:2px solid #b58a23;outline-offset:
 .cp-wallet-performance-row{display:grid;grid-template-columns:minmax(140px,1fr) 1fr 1fr minmax(65px,auto);gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .cp-wallet-performance-row small{display:block;color:var(--muted);font-size:11px}
 @media(max-width:600px){.cp-wallet-performance-row{grid-template-columns:1fr 1fr}.cp-wallet-performance-row>div:first-child{grid-column:1/-1}.cp-wallet-performance-row>.cp-insight-metric{min-width:0}}
+.cp-radar-quality{display:grid;gap:4px;padding:9px 10px;border:1px solid var(--line);border-left:3px solid var(--muted);border-radius:8px;font-size:13px}.cp-radar-quality.favorable{border-left-color:#16916a}.cp-radar-quality.favorable strong{color:#16916a}.cp-radar-quality.caution{border-left-color:#d49b2e}.cp-radar-quality.unfavorable{border-left-color:#c83e55}.cp-radar-quality.unfavorable strong{color:#c83e55}

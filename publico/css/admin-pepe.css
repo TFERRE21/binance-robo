@@ -40,3 +40,9 @@ body{font-size:14px}header{position:sticky;top:0;z-index:10;background:var(--hea
 @media(max-width:500px){#marketPeriods{gap:1px}#marketPeriods button{padding:6px 5px;min-width:29px}.range-strip{gap:8px;padding:8px}.range-strip strong{font-size:11px}.range-strip>div:not(.range-track){font-size:10px}}
 .lab-pair-market{display:grid;gap:3px;padding:9px 11px;border:1px solid var(--border);border-radius:9px;background:var(--surface);font-variant-numeric:tabular-nums}
 .lab-pair-market strong{font-size:13px}.lab-pair-market small{color:var(--muted);overflow-wrap:anywhere}.lab-pair-market [data-trend=up],#labSymbol option[data-trend=up]{color:var(--green)}.lab-pair-market [data-trend=down],#labSymbol option[data-trend=down]{color:var(--red)}
+.lab-grid-quality{display:grid;gap:4px;padding:10px 11px;background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--muted);border-radius:9px}
+.lab-grid-quality strong{font-size:13px}.lab-grid-quality small{font-size:11px;line-height:1.4;color:var(--muted);overflow-wrap:anywhere}
+.lab-grid-quality[data-quality=favorable]{border-left-color:var(--green);background:var(--soft-gain)}.lab-grid-quality[data-quality=favorable] strong{color:var(--green)}
+.lab-grid-quality[data-quality=caution]{border-left-color:var(--gold)}.lab-grid-quality[data-quality=caution] strong{color:var(--text)}
+.lab-grid-quality[data-quality=unfavorable]{border-left-color:var(--red);background:var(--soft-loss)}.lab-grid-quality[data-quality=unfavorable] strong{color:var(--red)}
+.lab-quality-help{font-size:11px;color:var(--muted)}.lab-quality-help summary{cursor:pointer}

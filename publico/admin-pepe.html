@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
 <title>Laboratório Grid Spot · Painel de operações — CriptoPro</title>
-<link rel="stylesheet" href="/css/admin-pepe.css?v=6">
+<link rel="stylesheet" href="/css/admin-pepe.css?v=7">
 <link rel="stylesheet" href="/css/grid-report.css?v=1">
 <link rel="stylesheet" href="/css/grid-portfolio.css?v=1">
 <link rel="icon" href="/icons/criptopro-192.png">
@@ -39,7 +39,7 @@
 <section class="panel config">
 <div class="section-head"><h2>Configurar robô</h2><span id="modeLabel" class="pill neutral">Virtual</span></div><p id="modeNote">Nenhuma ordem real será enviada.</p>
 <form id="settings">
-<label>Pesquisar moeda<input type="search" id="labPairSearch" placeholder="BTC, ETH, SOL, PEPE" autocomplete="off"></label><label>Ordenar pares por<select id="labPairSort"><option value="cap">Capitalização de mercado</option><option value="up">Maiores altas (24h)</option><option value="down">Maiores quedas (24h)</option><option value="name">Nome A–Z</option></select></label><label>Par de negociação · variação 24h<select id="labSymbol"><option value="PEPEUSDT">PEPE/USDT</option></select></label><div class="lab-pair-market"><strong id="labPairTrend" data-trend="unknown">—</strong><small id="labPairMarket">—</small></div><p id="labCapStatus" class="muted">Capitalização: consultando CoinGecko…</p><p id="labPairStatus" class="muted" role="status"></p>
+<label>Pesquisar moeda<input type="search" id="labPairSearch" placeholder="BTC, ETH, SOL, PEPE" autocomplete="off"></label><label>Ordenar pares por<select id="labPairSort"><option value="cap">Capitalização de mercado</option><option value="grid">Favoráveis ao Grid</option><option value="up">Maiores altas (24h)</option><option value="down">Maiores quedas (24h)</option><option value="name">Nome A–Z</option></select></label><label>Par de negociação · variação 24h<select id="labSymbol"><option value="PEPEUSDT">PEPE/USDT</option></select></label><div class="lab-pair-market"><strong id="labPairTrend" data-trend="unknown">—</strong><small id="labPairMarket">—</small></div><div class="lab-grid-quality" id="labGridQuality" data-quality="unknown"><strong id="labGridQualityLabel">Grid · aguardando dados</strong><small id="labGridQualityReason">Triagem das condições do mercado.</small><small id="labGridQualityMetrics"></small></div><label class="check"><input id="labOnlyGrid" type="checkbox"><span>Mostrar só os favoráveis ao Grid</span></label><p id="labGridQualityCount" class="muted"></p><details class="lab-quality-help"><summary>Como a triagem funciona</summary><p>Triagem 24h: amplitude dentro da faixa cobre pelo menos 2 espaçamentos, deslocamento líquido até 45% da amplitude, volume de pelo menos 1 milhão USDT, amplitude abaixo de 15%, extremos dentro da faixa e margem teórica por ciclo de pelo menos 0,1% após as duas taxas. Volume não garante liquidez; a triagem não mede reversões nem garante lucro. Limites heurísticos, não regras da Binance.</p></details><p id="labCapStatus" class="muted">Capitalização: consultando CoinGecko…</p><p id="labPairStatus" class="muted" role="status"></p>
 <label>Moeda do capital<select id="currency"><option value="BRL">Real (R$)</option><option value="USDT">USDT</option></select></label>
 <div class="form-grid"><label>Capital inicial<input id="initial" type="number" min="1" max="1000000" step=".01" value="3000" required></label><label>Capital reservado<input id="reserve" type="number" min="1" max="1000000" step=".01" value="1000" required></label></div>
 <div class="capital-summary" id="capitalSummary" aria-live="polite"></div>
@@ -67,6 +67,6 @@
 <script src="/js/grid-report.js?v=2"></script>
 <script src="/js/pepe-chart.js?v=1"></script>
 <script src="/js/grid-portfolio.js?v=1"></script>
-<script src="/js/grid-pairs.js?v=1"></script>
-<script src="/js/admin-pepe.js?v=7"></script>
+<script src="/js/grid-pairs.js?v=2"></script>
+<script src="/js/admin-pepe.js?v=8"></script>
 </body></html>

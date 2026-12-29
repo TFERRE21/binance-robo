@@ -306,49 +306,53 @@ function renderWallet(){
  $('gsUseBalance').disabled=busy||balanceLoading||free===null||free<10;$('gsSplit').disabled=busy||balanceLoading||free===null||free<20;
  if(accountBalance)put('gsRealBalance',accountBalance.name+' · Livre na Binance: '+usd(Number(accountBalance.free))+' · Reservado no saldo livre: '+usd(Number(accountBalance.reserved||0))+' · Disponível para novos grids: '+(availableBalance()===null?'—':usd(Number(availableBalance())))+'.');
 }
-function renderHighlights(classified=[],only=false,recent=false){
- const list=recent?GridPreview.topGainers(classified,only):[];
- const status=!catalogReady?(catalogError?'Catálogo indisponível':'Consultando mercado...'):!recent?'Cotações indisponíveis ou desatualizadas':(only?'Compatíveis com seu saldo':'Todos os pares')+' · '+new Date(catalogAt).toLocaleTimeString('pt-BR');
+function renderHighlights(classified=[],only=false,recent=false,onlyGrid=false){
+ const gridView=$('gsHighlightSort').value==='grid'||onlyGrid;
+ const list=!recent?[]:gridView?classified.filter(x=>x.quality.kind==='favorable'&&(!only||x.fit.status==='eligible')).sort((a,b)=>GridPairs.compare(a.p,b.p,pairAssets,'cap',recent)).slice(0,6):GridPreview.topGainers(classified,only);
+ put('gsHighlightsTitle',gridView?'Favoráveis ao Grid · triagem 24h':'Maiores altas de preço · 24h');
+ put('gsHighlightsNote',gridView?'Condições compatíveis com a faixa e as grades; não prevê lucro.':'Variação na Binance, não lucro realizado do grid.');
+ const status=!catalogReady?(catalogError?'Catálogo indisponível':'Consultando mercado...'):!recent?'Cotações indisponíveis ou desatualizadas':(gridView?'Favoráveis ao Grid'+(only?' e compatíveis com saldo':''):only?'Compatíveis com seu saldo':'Todos os pares')+' · '+new Date(catalogAt).toLocaleTimeString('pt-BR');
  if($('gsHighlightsStatus').textContent!==status)put('gsHighlightsStatus',status);
- const empty=!catalogReady?(catalogError?'Não foi possível consultar as moedas. Aguardando nova tentativa.':'Aguardando catálogo Spot...'):!recent?'Aguardando atualização das cotações.':only?'Nenhuma alta com compatibilidade confirmada nesta configuração.':'Nenhum par com alta de preço disponível.';
- const signature=JSON.stringify([empty,fx,pair,list.map(({p,fit})=>[p.symbol,p.price,p.change,fit.status,fit.reason])]);
+ const empty=!catalogReady?(catalogError?'Não foi possível consultar as moedas. Aguardando nova tentativa.':'Aguardando catálogo Spot...'):!recent?'Aguardando atualização das cotações.':gridView?'Nenhum par favorável nos filtros atuais. Ajuste a faixa ou aguarde novos dados.':only?'Nenhuma alta com compatibilidade confirmada nesta configuração.':'Nenhum par com alta de preço disponível.';
+ const signature=JSON.stringify([empty,gridView,fx,pair,list.map(({p,fit,quality})=>[p.symbol,p.price,p.change,fit.status,fit.reason,quality?.kind,quality?.reason])]);
  if(signature===highlightsSignature)return;
  highlightsSignature=signature;const row=$('gsHighlights');
  if(!list.length){const msg=document.createElement('p');msg.className='gs-highlights-empty';msg.textContent=empty;row.replaceChildren(msg);return;}
- row.replaceChildren(...list.map(({p,fit})=>{
+ row.replaceChildren(...list.map(({p,fit,quality})=>{
   const card=document.createElement('button');card.type='button';card.className='gs-highlight-card';card.dataset.symbol=p.symbol;card.dataset.fit=fit.status;
   card.setAttribute('aria-pressed',String(p.symbol===pair));card.disabled=busy;card.title=fit.reason;
   const name=document.createElement('strong');name.className='gs-highlight-name';name.textContent=pairLabel(p.symbol);
-  const gain=document.createElement('strong');gain.className='gs-highlight-gain';gain.textContent='+'+pct(p.change);
+  const gain=document.createElement('strong');gain.className='gs-highlight-gain';gain.textContent=signedPct(p.change);gain.dataset.trend=GridPairs.trend(p,recent).kind;
   const price=document.createElement('span');price.className='gs-highlight-price';price.textContent=priceUsd(Number(p.price))+' · '+brl(Number(p.price));
   const badge=document.createElement('span');badge.className='gs-highlight-fit';badge.textContent=fit.status==='eligible'?'✓ Cabe no saldo':fit.status==='insufficient'?'Fora dos limites':'Não verificado';
-  card.append(name,gain,price,badge);card.addEventListener('click',()=>{if(busy)return;$('gsPairSearch').value='';choosePair(p.symbol);});return card;
+  const qualityBadge=document.createElement('span');qualityBadge.className='gs-highlight-quality';qualityBadge.dataset.quality=quality.kind;qualityBadge.textContent=quality.short;qualityBadge.title=quality.reason;
+  card.append(name,gain,price,badge,qualityBadge);card.addEventListener('click',()=>{if(busy)return;$('gsPairSearch').value='';choosePair(p.symbol);});return card;
  }));
 }
 function filterPairs(){
  renderWallet();
  if(!catalogReady){renderHighlights();return;}
- const c=config(),capital=fitCapital(),recent=Date.now()-catalogAt<120000,term=$('gsPairSearch').value,only=$('gsOnlyAffordable').checked===true,sort=$('gsPairSort').value||'cap';
+ const c=config(),capital=fitCapital(),recent=Date.now()-catalogAt<120000,term=$('gsPairSearch').value,only=$('gsOnlyAffordable').checked===true,onlyGrid=$('gsOnlyGrid').checked===true,sort=$('gsPairSort').value||'cap';
  if(assetInfo&&Date.now()-Number(assetInfo.updatedAt)>86400000)pairAssets=new Map();
  // Absolute price limits belong to one asset; the other pairs are neutral until percentage mode is used.
  const classified=pairs.map(p=>{
   const selected=p.symbol===pair,price=selected&&quote?.symbol===pair&&Date.now()-quote.time<60000?quote.price:Number(p.price);
   const fit=!recent?{status:'unknown',reason:'Catálogo precisa de atualização.'}:c.rangeMode==='price'&&!selected?{status:'unknown',reason:'Use faixa percentual para comparar outros pares.'}:GridPreview.affordability(c,p,capital,price);
-  return {p,fit};
+  return {p,fit,quality:GridPairs.screen(p,c,recent,selected)};
  });
- renderHighlights(classified,only,recent);
+ renderHighlights(classified,only,recent,onlyGrid);
  const rank={eligible:0,insufficient:1,unknown:2};
- classified.sort((a,b)=>(sort==='fit'?rank[a.fit.status]-rank[b.fit.status]:0)||GridPairs.compare(a.p,b.p,pairAssets,sort,recent));
+ classified.sort((a,b)=>(sort==='grid'?GridPairs.qualityCompare(a.quality,b.quality):sort==='fit'?rank[a.fit.status]-rank[b.fit.status]:0)||GridPairs.compare(a.p,b.p,pairAssets,sort,recent));
  const eligible=classified.filter(x=>x.fit.status==='eligible').length,unknown=classified.filter(x=>x.fit.status==='unknown').length,selected=classified.find(x=>x.p.symbol===pair);
- const matches=classified.filter(({p,fit})=>(!only||fit.status==='eligible')&&GridPairs.matches(p,term,pairAssets));
+ const matches=classified.filter(({p,fit,quality})=>(!only||fit.status==='eligible')&&(!onlyGrid||quality.kind==='favorable')&&GridPairs.matches(p,term,pairAssets));
  const list=selected&&!matches.includes(selected)?[selected,...matches]:matches;
- const signature=JSON.stringify(list.map(({p,fit})=>[p.symbol,fit.status,fit.reason,GridPairs.optionLabel(p,pairAssets,recent)]));
+ const signature=JSON.stringify(list.map(({p,fit,quality})=>[p.symbol,fit.status,fit.reason,GridPairs.optionLabel(p,pairAssets,recent),quality.kind,quality.reason]));
  const el=$('gsPair');
  if(signature!==pairSignature){
-  el.replaceChildren(...list.map(({p,fit})=>{
+  el.replaceChildren(...list.map(({p,fit,quality})=>{
    const icon=fit.status==='eligible'?'🟢 ':fit.status==='insufficient'?'⚪ ':'';
-   const option=new Option(icon+GridPairs.optionLabel(p,pairAssets,recent)+(fit.status==='eligible'?' · Cabe no saldo':''),p.symbol);
-   option.dataset.fit=fit.status;option.title=fit.reason;return option;
+   const option=new Option(icon+GridPairs.optionLabel(p,pairAssets,recent)+' · '+quality.short+(fit.status==='eligible'?' · Cabe no saldo':''),p.symbol);
+   option.dataset.fit=fit.status;option.dataset.quality=quality.kind;option.title=fit.reason+' '+quality.reason;return option;
   }));pairSignature=signature;
  }
  el.value=pair;el.disabled=!catalogReady||busy;el.dataset.fit=selected?.fit.status||'unknown';
@@ -357,6 +361,11 @@ function filterPairs(){
  put('gsPairMarket',(selectedPrice>0?priceUsd(selectedPrice)+' · '+brlPrecise(selectedPrice)+' · ':'')+(selected?GridPairs.capLabel(selected.p,pairAssets):'Capitalização não disponível'));
  const capStatus=GridPairs.status(assetInfo,pairAssets);
  put('gsCapStatus',capStatus);
+ const quality=selected?.quality||GridPairs.screen(null,c,false);
+ $('gsGridQuality').dataset.quality=quality.kind;put('gsGridQualityLabel',quality.kind==='favorable'?quality.label+' · triagem 24h':'Grid · '+quality.label);
+ put('gsGridQualityReason',quality.reason);put('gsGridQualityMetrics',GridPairs.qualityMetrics(quality));
+ const favorable=classified.filter(x=>x.quality.kind==='favorable'),confirmed=favorable.filter(x=>x.fit.status==='eligible').length;
+ put('gsGridQualityCount',favorable.length+' favoráveis na triagem · '+confirmed+' também compatíveis com o saldo.');
  put('gsPairCount',matches.length+' de '+pairs.length+' pares Spot com USDT'+(recent?' · '+new Date(catalogAt).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo'}):' · Cotações aguardando atualização')+(selected&&!matches.includes(selected)?' · Par atual mantido na lista.':''));
  const summary=capital===null?'Não foi possível confirmar o saldo livre.':eligible+' pares compatíveis com '+usd(capital)+' · '+c.grids+' grids.';
  put('gsFitSummary',summary+(capital!==null&&unknown?' '+unknown+' sem dados suficientes.':'')+(capital!==null&&capital<Number($('gsCapital').value)?' Ajuste o investimento com “Usar saldo”.':'')+(c.rangeMode==='price'?' Faixa fixa: somente o par atual é avaliado.':''));
@@ -413,6 +422,8 @@ $('gsRefreshAccount').addEventListener('click',()=>{if(!$('gsRefreshAccount').di
 $('gsAccount').addEventListener('change',accountChanged);
 $('gsPairSearch').addEventListener('input',filterPairs);
 $('gsPairSort').addEventListener('change',filterPairs);
+$('gsOnlyGrid').addEventListener('change',filterPairs);
+$('gsHighlightSort').addEventListener('change',filterPairs);
 $('gsOnlyAffordable').addEventListener('change',filterPairs);
 $('gsUseBalance').addEventListener('click',()=>{if(busy||balanceLoading||!accountBalance||Date.now()-accountBalance.receivedAt>120000)return;const cap=GridPreview.capitalFor(availableBalance(),1000000);if(cap!==null&&cap>=10){$('gsCapital').value=cap.toFixed(2);preview();}});
 $('gsSplit').onclick=()=>{const count=Number($('gsSplitCount').value),free=GridPreview.capitalFor(availableBalance(),1000000);if(busy||balanceLoading||free===null||Date.now()-accountBalance.receivedAt>120000)return;const cap=Math.floor(free/count*100)/100;if(cap<10){message('Capital por estratégia abaixo de 10 USDT.',true);return;}$('gsCapital').value=cap.toFixed(2);preview();message('Capital sugerido: '+usd(cap)+' por estratégia. Revise cada moeda e inicie individualmente; nenhuma ordem enviada.');};

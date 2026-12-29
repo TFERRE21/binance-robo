@@ -1,7 +1,7 @@
 'use strict';
 // Public quotation screening. No credentials, orders, or forward-looking return score.
 const {safe}=require('./spotMarketData');
-const preview=require('../../publico/js/grid-preview');
+const preview=require('../../publico/js/grid-preview'),{screen}=require('../../publico/js/grid-pairs');
 function number(v){return v===null||v===undefined||v===''?null:Number.isFinite(Number(v))?Number(v):null;}
 function input(b={}){
  const {currency,amount,grids,width,fee}=b;
@@ -15,7 +15,7 @@ function classify(p,c,capital){
  const range=high!==null&&low!==null&&low>0&&high>=low?(high/low-1)*100:null;
  const fit=preview.affordability(c,p,capital,price);
  return {symbol:p.id,base:p.base,price,change,range24h:range,volume:volume!==null&&volume>=0?volume:null,high,low,
-  minOrder:number(p.minCost),lower:price>0?price*(1-c.down/100):null,upper:price>0?price*(1+c.up/100):null,fit:fit.status,reason:fit.reason};
+  quality:screen({price,high,low,change,volume,limit:p.limit},c),minOrder:number(p.minCost),lower:price>0?price*(1-c.down/100):null,upper:price>0?price*(1+c.up/100):null,fit:fit.status,reason:fit.reason};
 }
 async function scan(body,market){
  const q=input(body),[catalog,fx]=await Promise.all([market.catalog('binance'),market.ticker('binance','USDTBRL').then(t=>{const x=number(t.last);return x>0?x:null;}).catch(()=>null)]);

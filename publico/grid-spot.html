@@ -6,15 +6,15 @@
 <title>Grid Spot | CriptoPro</title>
 <link rel="icon" href="/icons/criptopro-192.png">
 <link rel="stylesheet" href="/css/spot-market.css?v=20261224-3">
-<link rel="stylesheet" href="/css/grid-spot.css?v=20261229-3">
+<link rel="stylesheet" href="/css/grid-spot.css?v=20261229-4">
 <link rel="stylesheet" href="/css/grid-report.css?v=1">
 <link rel="stylesheet" href="/css/grid-portfolio.css?v=1">
 <script defer src="/js/market-page.js?v=20261224-1"></script>
 <script defer src="/js/grid-preview.js?v=20261227-1"></script>
 <script defer src="/js/grid-report.js?v=2"></script>
 <script defer src="/js/grid-portfolio.js?v=1"></script>
-<script defer src="/js/grid-pairs.js?v=1"></script>
-<script defer src="/js/grid-spot.js?v=20261229-4"></script>
+<script defer src="/js/grid-pairs.js?v=2"></script>
+<script defer src="/js/grid-spot.js?v=20261229-5"></script>
 </head>
 <body class="market-page">
 <header class="sm-page-header">
@@ -30,10 +30,10 @@
 </header>
 <section class="gs-highlights" aria-labelledby="gsHighlightsTitle">
   <div class="gs-highlights-head">
-    <div><h2 id="gsHighlightsTitle">Maiores altas de preço · 24h</h2><p>Variação na Binance, não lucro realizado do grid.</p></div>
-    <small id="gsHighlightsStatus" role="status">Consultando mercado...</small>
+    <div><h2 id="gsHighlightsTitle">Maiores altas de preço · 24h</h2><p id="gsHighlightsNote">Variação na Binance, não lucro realizado do grid.</p></div>
+    <div class="gs-highlight-controls"><select id="gsHighlightSort" aria-label="Tipo de destaque"><option value="up">Maiores altas</option><option value="grid">Favoráveis ao Grid</option></select><small id="gsHighlightsStatus" role="status">Consultando mercado...</small></div>
   </div>
-  <div class="gs-highlights-grid" id="gsHighlights" aria-label="Pares com maior valorização"><p class="gs-highlights-empty">Carregando moedas...</p></div>
+  <div class="gs-highlights-grid" id="gsHighlights" aria-label="Pares em destaque"><p class="gs-highlights-empty">Carregando moedas...</p></div>
 </section>
 <section class="gp-panel"><h2>Meus grids ativos</h2><p class="gp-muted">Até 5 reais e 5 simulações simultâneas. Resultados estimados das sessões ativas, separados por modo.</p><div id="gsPortfolio"></div></section>
 <div class="gs-layout">
@@ -105,14 +105,16 @@
       <small id="gsAccountStatus" class="sm-muted" role="status"></small>
       <div class="gs-wallet"><div><small>Disponível para novo grid</small><strong id="gsWalletBalance" aria-live="polite">—</strong><small id="gsWalletBrl">—</small></div><button type="button" id="gsUseBalance" disabled>Usar saldo</button></div>
       <div class="gp-split"><label for="gsSplitCount">Dividir saldo disponível em</label><select id="gsSplitCount"><option value="2">2 novas estratégias</option><option value="3">3 novas estratégias</option><option value="4">4 novas estratégias</option><option value="5">5 novas estratégias</option></select><button type="button" id="gsSplit" disabled>Calcular capital por grid</button></div><label for="gsPairSearch">Pesquisar moeda</label><input id="gsPairSearch" placeholder="Ex.: BTC, ETH, SOL, PEPE" autocomplete="off" type="search">
-      <label for="gsPairSort">Ordenar pares por</label><select id="gsPairSort"><option value="cap">Capitalização de mercado</option><option value="up">Maiores altas (24h)</option><option value="down">Maiores quedas (24h)</option><option value="fit">Compatíveis com saldo</option><option value="name">Nome A–Z</option></select>
+      <label for="gsPairSort">Ordenar pares por</label><select id="gsPairSort"><option value="cap">Capitalização de mercado</option><option value="grid">Favoráveis ao Grid</option><option value="up">Maiores altas (24h)</option><option value="down">Maiores quedas (24h)</option><option value="fit">Compatíveis com saldo</option><option value="name">Nome A–Z</option></select>
       <label for="gsPair">Par de negociação · variação 24h</label><select id="gsPair" aria-label="Par Spot USDT" disabled><option value="BTCUSDT">BTC/USDT</option></select>
       <label class="gs-fit-filter"><input type="checkbox" id="gsOnlyAffordable"> Mostrar só os compatíveis</label>
-      <div class="gs-pair-market"><strong id="gsPairTrend" data-trend="unknown">—</strong><small id="gsPairMarket">—</small></div><small id="gsCapStatus" class="sm-muted">Capitalização: consultando CoinGecko…</small>
+      <div class="gs-pair-market"><strong id="gsPairTrend" data-trend="unknown">—</strong><small id="gsPairMarket">—</small></div><div class="gs-grid-quality" id="gsGridQuality" data-quality="unknown"><strong id="gsGridQualityLabel">Grid · aguardando dados</strong><small id="gsGridQualityReason">Triagem das condições do mercado.</small><small id="gsGridQualityMetrics"></small></div>
+      <label class="gs-fit-filter"><input type="checkbox" id="gsOnlyGrid"> Mostrar só os favoráveis ao Grid</label><small id="gsGridQualityCount" class="sm-muted"></small>
+      <small id="gsCapStatus" class="sm-muted">Capitalização: consultando CoinGecko…</small>
       <small id="gsPairCount" class="sm-muted" role="status">Carregando pares Spot...</small>
       <div id="gsFitSummary" class="gs-fit-summary" role="status">Aguardando saldo e condições do mercado.</div>
       <small id="gsPairFit" class="gs-fit-detail" role="status"></small>
-      <small class="sm-muted">Verde: cabe no capital avaliado. Não indica tendência de alta ou recomendação de compra.</small>
+      <small class="sm-muted">Saldo compatível e Grid favorável são avaliações separadas. Triagem 24h, não recomendação de compra nem garantia de lucro.</small><details class="gs-quality-help"><summary>Como a triagem funciona</summary><small>Favorável: amplitude dentro da faixa cobre pelo menos 2 espaçamentos, deslocamento líquido até 45% da amplitude, volume de pelo menos 1 milhão USDT em 24h, amplitude abaixo de 15%, extremos dentro da faixa e margem teórica por ciclo de pelo menos 0,1% após as duas taxas. Volume não garante liquidez; a triagem não mede reversões ou execuções. Limites heurísticos, não regras da Binance.</small></details>
     </div>
     <div class="gs-mode" role="group" aria-label="Modo de negociação"><button type="button" data-run-mode="live" aria-pressed="true">Simulação</button><button type="button" data-run-mode="real" aria-pressed="false">Real</button><button type="button" data-run-mode="history" aria-pressed="false">Backtest</button></div>
     <form id="gsForm">

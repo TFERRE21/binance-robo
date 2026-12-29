@@ -99,7 +99,7 @@ test('UI controls update the preview, load selected market data and submit paper
   AbortSignal,Date,Intl,URL,setInterval(){},confirm:()=>true,
   fetch:async(url,options)=>{const body=options.body?JSON.parse(options.body):null;calls.push({url,body});let data;
    if(url.includes('/quote?')){const symbol=new URL(url,'https://example.test').searchParams.get('symbol');data={quote:{symbol,price:symbol==='ETHUSDT'?2500:50000,time:Date.now(),change:1.2},brl:5.5};}
-   else if(url.endsWith('/pairs'))data={pairs:[{symbol:'BTCUSDT',base:'BTC',price:'50000',change:1.2,limit:true,tick:'0.01',step:'0.00001',minQty:'0.00001',minCost:'5'},{symbol:'ETHUSDT',base:'ETH',price:'2500',change:4.5,limit:true,tick:'0.01',step:'0.0001',minQty:'0.0001',minCost:'5'},{symbol:'PEPEUSDT',base:'PEPE',price:'0.000005',change:8,limit:true,tick:'0.00000001',step:'1',minQty:'1',minCost:'100'}]};
+   else if(url.endsWith('/pairs'))data={pairs:[{symbol:'BTCUSDT',base:'BTC',price:'50000',high:'52000',low:'48000',volume:'8000000',change:1.2,limit:true,tick:'0.01',step:'0.00001',minQty:'0.00001',minCost:'5'},{symbol:'ETHUSDT',base:'ETH',price:'2500',high:'2600',low:'2380',volume:'2000000',change:4.5,limit:true,tick:'0.01',step:'0.0001',minQty:'0.0001',minCost:'5'},{symbol:'PEPEUSDT',base:'PEPE',price:'0.000005',high:'0.0000051',low:'0.0000044',volume:'150000',change:8,limit:true,tick:'0.00000001',step:'1',minQty:'1',minCost:'100'}]};
    else if(url.includes('/spot-market/assets?'))data={status:'ok',updatedAt:Date.now(),source:'CoinGecko',assets:[{symbol:'BTC',name:'Bitcoin',marketCap:1000000000000,rank:1},{symbol:'ETH',name:'Ethereum',marketCap:200000000000,rank:2},{symbol:'PEPE',name:'Pepe',marketCap:1000000000,rank:58}]};
    else if(url.endsWith('/accounts'))data={accounts:[{id:'9',name:'Sergio'},{id:'10',name:'Outra'}],realEnabled:false,canEnableReal:true};
    else if(url.includes('/account-status?'))data={name:url.includes('accountId=10')?'Outra':'Sergio',free:'72.609999',available:'72.609999',reserved:0,canTrade:true,enabled:activated&&!url.includes('accountId=10'),canEnableReal:!activated||url.includes('accountId=10'),robotState:{activeRobotIds:url.includes('accountId=10')?['5']:[],engineRunning:false,openPositions:5}};
@@ -122,6 +122,17 @@ test('UI controls update the preview, load selected market data and submit paper
  assert.match(get('gsPair').children[0].label,/#1 BTC\/USDT · ▲ \+1,20%/);
  assert.match(get('gsPairMarket').textContent,/Rank global #1/);
  assert.match(get('gsPairTrend').textContent,/Alta em 24h/);
+ assert.equal(get('gsGridQuality').dataset.quality,'favorable');assert.match(get('gsGridQualityLabel').textContent,/Favorável ao grid/);
+ assert.equal(get('gsPair').children[0].dataset.quality,'favorable');assert.equal(get('gsPair').children[1].dataset.quality,'caution');
+ get('gsOnlyGrid').checked=true;get('gsOnlyGrid').events.change();
+ assert.deepEqual(Array.from(get('gsPair').children,x=>x.value),['BTCUSDT']);
+ assert.equal(get('gsHighlights').children[0].dataset.symbol,'BTCUSDT');assert.match(get('gsHighlightsTitle').textContent,/Favoráveis/);
+ get('gsOnlyGrid').checked=false;get('gsOnlyGrid').events.change();
+ get('gsHighlightSort').value='grid';get('gsHighlightSort').events.change();
+ assert.deepEqual(Array.from(get('gsHighlights').children,x=>x.dataset.symbol),['BTCUSDT']);
+ get('gsHighlightSort').value='up';get('gsHighlightSort').events.change();
+ get('gsPairSort').value='grid';get('gsPairSort').events.change();assert.deepEqual(Array.from(get('gsPair').children,x=>x.value),['BTCUSDT','ETHUSDT','PEPEUSDT']);
+ assert.equal(calls.filter(x=>x.body).length,0,'Grid quality filters must not submit orders or start sessions');
  get('gsPairSort').value='up';get('gsPairSort').events.change();
  assert.deepEqual(Array.from(get('gsPair').children,x=>x.value),['PEPEUSDT','ETHUSDT','BTCUSDT']);
  assert.equal(get('gsPair').value,'BTCUSDT','Sorting must not switch the selected trading pair');

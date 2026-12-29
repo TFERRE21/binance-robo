@@ -16,6 +16,8 @@
 <script defer src="/js/insights.js?v=20261228-2"></script>
 <script defer src="/js/exchange-manager.js?v=20261228-1"></script>
 <script defer src="/js/manual-spot-orders.js?v=20261225-4"></script>
+<link rel="stylesheet" href="/css/position-history.css?v=20261229-1">
+<script defer src="/js/position-history.js?v=20261229-1"></script>
 <title>CriptoPro — Automação Binance e Criptomoedas</title>
 <meta name="description" content="CriptoPro é uma plataforma de automação e gerenciamento de operações em criptomoedas, com integração à Binance e painel de controle online.">
 <meta name="google-adsense-account" content="ca-pub-6472882150880001">
@@ -1423,6 +1425,24 @@ select.plan-locked{
       <p class="operation-chart-estimate-note" id="operationChartEstimateNote" hidden></p>
     </section>
   </div>
+  <section id="positionHistory" class="position-history" aria-label="Histórico das operações nos últimos 15 dias">
+    <div class="ph-head"><div><h2>Histórico de operações · 15 dias</h2><p id="phAccount">Todas as moedas identificadas da conta selecionada</p></div><button type="button" class="btn" id="phRefresh">↻ Atualizar histórico</button></div>
+    <div class="ph-cards" id="phCards">
+      <div class="ph-card"><span>Ganhos realizados (est.)</span><strong id="phGain">—</strong><small id="phGainUsdt">—</small></div>
+      <div class="ph-card"><span>Perdas realizadas (est.)</span><strong id="phLoss">—</strong><small id="phLossUsdt">—</small></div>
+      <div class="ph-card ph-total"><span>Saldo das vendas conciliadas</span><strong id="phNet">—</strong><small id="phNetDetail">—</small></div>
+      <div class="ph-card"><span>Compras / vendas executadas</span><strong id="phCounts">—</strong><small id="phMatched">—</small></div>
+    </div>
+    <p id="phStatus" class="ph-status" role="status">Aguardando a conta selecionada…</p>
+    <div class="ph-subhead"><div><h3>Entradas e saídas previstas <span id="phPendingCount"></span></h3><p>Ordens abertas e níveis ainda não enviados pelos robôs</p></div></div>
+    <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Moeda</th><th>Lado</th><th>Preço / gatilho</th><th>Qtd. restante</th><th>Valor previsto</th><th>Situação</th></tr></thead><tbody id="phPending"><tr><td colspan="6">Aguardando consulta.</td></tr></tbody></table></div>
+    <div class="ph-pagination"><button type="button" class="btn" id="phPendingPrev">Anterior</button><span id="phPendingPage">—</span><button type="button" class="btn" id="phPendingNext">Próxima</button></div>
+    <div class="ph-subhead"><div><h3>Entradas e saídas executadas</h3><p>Ordens agrupadas por execução confirmada na Binance</p></div><label class="ph-filter">Mostrar<select id="phSide"><option value="ALL">Todas</option><option value="BUY">Compras</option><option value="SELL">Vendas</option></select></label></div>
+    <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Data / hora</th><th>Moeda</th><th>Lado</th><th>Preço médio</th><th>Quantidade</th><th>Valor negociado</th><th>Resultado estimado</th><th>Situação</th></tr></thead><tbody id="phExecuted"><tr><td colspan="8">Aguardando consulta.</td></tr></tbody></table></div>
+    <div class="ph-pagination"><button type="button" class="btn" id="phExecutedPrev">Anterior</button><span id="phExecutedPage">—</span><button type="button" class="btn" id="phExecutedNext">Próxima</button></div>
+    <div class="ph-extra"><label for="phExtra">Operou uma moeda fora do CriptoPro e já zerou o saldo?</label><div><input id="phExtra" placeholder="Ex.: SOLUSDT" maxlength="30" autocomplete="off"><button type="button" class="btn" id="phAdd">Consultar par</button></div></div>
+    <details class="ph-method"><summary>Como o resultado é calculado?</summary><p>Estimativa pelo custo médio das compras identificadas por par USDT, inclusive compras anteriores aos 15 dias. Deduz taxas em USDT e na moeda negociada; taxas em outros ativos (ex.: BNB) não são deduzidas. Vendas sem custo identificável, outros pares e histórico limitado não entram no saldo. R$ convertido pelo câmbio de referência atual. Depósitos, transferências e posições em aberto não são contabilizados como lucro realizado. A Binance exige consulta por par; moedas completamente vendidas fora do CriptoPro podem precisar de consulta individual.</p></details>
+  </section>
 </section>
 <section class="quick-robot-panel" id="quickRobotPanel" data-cp-pages="rapidas">
   <div class="quick-robot-head">
@@ -2509,6 +2529,7 @@ async function loadSelectedAccount(){
   }
 
   const page=window.cpDashboardPage||"overview";
+  if(page==="posicoes")void window.cpPositionHistory?.load(newsAccount);
   if(["apis","saldos"].includes(page)){
     const account=accounts.find(a=>String(a.id)===newsAccount);
     if(statusEl){statusEl.classList.remove("pending-account");statusEl.textContent=account?"Conta selecionada: "+account.name:"Nenhuma conta selecionada.";}
@@ -3254,6 +3275,7 @@ function clearOperationChart(){
   operationChartStatus("Aguardando confirmação da posição na Binance...");
 }
 function resetOperationAccount(account){
+  if(typeof window!=="undefined")window.cpPositionHistory?.reset(account);
   operationPositionsAccount=String(account||"");operationPositionData.clear();
   clearOperationChart();
   const container=document.getElementById("operationContent");

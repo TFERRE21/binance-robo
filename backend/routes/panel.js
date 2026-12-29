@@ -95,6 +95,19 @@ function criarCliente(account) {
 }
 
 
+// Read-only 15-day activity for the selected account. It never places or cancels an order.
+router.get("/position-history/:id",authMiddleware,require("../services/accountSecurity").limit("position-history",5,60,40),async(req,res)=>{
+  res.set("Cache-Control","private, no-store");
+  try{
+    const id=String(req.params.id),extra=String(req.query.symbol||"").trim().toUpperCase(),history=require("../services/positionHistory");
+    if(!/^[1-9]\d{0,17}$/.test(id)||(extra&&!history.validSymbol(extra)))return res.status(400).json({success:false,message:"Conta ou par inválido."});
+    const account=await obterContaUsuario(req.user.id,id);
+    if(!account?.active)return res.status(404).json({success:false,message:"Conta Binance ativa não encontrada."});
+    const data=await require("../services/positionHistoryReader").get(req.user.id,id,criarCliente(account),account.api_key_encrypted+":"+account.api_secret_encrypted,extra);
+    return res.json({success:true,account:{id,name:account.name},...data});
+  }catch(e){return res.status(e.safe?e.status||400:503).json({success:false,message:e.safe?e.message:"Histórico Binance temporariamente indisponível."});}
+});
+
 // =========================================================
 // CONVERTER NÚMERO
 // =========================================================

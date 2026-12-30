@@ -7,6 +7,8 @@ const {getUserAccess,canOperate}=require('../services/accessPolicy');
 const {EXCHANGES,validExchange,validSymbol,createMarketData,safe}=require('../services/spotMarketData');
 const {validateBuy,createTrader}=require('../services/spotMarketOrders');
 const marketData=createMarketData();
+const lowWindows=require('../services/marketLowWindows');
+const scanLowWindows=lowWindows.createLowWindows(marketData),scanLowSignals=lowWindows.createNearLowSignals(marketData);
 const scanRadar=require("../services/marketBuyRadar").createRadar(marketData);
 const assetInfo=require('../services/marketAssetInfo').sharedMarketAssetInfo;
 const {buildRates}=require('../services/marketBrl');
@@ -115,6 +117,16 @@ router.post('/analysis',route(async(req,res)=>{
   analysisLimits.set(user,now+30000);
   const [m,s]=await Promise.all([marketData.market(exchange,symbol),marketData.snapshot(exchange,symbol,interval)]);
   const a=calculate(s.candles,interval,m.tick);res.json({success:true,analysis:a,explanation:await explain(exchange,symbol,a)});
+}));
+router.get('/low-windows',route(async(req,res)=>{
+  const {exchange,symbols}=req.query;
+  if(typeof symbols!=='string'||symbols.length>2000)throw safe('Informe os pares para consultar as mínimas.');
+  res.json({success:true,...await scanLowWindows(exchange,symbols.split(','))});
+}));
+router.get('/low-signals',route(async(req,res)=>{
+  const {exchange,symbols}=req.query;
+  if(typeof symbols!=='string'||symbols.length>2000)throw safe('Informe os pares para análise técnica.');
+  res.json({success:true,...await scanLowSignals(exchange,symbols.split(','))});
 }));
 router.get('/radar',route(async(req,res)=>{res.json({success:true,...await scanRadar(req.query.exchange)});}));
 router.get('/snapshot',route(async(req,res)=>{const {exchange,symbol,interval}=req.query;checkPair(exchange,symbol);res.json({success:true,...await marketData.snapshot(exchange,symbol,interval)});}));

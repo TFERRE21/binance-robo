@@ -102,6 +102,20 @@ function createMarketData({fetcher=fetch,now=()=>Date.now()}={}){
     }else t=(await tickers(ex)).get(id);
     if(!t)throw safe('Cotação indisponível.',503);return t;
   }
+  // Binance rolling ticker windows: opening boundary is minute-aligned
+  // (up to 59,999 ms longer than requested), independent of chart candles.
+  async function rollingLows(ids,hours){
+    if(!Array.isArray(ids)||!ids.length||ids.length>31||ids.some(id=>!validSymbol(id))||![48,72,168].includes(hours))throw safe('Janela de mínima inválida.');
+    const symbols=[...new Set(ids)].sort(),requested=new Set(symbols),windowSize=String(hours/24)+'d';
+    const raw=rows(await request('binance','/api/v3/ticker',{symbols:JSON.stringify(symbols),windowSize,type:'MINI'}));
+    const out=new Map(),at=now();
+    for(const r of raw){
+      const open=number(r.openTime),close=number(r.closeTime),span=hours*3600000;
+      if(!requested.has(r.symbol)||!positive(r.lowPrice)||!positive(r.lastPrice)||number(r.lowPrice)>number(r.lastPrice)||!Number.isSafeInteger(open)||!Number.isSafeInteger(close)||close-open<span-1000||close-open>span+59999||close<at-300000||close>at+60000)continue;
+      out.set(r.symbol,{low:String(r.lowPrice),updatedAt:close,source:'rolling'});
+    }
+    return out;
+  }
   async function candles(ex,id,interval){
     if(!Object.hasOwn(INTERVALS,interval))throw safe('Período inválido.');
     return cached(ex+':c:'+id+':'+interval,4000,async()=>{
@@ -141,6 +155,6 @@ function createMarketData({fetcher=fetch,now=()=>Date.now()}={}){
     return normalizeTrades(ex,await request(ex,...paths[ex]));
   });}
   async function snapshot(ex,id,interval){await market(ex,id);if(!Object.hasOwn(INTERVALS,interval))throw safe('Período inválido.');const parts=await Promise.allSettled([ticker(ex,id),candles(ex,id,interval),book(ex,id),trades(ex,id)]);const [t,c,b,tr]=parts.map(x=>x.status==='fulfilled'?x.value:null);if(!t&&!c&&!b&&!tr)throw safe('Mercado temporariamente indisponível.',503);return {ticker:t,candles:c,book:b,trades:tr,updatedAt:now()};}
-  return {catalog,market,ticker,candles,binanceHistory,firstBinanceCandle,book,snapshot};
+  return {catalog,market,ticker,candles,rollingLows,binanceHistory,firstBinanceCandle,book,snapshot};
 }
 module.exports={EXCHANGES,HOSTS,INTERVALS,validExchange,validSymbol,safe,normalizeMarkets,normalizeTicker,normalizeCandles,normalizeBook,normalizeTrades,createMarketData};

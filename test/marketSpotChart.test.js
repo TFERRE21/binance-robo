@@ -12,7 +12,7 @@ const setup=(fetchOverride)=>{
   const context=vm.createContext({document:{getElementById:node,createElement:tag=>node('generated-'+Math.random()),createDocumentFragment:()=>node('frag-'+Math.random())},localStorage:{getItem:k=>k==='token'?'test':store.get(k),setItem:(k,v)=>store.set(k,v)},window:win,URLSearchParams,AbortSignal,console,fetch:async(url,opts)=>{requests.push({url,opts});return fetchOverride?fetchOverride(url,opts):{ok:true,json:async()=>({success:true})};}});
   // Expose the actual closure internals without starting its background network timers.
   const cut=code.indexOf("  $('smExchange').addEventListener");
-  assert.ok(cut>0);vm.runInContext(code.slice(0,cut)+'\nwindow.testApi={state,tradeReady,simulationReady,bindChartOrders,quickOrder,quickSimulation,setView,radarSignals,requestPanel,topNearLowPairs,nearLowRows,renderNearLows,openNearLow,fillMarkers,renderChartFills,loadChartFills,loadChartOpenBuys,renderOpenBuys,openBuyAutoscale,renderLow24h,clearLow24hLine,low24hLevel,loadHistory,opp,addOpportunityTarget,chooseLinkedOrder,armOpportunity,loadEligibleOrders,loadOpportunities,syncOpportunityAccount,cancelOpportunityTarget,usableFunding,openCapitalEditor,saveOpportunityCapital,stubNavigation(fn){selectPair=p=>fn(p.id);renderPairs=()=>{};renderTape=()=>{};}};\n})();',context);
+  assert.ok(cut>0);vm.runInContext(code.slice(0,cut)+'\nwindow.testApi={state,tradeReady,simulationReady,bindChartOrders,quickOrder,quickSimulation,setView,radarSignals,requestPanel,topNearLowPairs,nearLowRows,renderNearLows,openNearLow,fillMarkers,renderChartFills,loadChartFills,loadChartOpenBuys,renderOpenBuys,openBuyAutoscale,renderLow24h,clearLow24hLine,low24hLevel,loadLowWindows,lowLevel,markLowTarget,loadNearLowSignals,loadHistory,opp,addOpportunityTarget,chooseLinkedOrder,armOpportunity,loadEligibleOrders,loadOpportunities,syncOpportunityAccount,cancelOpportunityTarget,usableFunding,openCapitalEditor,saveOpportunityCapital,stubNavigation(fn){selectPair=p=>fn(p.id);renderPairs=()=>{};renderTape=()=>{};}};\n})();',context);
   const a=win.testApi,s=a.state;
   Object.assign(s,{account:'7',accounts:[{id:'7',exchange:'binance'}],exchanges:[{id:'binance',tradeEnabled:true}],pair:{id:'PEPEUSDT',base:'PEPE',quote:'USDT',tick:'0.00000001',limit:true,stopMarket:true},chart:{},candles:{},chartKey:'binance:PEPEUSDT:15m',chartData:[{}],lastSnapshot:Date.now(),freshChart:true,quote:{last:'0.00000382'}});
   return {a,s,calls,win,store,node,requests,navigation};
@@ -183,7 +183,7 @@ test('24h minimum uses exchange ticker rather than candle low; shows price and d
  const x=setup(),lines=mockOrderLines(x);
  x.node('smShowLow24h').checked=true;
  x.s.quote={last:'0.00000382',low:'0.00000370'};x.s.chartData=[{low:.00000375}];
- x.a.renderLow24h();assert.equal(lines.length,1);assert.equal(lines[0].options.price,.00000370);assert.equal(lines[0].options.title,'MÍNIMA 24H');
+ x.a.renderLow24h();assert.equal(lines.length,1);assert.equal(lines[0].options.price,.00000370);assert.equal(lines[0].options.title,'MÍNIMA 24H · -3.14%');
  assert.match(x.node('smLow24hStatus').textContent,/0\.0000037 USDT/);assert.match(x.node('smLow24hStatus').textContent,/\+3\.24% acima da mínima/);
  const scale=x.a.openBuyAutoscale(()=>({priceRange:{minValue:.00000375,maxValue:.000004}}));assert.equal(scale.priceRange.minValue,.0000037);
  const line=lines[0];x.s.quote.low='0.00000365';x.a.renderLow24h();assert.equal(lines.length,1);assert.equal(lines[0],line);assert.equal(line.options.price,.00000365);
@@ -289,4 +289,45 @@ test('active group capital can be edited using selected reserve with explicit co
  await x.a.saveOpportunityCapital();assert.ok(x.requests.every(r=>r.opts.method==='GET'));
  x.node('smOpportunityCancelConsent').checked=true;x.node('smOpportunityFundingConsent').checked=true;
  await x.a.saveOpportunityCapital();assert.equal(x.requests.filter(r=>r.opts.method==='POST').length,1);assert.equal(x.a.opp.groups[0].budget,'750');assert.equal(x.a.opp.groups[0].targets[0].symbol,'PEPEUSDT');
+});
+
+test('multi-window chart shows independent lines, dates and relative percentages, combines coincident prices and scales to visible windows',()=>{
+ const x=setup(),lines=mockOrderLines(x),at=Date.now();
+ x.s.quote={last:'0.00000382',low:'0.00000370'};
+ x.s.lowWindows.set('PEPEUSDT',{levels:{48:{low:'0.0000036',updatedAt:at,source:'rolling'},72:{low:'0.0000036',updatedAt:at,source:'rolling'},168:{low:'0.0000034',updatedAt:at,source:'rolling'}}});
+ for(const h of [24,48,72,168])x.node('smShowLow'+h+'h').checked=true;
+ x.a.renderLow24h();assert.equal(lines.length,3);
+ assert.match(lines.find(l=>l.options.price===.0000036).options.title,/48H\/72H/);
+ assert.match(x.node('smLow168hStatus').textContent,/0.0000034 USDT/);
+ assert.equal(x.a.openBuyAutoscale(()=>({priceRange:{minValue:.00000375,maxValue:.000004}})).priceRange.minValue,.0000034);
+ x.node('smShowLow168h').checked=false;x.a.renderLow24h();assert.equal(lines.length,2);
+ assert.equal(x.a.openBuyAutoscale(()=>({priceRange:{minValue:.00000375,maxValue:.000004}})).priceRange.minValue,.0000036);
+ x.s.lowWindows.get('PEPEUSDT').levels[48].updatedAt=at-301000;x.s.lowWindows.get('PEPEUSDT').levels[72].updatedAt=at-301000;x.a.renderLow24h();
+ assert.equal(lines.length,1);assert.match(x.node('smLow48hStatus').textContent,/indisponível/);
+ x.a.clearLow24hLine();assert.equal(lines.length,0);
+});
+test('radar matches any selected period per coin without duplicates, discards expired data and preserves cap universe',()=>{
+ const x=setup(),at=Date.now();
+ const p=lowPair('BTC','100',null),q=lowPair('ETH','100','99.5'),r=lowPair('SOL','100','97');
+ x.s.pairs=[p,q,r];ranked(x,x.s.pairs);x.s.lowCatalogAt=at;
+ x.s.lowWindows.set('BTC',{levels:{48:{low:'99.5',updatedAt:at,source:'rolling'},72:{low:'99.2',updatedAt:at,source:'rolling'}}});
+ x.s.lowWindows.set('SOL',{levels:{168:{low:'100',updatedAt:at-301000,source:'rolling'}}});
+ const rows=x.a.nearLowRows(x.s.pairs);assert.equal(rows.length,2);assert.equal(rows.find(v=>v.p.id==='BTC').levels.length,2);
+ x.s.lowPeriod='72';assert.deepEqual(Array.from(x.a.nearLowRows(x.s.pairs),v=>v.p.id),['BTC']);
+ x.s.lowPeriod='168';assert.equal(x.a.nearLowRows(x.s.pairs).length,0);
+ x.s.lowPeriod='all';x.a.renderNearLows();assert.match(x.node('smNearLowStatus').textContent,/Cobertura/);
+});
+test('one minimum is copied into an editable first-target draft, never sent as a real order',async()=>{
+ const x=setup(()=>({ok:true,json:async()=>({success:true,orders:[],groups:[]})}));
+ x.s.quote={last:'0.00000382',low:'0.0000037'};x.s.lowWindows.set('PEPEUSDT',{levels:{72:{low:'0.0000036',updatedAt:Date.now(),source:'rolling'}}});
+ x.a.markLowTarget(72);await new Promise(resolve=>setImmediate(resolve));assert.equal(x.a.opp.draft[0].price,'0.0000036');
+ assert.equal(x.a.opp.draft[0].symbol,'PEPEUSDT');assert.equal(x.node('smOpportunityConsent').checked,false);assert.ok(x.requests.every(r=>r.opts.method==='GET'));
+});
+test('window responses from a prior exchange are ignored and cache retains exact pair only',async()=>{
+ let resolve;
+ const x=setup(()=>new Promise(r=>resolve=r));const p=x.a.loadLowWindows();
+ assert.match(x.requests[0].url,/low-windows/);assert.match(x.requests[0].url,/PEPEUSDT/);
+ x.s.exchange='bybit';x.s.catalogEpoch++;x.s.lowWindowRequest=null;
+ resolve({ok:true,json:async()=>({success:true,rows:[{symbol:'PEPEUSDT',levels:{48:{low:'0.0000036',updatedAt:Date.now()}}}]})});await p;
+ assert.equal(x.s.lowWindows.size,0);
 });

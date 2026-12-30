@@ -17,13 +17,13 @@
   }catch(_){location.replace('/login.html');}
 })();
 </script>
-<link rel="stylesheet" href="/css/spot-market.css?v=20261230-14">
+<link rel="stylesheet" href="/css/spot-market.css?v=20261230-15">
 <link rel="stylesheet" href="/css/position-chart-orders.css?v=20261230-7">
 <script defer src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="/js/market-page.js?v=20261224-1"></script>
 <script defer src="/js/position-chart-orders.js?v=20261230-8"></script>
 <script defer src="/js/price-alert-panel.js?v=20261230-6"></script>
-<script defer src="/js/spot-market.js?v=20261230-18"></script>
+<script defer src="/js/spot-market.js?v=20261230-19"></script>
 </head>
 <body class="market-page">
 <header class="sm-page-header">
@@ -67,10 +67,10 @@
     <p class="sm-muted sm-radar-note">Triagem dos até 20 pares USDT mais líquidos: médias 7/25/99, RSI e candles fechados. Sinal de tendência, não garantia de alta; revise a ordem antes de negociar.</p>
   </article>
   <article class="sm-card sm-radar sm-near-low" aria-labelledby="smNearLowTitle">
-    <div class="sm-card-head"><div><h3 id="smNearLowTitle">Top 30 por capitalização · próximas da mínima 24h</h3><p id="smNearLowStatus" role="status">Consultando as maiores capitalizações...</p></div><button type="button" id="smNearLowRefresh" class="sm-btn">Atualizar</button></div>
+    <div class="sm-card-head"><div><h3 id="smNearLowTitle">Top 30 por capitalização · próximas das mínimas</h3><p id="smNearLowStatus" role="status">Consultando as maiores capitalizações...</p></div><div class="sm-low-filter"><label for="smNearLowPeriod">Janela</label><select id="smNearLowPeriod"><option value="all">Todas as mínimas</option><option value="24">24h</option><option value="48">48h</option><option value="72">72h</option><option value="168">7 dias</option></select><button type="button" id="smNearLowRefresh" class="sm-btn">Atualizar</button></div></div>
     <div id="smNearLowRows" class="sm-radar-rows"></div>
     <div class="sm-pages sm-near-low-pages" id="smNearLowPages" hidden><button type="button" class="sm-btn" id="smNearLowPrev" disabled>Anterior</button><span id="smNearLowPage">—</span><button type="button" class="sm-btn" id="smNearLowNext" disabled>Próxima</button></div>
-    <p class="sm-muted sm-radar-note">Até 30 maiores criptomoedas com par USDT na corretora, por capitalização global (CoinGecko), sem stablecoins e duplicatas comuns. Exibe apenas as que estão até 1% acima da mínima móvel de 24h. Proximidade da mínima não indica que o preço voltará a subir.</p>
+    <p class="sm-muted sm-radar-note">Até 30 maiores criptomoedas com par USDT na corretora, por capitalização global (CoinGecko), sem stablecoins e duplicatas comuns. Exibe pares até 1% acima de uma mínima móvel de 24h, 48h, 72h ou 7 dias. RSI, tendência e reação de alta de 15m nos pares elegíveis, quando há candles suficientes; volume de 24h. Na Binance, janelas longas são arredondadas ao minuto; nas demais corretoras são aproximações por candles de 1h. Reação de alta: último candle fechado acima do anterior e da MA7, com RSI entre 35 e 70. Não confirma reversão. Proximidade da mínima não indica que o preço voltará a subir.</p>
   </article>
   <div class="sm-market-grid">
     <aside class="sm-card sm-pair-panel">
@@ -92,7 +92,7 @@
         <div class="sm-indicator-bar"><label><input type="checkbox" id="smMaToggle" checked> Médias móveis</label><span id="smMa7">MA7 —</span><span id="smMa25">MA25 —</span><span id="smMa99">MA99 —</span><button type="button" id="smAnalyze" class="sm-btn sm-ai-btn" disabled>✦ Analisar com IA</button></div>
         <div class="sm-fill-tools"><label><input type="checkbox" id="smShowFills" checked> Minhas execuções</label><span class="sm-green">▲ Compra</span><span class="sm-red">▼ Venda</span><button class="sm-btn" type="button" id="smFillRefresh">Atualizar histórico</button><span class="sm-muted" id="smFillStatus" role="status">Selecione uma conta Binance.</span></div>
         <div class="sm-fill-tools sm-open-buy-tools"><label class="sm-open-buy-label"><input type="checkbox" id="smShowOpenBuys" checked> ━ Compras abertas</label><span id="smOpenBuyStatus" class="sm-muted" role="status">Selecione uma conta Binance e um par.</span></div>
-        <div class="sm-fill-tools sm-low24h-tools"><label class="sm-low24h-label"><input type="checkbox" id="smShowLow24h" checked> ━ Mínima 24h</label><span class="sm-muted" id="smLow24hStatus" role="status">Aguardando cotação da corretora.</span></div>
+        <div class="sm-low-window-tools"><span class="sm-low-window-heading">Mínimas móveis</span> <span class="sm-muted sm-low-window-note">Linhas: distância do preço atual · janelas longas consultadas a cada ~2 min.</span><div class="sm-fill-tools sm-low24h-tools"><label class="sm-low24-label"><input type="checkbox" id="smShowLow24h" checked> ━ 24h</label><label class="sm-low48-label"><input type="checkbox" id="smShowLow48h" checked> ━ 48h</label><label class="sm-low72-label"><input type="checkbox" id="smShowLow72h" checked> ━ 72h</label><label class="sm-low168-label"><input type="checkbox" id="smShowLow168h" checked> ━ 7 dias</label></div><div class="sm-low-window-levels"><div class="sm-low-level"><span class="sm-muted" id="smLow24hStatus" role="status">24h · Aguardando cotação.</span><button type="button" class="sm-btn sm-low-target" id="smLow24Target" disabled>Usar como alvo</button></div><div class="sm-low-level"><span class="sm-muted" id="smLow48hStatus" role="status">48h · Aguardando cotação.</span><button type="button" class="sm-btn sm-low-target" id="smLow48Target" disabled>Usar como alvo</button></div><div class="sm-low-level"><span class="sm-muted" id="smLow72hStatus" role="status">72h · Aguardando cotação.</span><button type="button" class="sm-btn sm-low-target" id="smLow72Target" disabled>Usar como alvo</button></div><div class="sm-low-level"><span class="sm-muted" id="smLow168hStatus" role="status">7 dias · Aguardando cotação.</span><button type="button" class="sm-btn sm-low-target" id="smLow168Target" disabled>Usar como alvo</button></div></div></div>
         <div id="smOhlc" class="sm-ohlc">Abertura — · Máxima — · Mínima — · Fechamento —</div>
         <div id="smOhlcBrl" class="sm-muted sm-ohlc">—</div><div class="sm-chart-holder" id="operationChartOrderHost"><div id="smChart"></div><div id="smChartEmpty" class="sm-chart-empty">Selecione um par para exibir candles reais.</div>
         <div id="operationChartOrderLine" class="cp-chart-order-cursor" hidden></div>

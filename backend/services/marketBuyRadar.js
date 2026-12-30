@@ -11,7 +11,11 @@ function signal(pair,rows,now){
   const a=calculate(rows,INTERVAL,pair.tick,now);
   // A narrow trend screen, not a forecast or a probability of a profitable trade.
   const favorable=a.trend==='Altista'&&a.rsi>=45&&a.rsi<=68&&a.last>=a.ma[25]&&a.atr>0&&a.atr/a.last<=0.03;
-  return {symbol:pair.id,base:pair.base,quote:pair.quote,closedAt:a.closedAt,expiresAt:a.expiresAt,last:a.last,rsi:a.rsi,trend:a.trend,volume:Number(pair.ticker.volume),favorable};
+  // Observed short-term reaction, not a forecast: two closed candles,
+  // price above MA7 and RSI improving zone.
+  const prev=Number(rows.find(c=>c.time===a.closedAt/1000-1800)?.close);
+  const reaction=Number.isFinite(prev)&&prev>0&&a.last>prev&&a.last>=a.ma[7]&&a.rsi>=35&&a.rsi<=70;
+  return {symbol:pair.id,base:pair.base,quote:pair.quote,reaction,closedAt:a.closedAt,expiresAt:a.expiresAt,last:a.last,rsi:a.rsi,trend:a.trend,volume:Number(pair.ticker.volume),favorable};
 }
 function createRadar(data,{now=()=>Date.now()}={}){
   const cached=new Map(),pending=new Map();
@@ -30,7 +34,7 @@ function createRadar(data,{now=()=>Date.now()}={}){
       }
       const updatedAt=now(),fresh=results.filter(r=>r.expiresAt>updatedAt);
       const rows=fresh.filter(r=>r.favorable).sort((a,b)=>b.volume-a.volume||a.symbol.localeCompare(b.symbol));
-      const result={interval:INTERVAL,checked:pairs.length,analyzed:fresh.length,updatedAt,rows};
+      const result={interval:INTERVAL,checked:pairs.length,analyzed:fresh.length,updatedAt,rows,metrics:fresh};
       const until=Math.min(updatedAt+TTL,...fresh.map(r=>r.expiresAt));
       cached.set(exchange,{until,result});return result;
     })().finally(()=>pending.delete(exchange));

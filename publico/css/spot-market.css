@@ -114,3 +114,13 @@ body.market-page *{box-sizing:border-box}
 .sm-radar-note{margin:8px 0 0}.sm-pair-filters{display:flex;flex-wrap:wrap;gap:10px}.sm-pair-filters .sm-fav-filter{margin:4px 0}.sm-signal-pill{color:var(--sm-green);font-weight:700;font-size:10px}
 .sm-quick-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 8px}.sm-quick-actions button{min-height:40px}
 @media(max-width:720px){.market-page .cp-market[data-view=wide] .sm-market-grid{grid-template-columns:minmax(0,1fr)}.market-page .cp-market[data-view=wide] .sm-chart-holder,.market-page .cp-market[data-view=focus] .sm-chart-holder{height:clamp(330px,60vh,600px)}.cp-market .cp-chart-order-plus{min-height:42px}.sm-radar-rows{display:flex;overflow:auto;scroll-snap-type:x mandatory}.sm-radar-item{min-width:205px;scroll-snap-align:start}.sm-view-tools{width:100%;justify-content:space-between}.sm-radar-actions button{min-height:40px}}
+
+/* Exchange ticker proximity list: neutral metric, not a buy signal. */
+.sm-near-low .sm-card-head{flex-wrap:wrap}
+.sm-near-low-tag{font-size:11px;font-weight:700;color:var(--sm-text);background:var(--sm-surface);border:1px solid var(--sm-border);border-radius:5px;padding:3px 6px;text-align:right}
+.sm-near-low-stats{display:grid;grid-template-columns:1fr;gap:6px;font-variant-numeric:tabular-nums}
+.sm-near-low-stats small,.sm-near-low-stats b{display:block;overflow-wrap:anywhere}
+.sm-near-low-stats b{font-size:12px}
+.sm-near-low-pages{justify-content:flex-end;margin-top:8px}
+.sm-near-low-pages[hidden]{display:none!important}
+@media(max-width:720px){.sm-near-low .sm-radar-item{min-width:218px}.sm-near-low-pages{justify-content:space-between}}

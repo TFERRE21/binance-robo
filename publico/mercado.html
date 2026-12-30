@@ -17,13 +17,13 @@
   }catch(_){location.replace('/login.html');}
 })();
 </script>
-<link rel="stylesheet" href="/css/spot-market.css?v=20261230-16">
+<link rel="stylesheet" href="/css/spot-market.css?v=20261230-17">
 <link rel="stylesheet" href="/css/position-chart-orders.css?v=20261230-7">
 <script defer src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="/js/market-page.js?v=20261224-1"></script>
 <script defer src="/js/position-chart-orders.js?v=20261230-8"></script>
 <script defer src="/js/price-alert-panel.js?v=20261230-6"></script>
-<script defer src="/js/spot-market.js?v=20261230-20"></script>
+<script defer src="/js/spot-market.js?v=20261230-21"></script>
 </head>
 <body class="market-page">
 <header class="sm-page-header">
@@ -32,8 +32,8 @@
     <a class="sm-page-nav-active" href="/mercado.html" aria-current="page">Mercado Spot</a>
     <a href="/grid-spot.html">Grid Spot</a>
     <a href="/index.html#operationSection">Posições abertas</a>
-    <a href="#cpChartAlerts">Meus alertas</a>
-    <a href="#smHistoryPanel">Minhas compras</a>
+    <a id="smMainAlertLink" href="#cpChartAlerts">Meus alertas</a>
+    <a id="smMainHistoryLink" href="#smHistoryPanel">Minhas compras</a>
   </nav>
   <div class="sm-page-actions">
     <button type="button" id="smThemeToggle" aria-label="Mudar para tema escuro">☾ Escuro</button>
@@ -42,8 +42,9 @@
 </header>
 <main class="sm-page-content">
 <section class="cp-market" id="spotMarketSection" aria-labelledby="smTitle">
+  <div class="sm-workspace-head">
   <div class="sm-heading">
-    <div><h1 id="smTitle">Mercado Spot</h1><p>Pesquise pares de negociação, acompanhe o mercado e negocie com a sua API cadastrada.</p></div>
+    <div><h1 id="smTitle">Mercado Spot</h1></div>
     <span id="smConnection" class="sm-live" role="status">Aguardando conexão</span>
   </div>
   <div class="sm-account-bar">
@@ -53,34 +54,47 @@
     <a href="/index.html?manageApis=external#dashboardAccount" class="sm-btn" id="smConnectExternal" hidden>Gerenciar APIs</a>
     <a href="/index.html?manageApis=binance#dashboardAccount" class="sm-btn" id="smConnectBinance">Gerenciar APIs</a>
   </div>
+  </div>
   <div class="sm-status" id="smAccountNotice" role="status"></div>
   <div class="sm-tape" id="smTape" aria-label="Cotações do mercado"><div class="sm-tape-meta"><span class="sm-tape-dot" id="smTapeDot"></span><strong id="smTapeSource">Binance Spot</strong><small id="smTapeTime">Aguardando dados</small></div><div class="sm-tape-window" id="smTapeWindow"><div class="sm-tape-track" id="smTapeTrack"><div class="sm-tape-group" id="smTapeGroup"></div><div class="sm-tape-group" id="smTapeRepeat" aria-hidden="true"></div></div></div><button class="sm-tape-pause" id="smTapePause" type="button" aria-label="Pausar cotações" aria-pressed="false">Ⅱ</button></div>
+  <div class="sm-workspace-nav" role="group" aria-label="Visualização do mercado">
+    <button type="button" id="smWorkspaceTrade" aria-pressed="true">Negociar</button>
+    <button type="button" id="smWorkspaceRadar" aria-pressed="false" aria-expanded="false" aria-controls="smRadarPanel">Radar de compra <span class="sm-workspace-count" id="smRadarCount">—</span></button>
+    <button type="button" id="smWorkspaceLows" aria-pressed="false" aria-expanded="false" aria-controls="smNearLowPanel">Próximas das mínimas <span class="sm-workspace-count" id="smNearLowCount">—</span></button>
+    <button type="button" id="smWorkspaceOverview" aria-pressed="false" aria-expanded="false" aria-controls="smOverviewPanel">Altas, baixas e notícias</button>
+    <a href="#smOpportunityPanel" id="smFirstTargetJump" class="sm-workspace-link">Compra por primeiro alvo <span id="smActiveGroupCount" class="sm-workspace-count" hidden>—</span></a>
+  </div>
+  <section id="smOverviewPanel" class="sm-workspace-panel" hidden aria-label="Visão geral do mercado">
   <div class="sm-overview">
     <article class="sm-card sm-movers"><div class="sm-card-head"><h3>Maiores altas · 24h</h3><button type="button" id="smAllUp" class="sm-text-button">Ver todas</button></div><div id="smTopUp">Consultando...</div></article>
     <article class="sm-card sm-movers"><div class="sm-card-head"><h3>Maiores baixas · 24h</h3><button type="button" id="smAllDown" class="sm-text-button">Ver todas</button></div><div id="smTopDown">Consultando...</div></article>
     <article class="sm-card sm-news"><div class="sm-card-head"><h3>Termômetro das notícias</h3><a href="/index.html#dashboardNews">Jornal ↗</a></div><div class="sm-news-core"><div class="sm-gauge"><div class="sm-gauge-arc"></div><i id="smNewsNeedle" hidden></i><strong id="smNewsScore">—</strong></div><div><b id="smNewsLabel">Consultando notícias...</b><div id="smNewsCounts" class="sm-muted"></div><div id="smNewsAsset" class="sm-news-asset">—</div></div></div><small id="smNewsTime" class="sm-muted">Sentimento informativo, não sinal de operação.</small></article>
   </div>
   <div id="smFxStatus" class="sm-fx-status" role="status">Consultando conversão em reais...</div>
-  <article class="sm-card sm-radar" aria-labelledby="smRadarTitle">
+  </section>
+  <article class="sm-card sm-radar sm-workspace-panel" id="smRadarPanel" hidden aria-labelledby="smRadarTitle">
     <div class="sm-card-head"><div><h3 id="smRadarTitle">Radar de compra · 15 min</h3><p id="smRadarStatus" role="status">Consultando sinais técnicos...</p></div><button type="button" id="smRadarRefresh" class="sm-btn">Atualizar radar</button></div>
     <div id="smRadarRows" class="sm-radar-rows"></div>
-    <p class="sm-muted sm-radar-note">Triagem dos até 20 pares USDT mais líquidos: médias 7/25/99, RSI e candles fechados. Sinal de tendência, não garantia de alta; revise a ordem antes de negociar.</p>
+    <div class="sm-pages sm-near-low-pages" id="smRadarPages" hidden><button type="button" class="sm-btn" id="smRadarPrev" disabled>Anterior</button><span id="smRadarPage">—</span><button type="button" class="sm-btn" id="smRadarNext" disabled>Próxima</button></div>
+    <details class="sm-method"><summary>Como o radar funciona</summary><p class="sm-muted sm-radar-note">Triagem dos até 20 pares USDT mais líquidos: médias 7/25/99, RSI e candles fechados. Sinal de tendência, não garantia de alta; revise a ordem antes de negociar.</p></details>
   </article>
-  <article class="sm-card sm-radar sm-near-low" aria-labelledby="smNearLowTitle">
+  <article class="sm-card sm-radar sm-near-low sm-workspace-panel" id="smNearLowPanel" hidden aria-labelledby="smNearLowTitle">
     <div class="sm-card-head"><div><h3 id="smNearLowTitle">Top 30 por capitalização · próximas das mínimas</h3><p id="smNearLowStatus" role="status">Consultando as maiores capitalizações...</p></div><div class="sm-low-filter"><label for="smNearLowPeriod">Janela</label><select id="smNearLowPeriod"><option value="all">Todas as mínimas</option><option value="24">24h</option><option value="48">48h</option><option value="72">72h</option><option value="168">7 dias</option></select><button type="button" id="smNearLowRefresh" class="sm-btn">Atualizar</button></div></div>
     <div id="smNearLowRows" class="sm-radar-rows"></div>
     <div class="sm-pages sm-near-low-pages" id="smNearLowPages" hidden><button type="button" class="sm-btn" id="smNearLowPrev" disabled>Anterior</button><span id="smNearLowPage">—</span><button type="button" class="sm-btn" id="smNearLowNext" disabled>Próxima</button></div>
-    <p class="sm-muted sm-radar-note">Até 30 maiores criptomoedas com par USDT na corretora, por capitalização global (CoinGecko), sem stablecoins e duplicatas comuns. Exibe pares até 1% acima de uma mínima móvel de 24h, 48h, 72h ou 7 dias. RSI, tendência e reação de alta de 15m nos pares elegíveis, quando há candles suficientes; volume de 24h. Na Binance, janelas longas são arredondadas ao minuto; nas demais corretoras são aproximações por candles de 1h. Reação de alta: último candle fechado acima do anterior e da MA7, com RSI entre 35 e 70. Não confirma reversão. Proximidade da mínima não indica que o preço voltará a subir.</p>
+    <details class="sm-method"><summary>Critérios da seleção e cálculo</summary><p class="sm-muted sm-radar-note">Até 30 maiores criptomoedas com par USDT na corretora, por capitalização global (CoinGecko), sem stablecoins e duplicatas comuns. Exibe pares até 1% acima de uma mínima móvel de 24h, 48h, 72h ou 7 dias. RSI, tendência e reação de alta de 15m nos pares elegíveis, quando há candles suficientes; volume de 24h. Na Binance, janelas longas são arredondadas ao minuto; nas demais corretoras são aproximações por candles de 1h. Reação de alta: último candle fechado acima do anterior e da MA7, com RSI entre 35 e 70. Não confirma reversão. Proximidade da mínima não indica que o preço voltará a subir.</p></details>
   </article>
   <div class="sm-market-grid">
     <aside class="sm-card sm-pair-panel">
       <div class="sm-card-head"><h3>Explorar pares</h3><span id="smCount" class="sm-muted">—</span></div>
       <input id="smSearch" type="search" placeholder="Buscar Bitcoin, ETH, PEPE..." aria-label="Buscar moeda ou par" autocomplete="off" maxlength="60">
+      <details class="sm-pair-disclosure" id="smPairDisclosure" open><summary>Pares e filtros</summary>
       <div class="sm-filter-row"><select id="smQuote" aria-label="Moeda de cotação"><option value="USDT" selected>USDT</option><option value="">Todas as cotações</option></select><select id="smSort" aria-label="Ordenar pares"><option value="cap" selected>Capitalização</option><option value="volume">Volume 24h</option><option value="name">Nome</option><option value="up">Maiores altas</option><option value="down">Maiores quedas</option></select></div>
       <div class="sm-pair-filters"><label class="sm-fav-filter"><input type="checkbox" id="smOnlyFav" autocomplete="off"> Somente favoritos</label><label class="sm-fav-filter"><input type="checkbox" id="smOnlyRadar" autocomplete="off"> Sinais favoráveis</label></div>
       <p id="smCapStatus" class="sm-muted">Consultando capitalização global...</p><div class="sm-pair-label"><span>Par / cotação</span><span>Último preço · 24h</span></div>
       <div id="smPairs" class="sm-pairs" aria-label="Pares disponíveis"><p class="sm-empty">Carregando pares da corretora...</p></div>
       <div class="sm-pages"><button class="sm-btn" id="smPrev" type="button" disabled>Anterior</button><span id="smPage">—</span><button class="sm-btn" id="smNext" type="button" disabled>Próxima</button></div>
+      </details>
     </aside>
     <div class="sm-main-column">
       <article class="sm-card sm-chart-card">
@@ -98,11 +112,14 @@
           </div>
           <p id="smPositionStatus" class="sm-muted" role="status">Selecione uma conta Binance para acompanhar sua posição.</p>
         </section>
-        <div class="sm-chart-tools"><div id="smPeriods" class="sm-periods" aria-label="Período do gráfico"><button type="button" data-period="1m">1m</button><button type="button" data-period="3m">3m</button><button type="button" data-period="5m">5m</button><button type="button" data-period="15m" aria-pressed="true">15m</button><button type="button" data-period="30m">30m</button><button type="button" data-period="1h">1h</button><button type="button" data-period="4h">4h</button><button type="button" data-period="1d">1D</button></div><div class="sm-view-tools"><select id="smView" aria-label="Visualização do gráfico"><option value="full">Completa</option><option value="wide">Gráfico + pares</option><option value="focus">Só gráfico</option></select><button type="button" class="sm-btn" id="smFit">Ajustar zoom</button></div></div>
-        <div class="sm-indicator-bar"><label><input type="checkbox" id="smMaToggle" checked> Médias móveis</label><span id="smMa7">MA7 —</span><span id="smMa25">MA25 —</span><span id="smMa99">MA99 —</span><button type="button" id="smAnalyze" class="sm-btn sm-ai-btn" disabled>✦ Analisar com IA</button></div>
+        <div class="sm-chart-tools"><div id="smPeriods" class="sm-periods" aria-label="Período do gráfico"><button type="button" data-period="1m">1m</button><button type="button" data-period="3m">3m</button><button type="button" data-period="5m">5m</button><button type="button" data-period="15m" aria-pressed="true">15m</button><button type="button" data-period="30m">30m</button><button type="button" data-period="1h">1h</button><button type="button" data-period="4h">4h</button><button type="button" data-period="1d">1D</button></div><div class="sm-view-tools"><select id="smView" aria-label="Visualização do gráfico"><option value="full">Completa</option><option value="wide">Gráfico + pares</option><option value="focus">Só gráfico</option></select><button type="button" class="sm-btn" id="smFit">Ajustar zoom</button><button type="button" id="smAnalyze" class="sm-btn sm-ai-btn" disabled>✦ Analisar com IA</button></div></div>
+        <div class="sm-chart-disclosures"><details class="sm-chart-disclosure" id="smIndicatorSettings"><summary>Indicadores e marcações</summary>
+        <div class="sm-indicator-bar"><label><input type="checkbox" id="smMaToggle" checked> Médias móveis</label><span id="smMa7">MA7 —</span><span id="smMa25">MA25 —</span><span id="smMa99">MA99 —</span></div>
         <div class="sm-fill-tools"><label><input type="checkbox" id="smShowFills" checked> Minhas execuções</label><span class="sm-green">▲ Compra</span><span class="sm-red">▼ Venda</span><button class="sm-btn" type="button" id="smFillRefresh">Atualizar histórico</button><span class="sm-muted" id="smFillStatus" role="status">Selecione uma conta Binance.</span></div>
         <div class="sm-fill-tools sm-open-buy-tools"><label class="sm-open-buy-label"><input type="checkbox" id="smShowOpenBuys" checked> ━ Compras abertas</label><span id="smOpenBuyStatus" class="sm-muted" role="status">Selecione uma conta Binance e um par.</span></div>
+        </details><details class="sm-chart-disclosure" id="smMinimumSettings"><summary>Mínimas móveis · 24h / 48h / 72h / 7 dias</summary>
         <div class="sm-low-window-tools"><span class="sm-low-window-heading">Mínimas móveis</span> <span class="sm-muted sm-low-window-note">Linhas: distância do preço atual · janelas longas consultadas a cada ~2 min.</span><div class="sm-fill-tools sm-low24h-tools"><label class="sm-low24-label"><input type="checkbox" id="smShowLow24h" checked> ━ 24h</label><label class="sm-low48-label"><input type="checkbox" id="smShowLow48h" checked> ━ 48h</label><label class="sm-low72-label"><input type="checkbox" id="smShowLow72h" checked> ━ 72h</label><label class="sm-low168-label"><input type="checkbox" id="smShowLow168h" checked> ━ 7 dias</label></div><div class="sm-low-window-levels"><div class="sm-low-level"><span class="sm-muted" id="smLow24hStatus" role="status">24h · Aguardando cotação.</span><button type="button" class="sm-btn sm-low-target" id="smLow24Target" disabled>Usar como alvo</button></div><div class="sm-low-level"><span class="sm-muted" id="smLow48hStatus" role="status">48h · Aguardando cotação.</span><button type="button" class="sm-btn sm-low-target" id="smLow48Target" disabled>Usar como alvo</button></div><div class="sm-low-level"><span class="sm-muted" id="smLow72hStatus" role="status">72h · Aguardando cotação.</span><button type="button" class="sm-btn sm-low-target" id="smLow72Target" disabled>Usar como alvo</button></div><div class="sm-low-level"><span class="sm-muted" id="smLow168hStatus" role="status">7 dias · Aguardando cotação.</span><button type="button" class="sm-btn sm-low-target" id="smLow168Target" disabled>Usar como alvo</button></div></div></div>
+        </details></div>
         <div id="smOhlc" class="sm-ohlc">Abertura — · Máxima — · Mínima — · Fechamento —</div>
         <div id="smOhlcBrl" class="sm-muted sm-ohlc">—</div><div class="sm-chart-holder" id="operationChartOrderHost"><div id="smChart"></div><div id="smChartEmpty" class="sm-chart-empty">Selecione um par para exibir candles reais.</div>
         <div id="operationChartOrderLine" class="cp-chart-order-cursor" hidden></div>
@@ -131,7 +148,7 @@
       </article>
       <article class="sm-card sm-buy-card" id="smTradePanel">
         <div class="sm-card-head"><div><h3>Comprar <span id="smBuyAsset">Spot</span></h3><p id="smTradeAccount" class="sm-muted">Selecione uma conta cadastrada.</p></div><span class="sm-safe-label">Ordem real</span></div>
-        <div class="sm-quick-actions"><button type="button" id="smQuickBuy" class="sm-quick-buy" disabled>Comprar limite</button><button type="button" id="smQuickSell" class="sm-quick-sell" disabled>Vender limite</button></div><div class="sm-quick-actions"><button type="button" id="smSimBuy" class="sm-btn" disabled>Simular compra</button><button type="button" id="smSimSell" class="sm-btn" disabled>Simular venda</button></div><p id="smChartTradeNotice" class="sm-muted" role="status"></p>
+        <div class="sm-quick-actions sm-trade-actions"><button type="button" id="smQuickBuy" class="sm-quick-buy" disabled>Comprar limite</button><button type="button" id="smQuickSell" class="sm-quick-sell" disabled>Vender limite</button><button type="button" id="smSimBuy" class="sm-btn" disabled>Simular compra</button><button type="button" id="smSimSell" class="sm-btn" disabled>Simular venda</button></div><p id="smChartTradeNotice" class="sm-muted" role="status"></p>
         <div class="sm-balance"><div><span>Disponível para comprar</span><strong id="smQuoteBalance">—</strong><small id="smQuoteBalanceBrl" class="sm-brl">—</small></div><div><span>Saldo do ativo</span><strong id="smBaseBalance">—</strong><small id="smBaseBalanceBrl" class="sm-brl">—</small></div><button type="button" class="sm-btn" id="smBalanceRefresh">Atualizar saldo</button></div>
         <div class="sm-types" role="group" aria-label="Tipo de compra"><button type="button" data-type="MARKET" aria-pressed="true">A mercado</button><button type="button" data-type="LIMIT" aria-pressed="false">Preço limite</button></div>
         <form id="smBuyForm" autocomplete="off">
@@ -149,6 +166,7 @@
       <article class="sm-card sm-opportunity" id="smOpportunityPanel">
         <div class="sm-card-head"><div><h3>Compra por primeiro alvo</h3><p>Um capital, vários pares. Somente uma tentativa de compra real por grupo.</p></div><button type="button" class="sm-btn" id="smOpportunityRefresh">Atualizar</button></div>
         <p id="smOpportunityAccount" class="sm-muted">Selecione uma API Binance Spot.</p>
+        <details class="sm-form-disclosure" id="smOpportunitySettings"><summary>Configurar capital e preços-alvo <span id="smOpportunityDraftCount" class="sm-workspace-count" hidden>—</span></summary>
         <form id="smOpportunityForm" autocomplete="off">
           <div class="sm-opportunity-active-summary" id="smOpportunityActiveSummary" hidden></div>
           <div class="sm-opportunity-funding-toolbar" id="smOpportunityFundingToolbar" hidden><button type="button" class="sm-btn" id="smOpportunityEditCapital">Configurar capital / ordem de compra</button><button type="button" class="sm-btn" id="smOpportunityCloseCapital" hidden>Fechar configuração</button></div>
@@ -181,6 +199,7 @@
           <label class="sm-opportunity-consent"><input type="checkbox" id="smOpportunityConsent"> <span id="smOpportunityConsentText">Autorizo uma tentativa de compra real automática no valor de até o capital informado, nesta conta.</span></label>
           <button type="submit" class="sm-buy-button" id="smOpportunityArm" disabled>Ativar grupo de compra real</button>
         </form>
+        </details>
         <p class="sm-status" id="smOpportunityStatus" role="status"></p>
         <div class="sm-opportunity-history" id="smOpportunityGroups"></div>
         <a href="/index.html#notificationsCard" class="sm-muted">Ativar ou testar notificações no celular</a>
@@ -204,9 +223,9 @@
         <div class="sm-book-legend"><span class="sm-red">● Vendas</span><span class="sm-green">● Compras</span></div>
       </article>
       <article class="sm-card sm-trade-card">
-        <div class="sm-card-head"><h3>Negociações recentes</h3><span id="smTradesStatus" class="sm-muted">—</span></div>
+        <details class="sm-trades-disclosure"><summary>Negociações recentes <span id="smTradesStatus" class="sm-muted">—</span></summary>
         <div class="sm-trades-head"><span>Preço</span><span>Qtd.</span><span>Hora</span></div>
-        <div id="smTrades" class="sm-trades"><p class="sm-empty">Sem dados</p></div>
+        <div id="smTrades" class="sm-trades"><p class="sm-empty">Sem dados</p></div></details>
       </article>
     </aside>
   </div>

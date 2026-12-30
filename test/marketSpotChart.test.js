@@ -12,7 +12,7 @@ const setup=(fetchOverride)=>{
   const context=vm.createContext({document:{getElementById:node,createElement:tag=>node('generated-'+Math.random()),createDocumentFragment:()=>node('frag-'+Math.random())},localStorage:{getItem:k=>k==='token'?'test':store.get(k),setItem:(k,v)=>store.set(k,v)},window:win,URLSearchParams,AbortSignal,console,fetch:async(url,opts)=>{requests.push({url,opts});return fetchOverride?fetchOverride(url,opts):{ok:true,json:async()=>({success:true})};}});
   // Expose the actual closure internals without starting its background network timers.
   const cut=code.indexOf("  $('smExchange').addEventListener");
-  assert.ok(cut>0);vm.runInContext(code.slice(0,cut)+'\nwindow.testApi={state,tradeReady,simulationReady,bindChartOrders,quickOrder,quickSimulation,setView,radarSignals,requestPanel,topNearLowPairs,nearLowRows,renderNearLows,openNearLow,fillMarkers,renderChartFills,loadChartFills,loadChartOpenBuys,renderOpenBuys,openBuyAutoscale,renderLow24h,clearLow24hLine,low24hLevel,loadLowWindows,lowLevel,markLowTarget,loadNearLowSignals,loadPosition,renderPosition,positionFinancials,loadHistory,opp,addOpportunityTarget,chooseLinkedOrder,armOpportunity,loadEligibleOrders,loadOpportunities,syncOpportunityAccount,cancelOpportunityTarget,usableFunding,openCapitalEditor,saveOpportunityCapital,stubNavigation(fn){selectPair=p=>fn(p.id);renderPairs=()=>{};renderTape=()=>{};}};\n})();',context);
+  assert.ok(cut>0);vm.runInContext(code.slice(0,cut)+'\nwindow.testApi={state,tradeReady,simulationReady,bindChartOrders,quickOrder,quickSimulation,setView,radarSignals,requestPanel,topNearLowPairs,nearLowRows,renderNearLows,openNearLow,renderRadar,setWorkspacePanel,revealOpportunitySettings,fillMarkers,renderChartFills,loadChartFills,loadChartOpenBuys,renderOpenBuys,openBuyAutoscale,renderLow24h,clearLow24hLine,low24hLevel,loadLowWindows,lowLevel,markLowTarget,loadNearLowSignals,loadPosition,renderPosition,positionFinancials,loadHistory,opp,addOpportunityTarget,chooseLinkedOrder,armOpportunity,loadEligibleOrders,loadOpportunities,syncOpportunityAccount,cancelOpportunityTarget,usableFunding,openCapitalEditor,saveOpportunityCapital,stubNavigation(fn){selectPair=p=>fn(p.id);renderPairs=()=>{};renderTape=()=>{};}};\n})();',context);
   const a=win.testApi,s=a.state;
   Object.assign(s,{account:'7',accounts:[{id:'7',exchange:'binance'}],exchanges:[{id:'binance',tradeEnabled:true}],pair:{id:'PEPEUSDT',base:'PEPE',quote:'USDT',tick:'0.00000001',limit:true,stopMarket:true},chart:{},candles:{},chartKey:'binance:PEPEUSDT:15m',chartData:[{}],lastSnapshot:Date.now(),freshChart:true,quote:{last:'0.00000382'}});
   return {a,s,calls,win,store,node,requests,navigation};
@@ -363,4 +363,35 @@ test('a stale private response cannot display holdings for a different account o
  await first;assert.equal(x.s.positionData,null);assert.equal(x.node('smPositionMetrics').hidden,true);assert.equal(lines.length,0);
  const next=x.a.loadPosition(true);resolve(positionResponse('7','XRPUSDT','XRP',{quantity:'0',free:'0',locked:'0',costStatus:'EMPTY'}));await next;
  assert.match(x.node('smPositionStatus').textContent,/Nenhum saldo de XRP/);assert.equal(x.node('smPositionMetrics').hidden,true);
+});
+
+test('workspace launches with discovery collapsed; selecting each panel keeps chart and order entry intact',()=>{
+  const x=setup();
+  for(const id of ['smOverviewPanel','smRadarPanel','smNearLowPanel'])assert.match(html,new RegExp('id="'+id+'"[^>]* hidden'));
+  x.a.setWorkspacePanel('trade');
+  for(const id of ['smOverviewPanel','smRadarPanel','smNearLowPanel'])assert.equal(x.node(id).hidden,true);
+  for(const [key,id] of [['radar','smRadarPanel'],['lows','smNearLowPanel'],['overview','smOverviewPanel']]){
+    x.a.setWorkspacePanel(key);
+    for(const panel of ['smOverviewPanel','smRadarPanel','smNearLowPanel'])assert.equal(x.node(panel).hidden,panel!==id);
+    assert.equal(x.s.workspacePanel,key);
+  }
+  x.a.revealOpportunitySettings();assert.equal(x.node('smOpportunitySettings').open,true);assert.equal(x.s.workspacePanel,'trade');
+  assert.match(html,/<details class="sm-chart-disclosure" id="smIndicatorSettings">/);
+  assert.match(html,/<details class="sm-chart-disclosure" id="smMinimumSettings">/);
+  for(const id of ['smShowLow24h','smShowLow48h','smShowLow72h','smShowLow168h','smShowFills','smShowOpenBuys','smMaToggle'])assert.match(html,new RegExp('id="'+id+'"[^>]* checked'));
+  assert.equal(x.requests.length,0);
+});
+test('buy radar paginates all fresh favorable signals and exposes their count',()=>{
+  const x=setup();const rows=Array.from({length:9},(_,i)=>({symbol:'P'+i,base:'P'+i,quote:'USDT',favorable:true,rsi:55,last:'1',expiresAt:Date.now()+10000}));
+  x.s.pairs=rows.map(r=>({id:r.symbol}));x.s.radar={rows,analyzed:9,checked:9,updatedAt:Date.now()};
+  x.a.renderRadar();assert.equal(x.node('smRadarCount').textContent,9);assert.equal(x.node('smRadarRows').children.length,6);
+  x.s.radarPage=1;x.a.renderRadar();assert.equal(x.node('smRadarRows').children.length,3);assert.equal(x.node('smRadarNext').disabled,true);
+  assert.equal(x.node('smRadarRows').children[0].children[0].children[0].textContent,'P6/USDT');
+});
+test('compact low cards combine equal prices but retain every matching time window',()=>{
+  const x=setup(),p=lowPair('BTC','100.5','100');x.s.pairs=[p];ranked(x,[p]);x.s.lowCatalogAt=Date.now();
+  x.s.lowWindows.set(p.id,{levels:{48:{low:'100.0',source:'rolling',updatedAt:Date.now()},72:{low:'100',source:'rolling',updatedAt:Date.now()},168:{low:'99.8',source:'hourly',updatedAt:Date.now()}}});
+  x.a.renderNearLows();const stats=x.node('smNearLowRows').children[0].children[1];
+  const labels=stats.children.filter(n=>n.className==='sm-low-price-row').map(n=>n.children[0].textContent);
+  assert.equal(labels.length,2);assert.match(labels[0],/24h \/ 48h \/ 72h/);assert.match(labels[1],/7 dias \(aprox\.\)/);
 });

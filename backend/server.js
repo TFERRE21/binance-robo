@@ -567,6 +567,7 @@ app.use("/api/admin/referrals", require("./routes/controlCenter").admin);
 app.use("/api/panel", panelRoutes);
 app.use("/api/subscription", subscriptionRoutes);
 app.use("/api/admin/pepe-lab", require("./routes/pepeLab"));
+app.use("/api/admin/listing-lab", require("./routes/listingLab"));
 app.use("/api/admin", adminRoutes);
 app.use("/api/notifications", notificationRoutes);
 
@@ -598,6 +599,7 @@ require("./services/gridSpotReal").run();
 require("./services/proactiveAlerts").run();
 require("./services/walletCalendar").run();
 require("./services/pepeLab").run();
+require("./services/listingLab").run();
 require("./services/accountRisk").ensure().catch(()=>console.warn("[ACCOUNT RISK] aguardando banco."));
 
 /*

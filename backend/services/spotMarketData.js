@@ -23,7 +23,7 @@ function normalizeMarkets(ex,data){
   if(ex==='binance')all=rows(data.symbols).filter(x=>x.status==='TRADING'&&x.isSpotTradingAllowed===true).map(x=>{
     const l=filter(x,'LOT_SIZE'),p=filter(x,'PRICE_FILTER'),m=filter(x,'MARKET_LOT_SIZE'),not=filter(x,'NOTIONAL'),min=filter(x,'MIN_NOTIONAL');
     return {id:x.symbol,base:x.baseAsset,quote:x.quoteAsset,tick:p.tickSize,step:l.stepSize,quoteStep:precision(x.quoteAssetPrecision??x.quotePrecision),
-      minQty:l.minQty,maxQty:l.maxQty,minPrice:p.minPrice,maxPrice:p.maxPrice,marketMinQty:m.minQty,marketMaxQty:m.maxQty,marketStep:m.stepSize,marketSell:x.orderTypes?.includes('MARKET')===true,
+      minQty:l.minQty,maxQty:l.maxQty,minPrice:p.minPrice,maxPrice:p.maxPrice,marketMinQty:m.minQty,marketMaxQty:m.maxQty,marketStep:m.stepSize,marketSell:x.orderTypes?.includes('MARKET')===true,stopMarket:x.orderTypes?.includes('STOP_LOSS')===true,
       minCost:not.minNotional??min.minNotional,maxCost:not.maxNotional,minMarketCost:not.applyMinToMarket===true?not.minNotional:min.applyToMarket===true?min.minNotional:null,maxMarketCost:not.applyMaxToMarket===true?not.maxNotional:null,
       limit:x.orderTypes?.includes('LIMIT'),market:x.orderTypes?.includes('MARKET')&&x.quoteOrderQtyMarketAllowed===true};
   });
@@ -124,6 +124,14 @@ function createMarketData({fetcher=fetch,now=()=>Date.now()}={}){
       return bars;
     });
   }
+  // Earliest public candle, used to verify whether a trading pair is newly listed.
+  async function firstBinanceCandle(id){
+    if(!validSymbol(id))throw safe('Par inválido.');
+    return cached('binance:first:'+id,3600000,async()=>{
+      const bars=normalizeCandles('binance',await request('binance','/api/v3/klines',{symbol:id,interval:'1m',startTime:0,limit:1}),1);
+      return bars[0].time*1000;
+    });
+  }
   async function book(ex,id){return cached(ex+':b:'+id,3000,async()=>{
     const paths={binance:['/api/v3/depth',{symbol:id,limit:20}],bybit:['/v5/market/orderbook',{category:'spot',symbol:id,limit:20}],okx:['/api/v5/market/books',{instId:id,sz:20}],kucoin:['/api/v1/market/orderbook/level2_20',{symbol:id}],bitget:['/api/v2/spot/market/orderbook',{symbol:id,limit:20}]};
     return normalizeBook(ex,await request(ex,...paths[ex]));
@@ -133,6 +141,6 @@ function createMarketData({fetcher=fetch,now=()=>Date.now()}={}){
     return normalizeTrades(ex,await request(ex,...paths[ex]));
   });}
   async function snapshot(ex,id,interval){await market(ex,id);if(!Object.hasOwn(INTERVALS,interval))throw safe('Período inválido.');const parts=await Promise.allSettled([ticker(ex,id),candles(ex,id,interval),book(ex,id),trades(ex,id)]);const [t,c,b,tr]=parts.map(x=>x.status==='fulfilled'?x.value:null);if(!t&&!c&&!b&&!tr)throw safe('Mercado temporariamente indisponível.',503);return {ticker:t,candles:c,book:b,trades:tr,updatedAt:now()};}
-  return {catalog,market,ticker,candles,binanceHistory,snapshot};
+  return {catalog,market,ticker,candles,binanceHistory,firstBinanceCandle,book,snapshot};
 }
 module.exports={EXCHANGES,HOSTS,INTERVALS,validExchange,validSymbol,safe,normalizeMarkets,normalizeTicker,normalizeCandles,normalizeBook,normalizeTrades,createMarketData};

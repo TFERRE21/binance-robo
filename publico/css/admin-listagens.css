@@ -1,0 +1,44 @@
+.listing-main{max-width:1560px;margin:auto;padding:16px 20px 30px}
+.listing-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:3px 0 14px}
+.listing-heading h1{font-size:clamp(22px,3vw,32px);line-height:1.2;margin:0}
+.listing-heading p{font-size:13px;color:var(--muted);margin:4px 0 0}
+.listing-heading .market-caption{display:grid;gap:5px;justify-items:end}
+.listing-icon{background:var(--soft-gain);color:var(--green);border:1px solid var(--border)}
+.listing-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,365px);gap:12px;align-items:start}
+.listing-content{display:grid;gap:12px;min-width:0}
+.listing-config{display:grid;gap:10px;min-width:0}
+.listing-config form,.listing-config .config-group{display:grid;gap:9px}
+.listing-config h3{margin:0;font-size:14px}
+.listing-config input:not([type=checkbox]),.listing-config select{width:100%;min-height:42px}
+.listing-config .config-group{border-bottom:1px solid var(--border);padding-bottom:11px}
+.listing-config .adaptive-box{display:grid;gap:7px;margin:0}
+.listing-config details{padding:8px 0}
+.listing-config .check small{display:block;color:var(--muted);font-size:11px}
+.listing-config #realControls{display:grid;gap:8px}
+.listing-config #realControls[hidden],#trailFields[hidden],#stopLabel[hidden]{display:none!important}
+#sessions{width:100%;margin:4px 0 10px}
+.listing-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.listing-metrics .metric:first-child{background:var(--soft-gain)}
+.listing-metrics .metric.loss{background:var(--soft-loss)}
+.listing-metrics .metric strong{font-size:clamp(15px,2.1vw,22px)}
+.listing-progress{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0;border:1px solid var(--border);background:var(--surface);border-radius:9px;padding:10px}
+.listing-progress div{min-width:0;display:grid;gap:4px}
+.listing-progress span{font-size:11px;color:var(--muted)}
+.listing-progress strong{font-size:15px;overflow-wrap:anywhere}
+.listing-chart{position:relative;height:235px;border:1px solid var(--border);border-radius:9px;overflow:hidden}
+.listing-chart canvas{width:100%;height:100%;display:block}
+.listing-chart-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.listing-chart-heading h3{font-size:14px;margin:0}
+#sessionNote{margin-top:8px;font-size:12px;overflow-wrap:anywhere}
+.listing-radar{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:8px}
+.listing-candidate{border:1px solid var(--border);border-radius:9px;padding:11px;display:grid;gap:7px;background:var(--surface);min-width:0}
+.listing-candidate.ready{border-color:var(--green);background:var(--soft-gain)}
+.listing-candidate header{position:static;border:0;padding:0;background:transparent;display:flex;justify-content:space-between;gap:5px}
+.listing-candidate p{font-size:11px;color:var(--muted);margin:0}
+.listing-candidate .signals{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;font-size:11px}
+.listing-candidate .signals strong{display:block;font-size:14px}
+.trail-example{background:var(--soft-gain);color:var(--green);border-radius:7px;padding:8px;font-size:12px;line-height:1.5}
+.listing-nav{position:sticky;top:65px;background:var(--bg);z-index:4;padding:5px 0}
+.listing-layout [id]{scroll-margin-top:112px}
+@media(max-width:850px){.listing-layout{grid-template-columns:1fr}.listing-nav{top:0}.listing-main{padding:10px}.listing-layout [id]{scroll-margin-top:55px}}
+@media(max-width:540px){.listing-heading{align-items:flex-start;flex-direction:column;gap:7px}.listing-heading .market-caption{display:flex;gap:7px;align-items:center}.listing-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.listing-progress{padding:7px}.listing-progress strong{font-size:13px}.listing-progress span{font-size:10px}.listing-chart{height:205px}.listing-radar{display:flex;overflow-x:auto;scroll-snap-type:x proximity}.listing-candidate{flex:0 0 min(82%,290px);scroll-snap-align:start}.listing-config input:not([type=checkbox]),.listing-config select{font-size:16px}.listing-config .config-action{position:sticky;bottom:0;background:var(--panel);padding-bottom:max(8px,env(safe-area-inset-bottom));z-index:5}}

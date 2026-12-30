@@ -31,7 +31,7 @@ async function localSymbols(user,account,fingerprint){
  const q=async sql=>(await db.query(sql,[user,account])).rows;
  const results=await Promise.allSettled([
   q("SELECT DISTINCT symbol FROM robot_operations WHERE user_id=$1 AND account_id=$2"),
-  q("SELECT DISTINCT state->'config'->>'symbol' AS symbol FROM grid_spot_real_sessions WHERE user_id=$1 AND account_id=$2"),
+  q("SELECT DISTINCT state->'config'->>'symbol' AS symbol FROM grid_spot_real_sessions WHERE user_id=$1 AND account_id=$2 AND state->'config'->>'symbol'<>'LISTINGSCAN'"),
   q("SELECT DISTINCT symbol FROM market_spot_buys WHERE user_id=$1 AND account_id=$2 AND exchange='binance' AND state<>'PREVIEW'"),
   q("SELECT DISTINCT symbol FROM trades WHERE user_id=$1 AND binance_account_id=$2"),
   q("SELECT symbol,status,tp_order_id,tp_price,quantity FROM robot_operations WHERE user_id=$1 AND account_id=$2 AND status='OPEN'"),

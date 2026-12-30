@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pt-BR" data-cp-theme="light">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Robô de novas listagens · CriptoPro Admin</title>
+<link rel="stylesheet" href="/css/admin-pepe.css?v=9">
+<link rel="stylesheet" href="/css/admin-listagens.css?v=1">
+<link rel="icon" href="/icons/criptopro-192.png">
+</head>
+<body>
+<header><a class="brand" href="/admin.html">Cripto<span>Pro</span> <small>ADMIN</small></a><div class="header-actions"><button class="btn" id="theme" type="button">☾ Escuro</button><a class="btn" href="/admin.html">← Administração</a></div></header>
+<main class="listing-main">
+<p id="access" role="status">Validando acesso administrativo…</p>
+<div id="app" hidden>
+<div class="listing-heading"><div class="pair"><span class="coin listing-icon">NL</span><div><h1>Robô de novas listagens</h1><p>Binance Spot · entrada após recuperação</p></div></div><div class="market-caption"><small id="fx">Câmbio USDT/BRL</small><span class="pill neutral" id="scanStatus">Radar consultando</span></div></div>
+<div class="overview" role="group" aria-label="Modo">
+<button class="overview-card active" id="paperMode" type="button" aria-pressed="true"><span class="overview-label"><span class="mode-dot"></span> Simulação</span><strong id="paperPnl">—</strong><small id="paperSummary">Nenhuma sessão</small></button>
+<button class="overview-card" id="realMode" type="button" aria-pressed="false"><span class="overview-label"><span class="mode-dot"></span> Operação real</span><strong id="realPnl">—</strong><small id="realSummary">Nenhuma sessão</small></button>
+</div>
+<nav class="workspace-nav listing-nav" aria-label="Atalhos"><a href="#results">Resultado</a><a href="#radar">Radar</a><a href="#configure">Configurar</a><a href="#executions">Ordens</a></nav>
+<div class="listing-layout">
+<div class="listing-content">
+<section id="results" class="panel"><div class="section-head"><div><h2>Minha estratégia</h2><p id="sessionState">Nenhuma sessão selecionada</p></div><button id="stopSession" class="danger compact" type="button" hidden>Encerrar</button></div>
+<select id="sessions" aria-label="Selecionar estratégia"></select>
+<div id="metrics" class="metrics listing-metrics"></div>
+<div class="listing-progress"><div><span>Pico do lucro</span><strong id="peakValue">—</strong></div><div><span>Lucro protegido estimado</span><strong id="protectedValue">—</strong></div><div><span>Proteção na Binance</span><strong id="exchangeStop">—</strong></div></div>
+<div class="listing-chart-heading"><h3>Evolução do retorno</h3><span id="chartLabel" class="muted">ROI (%)</span></div>
+<div class="listing-chart"><canvas id="chart" aria-label="Retorno acumulado percentual" role="img"></canvas><div id="chartEmpty" class="chart-empty">Aguardando amostras de mercado</div></div>
+<p id="sessionNote" class="muted" role="status"></p>
+</section>
+<section id="radar" class="panel"><div class="section-head"><div><h2>Radar de listagens</h2><p id="radarSummary">Verificando os primeiros candles disponíveis.</p></div><button id="refreshRadar" class="btn compact" type="button">Atualizar radar</button></div>
+<div id="radarCards" class="listing-radar"></div><p id="radarEmpty" class="muted">Aguardando descoberta de pares recentes.</p>
+<details><summary>Critérios de entrada</summary><p>Primeiro candle disponível do ativo nos pares Spot ativos, idade máxima escolhida, 12 candles fechados de 5 minutos, correção seguida de dois fechamentos em recuperação, volume mínimo, spread até 0,5% e BTC sem queda rápida. Entre os pares aprovados, prioriza volume negociado.</p></details>
+</section>
+<section id="executions" class="panel"><div class="section-head"><div><h2>Ordens e execuções</h2><p id="orderStatus">Aguardando entrada</p></div></div>
+<div id="orderCards" class="listing-radar"></div>
+<div class="table-wrap"><table><thead><tr><th>Data</th><th>Ordem</th><th>Preço USDT</th><th>Qtd.</th><th>Resultado R$</th></tr></thead><tbody id="events"></tbody></table></div>
+</section>
+</div>
+<aside id="configure" class="panel listing-config">
+<div class="section-head"><h2>Configurar estratégia</h2><span id="modeBadge" class="pill neutral">Virtual</span></div>
+<form id="form">
+<div class="config-group">
+<h3>Capital e objetivo</h3>
+<label>Moeda do capital<select id="currency"><option value="BRL">Real (R$)</option><option value="USDT">USDT</option></select></label>
+<div class="form-grid"><label>Capital por operação<input id="capital" type="number" min="10" max="1000000" step=".01" value="1000" required></label><label>Meta de lucro (%)<input id="target" type="number" min=".5" max="100" step=".1" value="5" required></label></div>
+<label>Meta em valor (na moeda do capital)<input id="targetAmount" type="number" min="0.01" step="0.01" inputmode="decimal"></label>
+<div id="projection" class="capital-summary" aria-live="polite"></div>
+</div>
+<div class="config-group"><h3>Entrada automática</h3>
+<div class="form-grid"><label>Listagem há até<select id="days"><option value="1">1 dia</option><option value="3">3 dias</option><option value="7" selected>7 dias</option><option value="14">14 dias</option><option value="30">30 dias</option></select></label><label>Correção mínima (%)<input id="correction" type="number" min="3" max="70" step=".1" value="10" required></label></div>
+<div class="form-grid"><label>Recuperação mínima (%)<input id="rebound" type="number" min=".5" max="15" step=".1" value="2" required></label><label>Volume mínimo (USDT)<input id="volume" type="number" min="100000" max="100000000" step="100000" value="1000000" required></label></div>
+</div>
+<div class="config-group"><h3>Proteção do lucro</h3>
+<div class="adaptive-box"><label class="check"><input id="trailing" type="checkbox" checked><span><b>Proteção progressiva automática</b><small>Permite continuar acompanhando a alta</small></span></label>
+<div class="form-grid" id="trailFields"><label>Ativar a partir de (%)<input id="activation" type="number" min=".5" max="50" step=".1" value="5" required></label><label>Proteger do lucro (%)<input id="keep" type="number" min="10" max="90" step="1" value="50" required></label></div>
+<div class="trail-example" id="trailExample"></div></div>
+<label class="check"><input id="stopEnabled" type="checkbox" checked><span><b>Stop loss inicial</b><small>Proteção antes do lucro progressivo</small></span></label>
+<label id="stopLabel">Limite de perda (%)<input id="stop" type="number" min=".1" max="50" step=".1" value="8" required></label>
+</div>
+<details><summary>Configurações adicionais</summary><label>Taxa estimada por ordem (%)<input id="fee" type="number" min=".01" max="1" step=".01" value=".1" required></label><p>A ordem de compra tem preço máximo e o restante não executado expira. Uma sessão realiza uma entrada e sua saída; após a operação, inicie outro monitor.</p></details>
+<button id="paperSettings" type="button" class="btn" hidden>Carregar parâmetros da simulação</button>
+<div id="realControls" hidden><label>Conta Binance<select id="account"></select></label><button class="btn" type="button" id="checkAccount">Consultar saldo e permissões</button><p id="accountInfo" class="muted"></p><button id="grant" class="btn" type="button" hidden>Autorizar negociação real</button><p>Exige 30 minutos de simulação observada, com compra e venda virtuais concluídas e os mesmos parâmetros.</p></div>
+<div class="config-action"><button class="primary" id="start" type="submit">Iniciar simulação automática</button><p id="actionStatus" class="muted" role="status"></p></div>
+</form>
+</aside>
+</div>
+<p class="warning bottom">Novas listagens podem apresentar oscilações acentuadas. O lucro protegido é um gatilho estimado; a execução pode ocorrer a um preço inferior devido à volatilidade, liquidez, taxas ou falhas de comunicação.</p>
+</div></main>
+<script src="/js/admin-listagens.js?v=1"></script>
+</body></html>

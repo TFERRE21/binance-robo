@@ -1,37 +1,71 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'../publico/js/position-chart-orders.js'),'utf8');
+const html=fs.readFileSync(path.join(__dirname,'../publico/index.html'),'utf8');
 const settle=()=>new Promise(r=>setImmediate(r));
-function setup(side,overrides={}){
-  const els=new Map(),requests=[],lines=[];let click,refreshed=0,current=true;
+function setup(overrides={}){
+  const els=new Map(),requests=[],lines=[],copied=[],listeners={};let click,move,refreshed=0,current=true,raw=.000003946,lastY=135;
   const el=id=>{
-    if(!els.has(id))els.set(id,{value:'',hidden:false,disabled:false,checked:false,open:false,dataset:{},classList:{toggle(){}},setAttribute(){},addEventListener(){},showModal(){this.open=true;},close(){this.open=false;}});
+    if(!els.has(id))els.set(id,{value:'',hidden:id==='operationChartOrderMenu'||id==='operationChartOrderPlus',disabled:false,checked:false,open:false,dataset:{},clientHeight:380,offsetHeight:290,style:{setProperty(name,value){this[name]=value;}},setAttribute(name,value){this[name]=value;},addEventListener(){},contains(target){return target===this;},focus(){},showModal(){this.open=true;},close(){this.open=false;}});
     return els.get(id);
   };
-  const doc={getElementById:el,createElement:()=>el('dialog'),body:{append(){}}};
-  const ctx=vm.createContext({document:doc,window:{},URLSearchParams,console});
+  const doc={getElementById:el,createElement:()=>el('dialog'),body:{append(){}},addEventListener(name,fn){listeners[name]=fn;}};
+  const ctx=vm.createContext({document:doc,window:{},navigator:{clipboard:{writeText:async p=>{copied.push(p);}}},URLSearchParams,console});
   vm.runInContext(source,ctx);
-  const chart={subscribeClick(fn){click=fn;},unsubscribeClick(fn){if(click===fn)click=null;}};
-  const series={coordinateToPrice:()=>.000003946,createPriceLine(options){const line={options,applyOptions(next){this.options=next;}};lines.push(line);return line;},removePriceLine(line){lines.splice(lines.indexOf(line),1);}};
+  const chart={priceScale:()=>({width:()=>92}),subscribeClick(fn){click=fn;},unsubscribeClick(fn){if(click===fn)click=null;},subscribeCrosshairMove(fn){move=fn;},unsubscribeCrosshairMove(fn){if(move===fn)move=null;}};
+  const series={coordinateToPrice:()=>raw,priceToCoordinate:()=>lastY,createPriceLine(options){const line={options,applyOptions(next){this.options=next;}};lines.push(line);return line;},removePriceLine(line){lines.splice(lines.indexOf(line),1);}};
   const attachment={accountId:'7',symbol:'PEPEUSDT',priceFormat:{precision:8,minMove:.00000001},chart,series,
     isCurrent:()=>current,currentPrice:()=>.00000384,fx:()=>5.7,refresh:()=>{refreshed++;},
     request:async(url,opt)=>{
-      requests.push({url,body:opt.body?JSON.parse(opt.body):null});
+      const body=opt.body?JSON.parse(opt.body):null;requests.push({url,body});
       if(overrides.request){const result=await overrides.request(url,opt);if(result)return result;}
       if(url.includes('balances?'))return {success:true,tradeEnabled:true,accountName:'Conta de teste',balances:{quote:'500',base:'100000000'}};
-      if(url.includes('order-options?'))return {success:true,options:{accountName:'Conta de teste',available:['LIMIT'],free:'100000000',locked:'0',step:'1',baseAsset:'PEPE',robotRunning:false}};
+      if(url.includes('order-options?'))return {success:true,options:{accountName:'Conta de teste',available:['LIMIT','STOP_MARKET'],free:'100000000',locked:'0',step:'1',baseAsset:'PEPE',robotRunning:false}};
       if(url.endsWith('spot-market/preview'))return {success:true,preview:{id:'buy-preview',expiresIn:90,accountName:'Conta de teste',price:'0.00000395',quantity:'10000000',budget:'39.5',last:'0.00000384',base:'PEPE'}};
-      if(url.endsWith('order-preview'))return {success:true,preview:{id:'sell-preview',expiresIn:120,accountName:'Conta de teste',params:{price:'0.00000395',quantity:'10000000'},price:'0.00000384',estimated:'39.5',baseAsset:'PEPE'}};
+      if(url.endsWith('order-preview'))return {success:true,preview:{id:'sell-preview',expiresIn:120,accountName:'Conta de teste',params:{...(body.type==='STOP_MARKET'?{stopPrice:body.stopPrice}:{price:body.price}),quantity:'10000000'},price:'0.00000384',estimated:body.type==='STOP_MARKET'?'37.1':'39.5',baseAsset:'PEPE'}};
       if(url.endsWith('spot-market/confirm'))return {success:true,order:{id:'buy-preview',orderId:'123',state:'OPEN'}};
       if(url.endsWith('order-submit'))return {success:true,orderId:'456',status:'NEW'};
+      if(url.endsWith('/controls/alerts'))return {success:true,alert:{id:'alert-1'}};
       throw Error('Unexpected route '+url);
     }};
   ctx.window.cpChartOrders.attach(attachment);
-  return {els,el,ctx,attachment,requests,lines,clicked:()=>click?.({point:{y:135}}),start:()=>el(side==='BUY'?'operationChartBuy':'operationChartSell').onclick(),review:()=>el('cpChartOrderForm').onsubmit({preventDefault(){}}),invalidate:()=>{current=false;},refreshed:()=>refreshed};
+  const hover=(p=.000003946,y=135)=>{raw=p;lastY=y;move?.({point:{x:200,y}});};
+  const tap=(p=.000003946,y=135)=>{raw=p;lastY=y;click?.({point:{x:200,y}});};
+  const plus=()=>el('operationChartOrderPlus').onclick();
+  const choose=side=>el(side==='BUY'?'operationChartMenuBuy':side==='STOP'?'operationChartMenuStop':'operationChartMenuSell').onclick();
+  const start=(side,p=.000003946)=>{hover(p);plus();choose(side);};
+  return {els,el,ctx,attachment,requests,lines,copied,listeners,hover,tap,plus,choose,start,review:()=>el('cpChartOrderForm').onsubmit({preventDefault(){}}),invalidate:()=>{current=false;},refreshed:()=>refreshed,leave:()=>move?.({})};
 }
-for(const side of ['BUY','SELL'])test(side+' chart selects exact micro-price; explicit consent and one real submission endpoint',async()=>{
-  const x=setup(side);x.clicked();assert.equal(x.requests.length,0);
-  x.start();x.clicked();await settle();
+test('Chart page has a floating plus and menu, not a trade toolbar above the graph',()=>{
+  assert.match(html,/id="operationChartOrderHost"[\s\S]*id="operationChartTV"[\s\S]*id="operationChartOrderPlus"[\s\S]*id="operationChartOrderMenu"[\s\S]*id="operationChartMenuBuy"/);
+  assert.doesNotMatch(html,/id="operationChartOrderTools"|id="operationChartBuy"|id="operationChartSell"/);
+});
+test('Hover moves + to selected price; opening menu freezes selection and does not request orders',()=>{
+  const x=setup();assert.equal(x.el('operationChartOrderPlus').hidden,false);
+  x.hover(.000003946,123);
+  assert.equal(x.el('operationChartOrderPrice').textContent,'0,00000395');assert.equal(x.el('operationChartOrderPlus').style.top,'123px');
+  assert.equal(x.el('operationChartOrderHost').style['--cp-chart-axis-width'],'92px');
+  x.leave();assert.equal(x.el('operationChartOrderPlus').hidden,false);
+  x.plus();assert.equal(x.el('operationChartOrderMenu').hidden,false);
+  assert.equal(x.el('operationChartOrderMenuPrice').textContent,'0,00000395 USDT');
+  assert.equal(x.el('operationChartOrderLine').hidden,false);
+  assert.equal(x.el('operationChartMenuStop').hidden,true);
+  x.hover(.00000371,260);
+  assert.equal(x.el('operationChartOrderPrice').textContent,'0,00000395');
+  assert.equal(x.requests.length,0);
+  x.listeners.keydown({key:'Escape',preventDefault(){}});
+  assert.equal(x.el('operationChartOrderMenu').hidden,true);assert.equal(x.el('operationChartOrderLine').hidden,true);
+});
+test('Touch/click selects a level without opening an order and positions the menu within chart',()=>{
+  const x=setup();x.tap(.00000371,300);assert.equal(x.el('operationChartOrderPrice').textContent,'0,00000371');
+  assert.equal(x.el('operationChartOrderMenu').hidden,true);x.plus();
+  assert.equal(x.el('operationChartMenuStop').hidden,false);
+  const top=parseInt(x.el('operationChartOrderMenu').style.top);assert.ok(top>=4&&top+290<=380);
+  assert.equal(x.requests.length,0);
+  x.listeners.pointerdown({target:{}});assert.equal(x.el('operationChartOrderMenu').hidden,true);
+});
+for(const side of ['BUY','SELL'])test(side+' menu selects exact micro-price; explicit consent and one real submission endpoint',async()=>{
+  const x=setup();x.hover();assert.equal(x.requests.length,0);x.plus();assert.equal(x.requests.length,0);x.choose(side);await settle();
   assert.equal(x.el('cpChartOrderPrice').value,'0.00000395');
   assert.equal(x.requests.length,1);assert.equal(x.requests[0].body,null);
   assert.match(x.lines[0].options.title,/PRÉVIA/);
@@ -49,23 +83,39 @@ for(const side of ['BUY','SELL'])test(side+' chart selects exact micro-price; ex
   assert.equal(x.requests[2].body.previewId,side==='BUY'?'buy-preview':'sell-preview');
   assert.match(x.el('cpChartOrderMessage').textContent,/ABERTA/);assert.equal(x.lines.length,0);assert.equal(x.refreshed(),1);
 });
-test('account/chart changes invalidate a preview and prevent submission',async()=>{
-  const x=setup('SELL');x.start();x.clicked();await settle();x.el('cpChartOrderQty').value='10000000';await x.review();
+test('Sell stop is contextual below market, passes a trigger not a limit and requires consent',async()=>{
+  const x=setup();x.start('STOP',.00000371);await settle();assert.match(x.el('cpChartOrderPriceLabel').textContent,/disparo/);assert.equal(x.el('cpChartOrderPrice').value,'0.00000371');assert.match(x.lines[0].options.title,/VENDA STOP/);
+  x.el('cpChartOrderQty').value='10000000';await x.review();
+  assert.equal(x.requests[1].body.type,'STOP_MARKET');assert.equal(x.requests[1].body.stopPrice,'0.00000371');assert.equal(x.requests[1].body.price,undefined);
+  assert.match(x.el('cpChartOrderSummary').textContent,/preço final não é garantido/);
+  await x.el('cpChartOrderConfirm').onclick();assert.equal(x.requests.length,2);
+  x.el('cpChartOrderConsent').checked=true;await x.el('cpChartOrderConfirm').onclick();assert.equal(x.requests.length,3);assert.equal(x.requests[2].body.previewId,'sell-preview');
+});
+test('Stop cannot be selected above market even if invoked programmatically',()=>{
+  const x=setup();x.hover();x.plus();x.choose('STOP');assert.equal(x.requests.length,0);assert.match(x.el('operationChartMenuStatus').textContent,/abaixo/);
+});
+test('Copy and reference lines do not call order APIs; alert uses only the dedicated price alert route',async()=>{
+  const x=setup();x.hover(.00000371);x.plus();await x.el('operationChartMenuCopy').onclick();assert.deepEqual(x.copied,['0.00000371']);
+  x.el('operationChartMenuDraw').onclick();assert.equal(x.lines.length,1);assert.equal(x.lines[0].options.title,'REFERÊNCIA');
+  x.el('operationChartMenuDraw').onclick();assert.equal(x.lines.length,0);assert.equal(x.requests.length,0);
+  await x.el('operationChartMenuAlert').onclick();assert.equal(x.requests.length,1);
+  assert.equal(x.requests[0].url,'/api/panel/controls/alerts');assert.deepEqual(x.requests[0].body,{symbol:'PEPEUSDT',direction:'below',target:'0.00000371'});
+  assert.match(x.el('operationChartMenuStatus').textContent,/criado/);
+});
+test('Account/chart changes invalidate a preview and prevent submission',async()=>{
+  const x=setup();x.start('SELL');await settle();x.el('cpChartOrderQty').value='10000000';await x.review();
   x.el('cpChartOrderConsent').checked=true;x.invalidate();await x.el('cpChartOrderConfirm').onclick();
   assert.equal(x.requests.length,2);
-  x.ctx.window.cpChartOrders.detach();assert.equal(x.lines.length,0);assert.equal(x.el('operationChartBuy').disabled,true);
+  x.ctx.window.cpChartOrders.detach();assert.equal(x.lines.length,0);assert.equal(x.el('operationChartOrderPlus').disabled,true);assert.equal(x.el('operationChartOrderPlus').hidden,true);
 });
-test('cancel selection never queries or sends orders',async()=>{
-  const x=setup('BUY');x.start();x.el('operationChartCancelPick').onclick();x.clicked();await settle();assert.equal(x.requests.length,0);
-});
-test('sell with locked balance blocks the form without touching other orders',async()=>{
-  const x=setup('SELL',{request:async url=>url.includes('order-options?')?{success:true,options:{available:['LIMIT'],free:'0',locked:'100',baseAsset:'PEPE'}}:null});
-  x.start();x.clicked();await settle();assert.equal(x.el('cpChartOrderForm').hidden,true);
+test('Sell with locked balance blocks the form without touching other orders',async()=>{
+  const x=setup({request:async url=>url.includes('order-options?')?{success:true,options:{available:['LIMIT'],free:'0',locked:'100',baseAsset:'PEPE'}}:null});
+  x.start('SELL');await settle();assert.equal(x.el('cpChartOrderForm').hidden,true);
   assert.match(x.el('cpChartOrderMessage').textContent,/Sem saldo livre/);assert.equal(x.requests.length,1);
 });
-test('ambiguous submission response is not retried',async()=>{
-  const x=setup('BUY',{request:async url=>{if(url.endsWith('/confirm'))throw Error('Conexão interrompida');}});
-  x.start();x.clicked();await settle();x.el('cpChartOrderQty').value='10000000';await x.review();
+test('Ambiguous submission response is not retried',async()=>{
+  const x=setup({request:async url=>{if(url.endsWith('/confirm'))throw Error('Conexão interrompida');}});
+  x.start('BUY');await settle();x.el('cpChartOrderQty').value='10000000';await x.review();
   x.el('cpChartOrderConsent').checked=true;await x.el('cpChartOrderConfirm').onclick();
   assert.match(x.el('cpChartOrderMessage').textContent,/Confira as ordens/);
   await x.el('cpChartOrderConfirm').onclick();assert.equal(x.requests.length,3);assert.equal(x.refreshed(),0);

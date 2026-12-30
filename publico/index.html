@@ -16,8 +16,8 @@
 <script defer src="/js/insights.js?v=20261228-2"></script>
 <script defer src="/js/exchange-manager.js?v=20261228-1"></script>
 <script defer src="/js/manual-spot-orders.js?v=20261225-4"></script>
-<link rel="stylesheet" href="/css/position-chart-orders.css?v=20261230-1">
-<script defer src="/js/position-chart-orders.js?v=20261230-1"></script>
+<link rel="stylesheet" href="/css/position-chart-orders.css?v=20261230-2">
+<script defer src="/js/position-chart-orders.js?v=20261230-2"></script>
 <link rel="stylesheet" href="/css/position-history.css?v=20261229-1">
 <script defer src="/js/position-history.js?v=20261229-1"></script>
 <title>CriptoPro — Automação Binance e Criptomoedas</title>
@@ -1416,17 +1416,26 @@ select.plan-locked{
         <div class="operation-chart-metric"><span id="operationMetricEntryLabel">Distância da entrada</span><strong id="operationMetricEntry">—</strong><small id="operationMetricEntryDetail">—</small></div>
         <div class="operation-chart-metric"><span id="operationMetricOrderLabel">P/L na venda mais próxima</span><strong id="operationMetricOrder">—</strong><small id="operationMetricOrderDetail">—</small></div>
       </div>
-      <div id="operationChartOrderTools" class="cp-chart-order-tools" role="group" aria-label="Criar ordem pelo gráfico">
-        <div class="cp-chart-order-actions">
-          <button type="button" id="operationChartBuy" class="cp-chart-order-buy" disabled>＋ Compra limite</button>
-          <button type="button" id="operationChartSell" class="cp-chart-order-sell" disabled>＋ Venda limite</button>
-          <button type="button" id="operationChartCancelPick" hidden>Cancelar seleção</button>
-          <button type="button" id="operationChartCurrentPick" hidden>Usar preço atual</button>
-        </div>
-        <p id="operationChartOrderHint" role="status" aria-live="polite">Escolha compra ou venda para marcar o preço no gráfico.</p>
-      </div>
-      <div class="operation-chart-wrap">
+      <div class="operation-chart-wrap" id="operationChartOrderHost">
         <div id="operationChartTV" class="tv-chart"></div>
+        <div id="operationChartOrderLine" class="cp-chart-order-cursor" hidden></div>
+        <button type="button" id="operationChartOrderPlus" class="cp-chart-order-plus" aria-label="Abrir ações no preço selecionado" aria-controls="operationChartOrderMenu" aria-expanded="false" hidden disabled>
+          <span class="cp-chart-order-plus-icon" aria-hidden="true">+</span><span id="operationChartOrderPrice"></span>
+        </button>
+        <section id="operationChartOrderMenu" class="cp-chart-order-menu" aria-label="Ações no preço selecionado" hidden>
+          <div class="cp-chart-order-menu-head">
+            <div><small id="operationChartOrderPair"></small><strong id="operationChartOrderMenuPrice"></strong><small id="operationChartOrderDistance"></small></div>
+            <button type="button" id="operationChartOrderDismiss" class="cp-chart-order-dismiss" aria-label="Fechar ações">×</button>
+          </div>
+          <button type="button" id="operationChartMenuBuy" class="cp-chart-menu-action" data-side="buy"><span class="cp-chart-menu-marker" aria-hidden="true">↗</span><span>Comprar neste preço<small>Ordem limite</small></span></button>
+          <button type="button" id="operationChartMenuSell" class="cp-chart-menu-action" data-side="sell"><span class="cp-chart-menu-marker" aria-hidden="true">↘</span><span>Vender neste preço<small>Ordem limite</small></span></button>
+          <button type="button" id="operationChartMenuStop" class="cp-chart-menu-action" data-side="sell" hidden><span class="cp-chart-menu-marker" aria-hidden="true">◇</span><span>Venda stop<small>Disparo a mercado</small></span></button>
+          <div class="cp-chart-menu-divider"></div>
+          <button type="button" id="operationChartMenuCopy" class="cp-chart-menu-action"><span class="cp-chart-menu-marker" aria-hidden="true">⧉</span><span>Copiar preço</span></button>
+          <button type="button" id="operationChartMenuAlert" class="cp-chart-menu-action"><span class="cp-chart-menu-marker" aria-hidden="true">◎</span><span id="operationChartMenuAlertLabel">Criar alerta de preço</span></button>
+          <button type="button" id="operationChartMenuDraw" class="cp-chart-menu-action"><span class="cp-chart-menu-marker" aria-hidden="true">━</span><span id="operationChartMenuDrawLabel">Traçar linha horizontal</span></button>
+          <p id="operationChartMenuStatus" role="status" aria-live="polite" hidden></p>
+        </section>
       </div>
       <div class="operation-chart-footer">
         <div class="operation-chart-status" id="operationChartStatus">Aguardando confirmação da posição na Binance...</div>

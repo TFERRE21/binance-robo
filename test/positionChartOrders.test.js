@@ -190,3 +190,33 @@ test('Ambiguous submission response is not retried',async()=>{
   assert.match(x.el('cpChartOrderMessage').textContent,/Confira as ordens/);
   await x.el('cpChartOrderConfirm').onclick();assert.equal(x.requests.length,3);assert.equal(x.refreshed(),0);
 });
+
+test('Market quick buy supports native quote currency and the selected permitted exchange',async()=>{
+  const x=setup({request:async(url)=>{
+    if(url.includes('balances?'))return {success:true,tradeEnabled:true,accountName:'Conta OKX',balances:{quote:'0.02'},rules:{step:'0.001',minQty:'0.001',minCost:'0.0001'}};
+    return null;
+  }});
+  Object.assign(x.attachment,{exchange:'okx',exchangeName:'OKX',symbol:'ETH-BTC',base:'ETH',quote:'BTC',priceFormat:{precision:6,minMove:0.000001},currentPrice:()=>.05,allowAlert:false,canTrade:(side)=>side==='BUY'});
+  x.ctx.window.cpChartOrders.attach(x.attachment);
+  x.hover(.045,120);x.plus();
+  assert.equal(x.el('operationChartOrderMenuPrice').textContent,'0,045000 BTC');
+  assert.equal(x.el('operationChartMenuSell').disabled,true);
+  assert.equal(x.el('operationChartMenuAlert').hidden,true);
+  x.choose('SELL');assert.equal(x.requests.length,0);
+  x.plus();assert.equal(x.ctx.window.cpChartOrders.openAt('SELL',.045),false);
+  assert.equal(x.ctx.window.cpChartOrders.openAt('BUY',.045),true);await settle();
+  assert.match(x.requests[0].url,/exchange=okx/);
+  assert.equal(x.el('cpChartOrderAsset').textContent,'ETH');assert.match(x.el('cpChartOrderPriceLabel').textContent,/BTC/);
+  x.el('cpChartOrderPct100').onclick();assert.equal(x.el('cpChartOrderQty').value,'0.444');
+  assert.match(x.el('cpChartOrderEstimate').textContent,/BTC/);assert.equal(x.requests.length,1);
+});
+test('Market direct action cannot open an order without an eligible account and never submits by itself',async()=>{
+  const x=setup();
+  x.attachment.canTrade=()=>false;x.ctx.window.cpChartOrders.attach(x.attachment);
+  assert.equal(x.ctx.window.cpChartOrders.openAt('BUY',.0000039),false);assert.equal(x.requests.length,0);
+  x.attachment.canTrade=()=>true;
+  assert.equal(x.ctx.window.cpChartOrders.openAt('SELL',.0000039),true);await settle();
+  assert.equal(x.requests.length,1);assert.match(x.requests[0].url,/order-options/);
+  assert.equal(x.ctx.window.cpChartOrders.openAt('BUY',.0000039),false);
+  assert.equal(x.requests.length,1);
+});

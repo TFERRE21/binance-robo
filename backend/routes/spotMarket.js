@@ -7,6 +7,7 @@ const {getUserAccess,canOperate}=require('../services/accessPolicy');
 const {EXCHANGES,validExchange,validSymbol,createMarketData,safe}=require('../services/spotMarketData');
 const {validateBuy,createTrader}=require('../services/spotMarketOrders');
 const marketData=createMarketData();
+const scanRadar=require("../services/marketBuyRadar").createRadar(marketData);
 const assetInfo=require('../services/marketAssetInfo').sharedMarketAssetInfo;
 const {buildRates}=require('../services/marketBrl');
 const {calculate,createExplainer}=require('../services/marketTechnicalAnalysis');
@@ -92,6 +93,7 @@ router.post('/analysis',route(async(req,res)=>{
   const [m,s]=await Promise.all([marketData.market(exchange,symbol),marketData.snapshot(exchange,symbol,interval)]);
   const a=calculate(s.candles,interval,m.tick);res.json({success:true,analysis:a,explanation:await explain(exchange,symbol,a)});
 }));
+router.get('/radar',route(async(req,res)=>{res.json({success:true,...await scanRadar(req.query.exchange)});}));
 router.get('/snapshot',route(async(req,res)=>{const {exchange,symbol,interval}=req.query;checkPair(exchange,symbol);res.json({success:true,...await marketData.snapshot(exchange,symbol,interval)});}));
 router.get('/balances',route(async(req,res)=>{
   const {exchange,symbol,accountId}=req.query;checkPair(exchange,symbol);

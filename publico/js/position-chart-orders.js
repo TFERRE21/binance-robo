@@ -54,6 +54,12 @@
   const live=()=>!!attachment&&attachment.isCurrent();
   const valid=c=>!!c&&c===context&&attachment===c.chart&&live();
   const endpoint=(side,action)=>side==='BUY'?'/api/panel/spot-market/'+({options:'balances',preview:'preview',submit:'confirm'}[action]):'/api/panel/manual/order-'+action;
+  const quote=c=>c?.quote||'USDT';
+  const base=c=>c?.base||c?.symbol?.replace(/USDT$/,'')||'';
+  const exchange=c=>c?.exchange||'binance';
+  const venue=c=>c?.exchangeName||'Binance';
+  const pair=c=>base(c)+' / '+quote(c);
+  const permitted=(c,side,type='LIMIT')=>c?.canTrade?c.canTrade(side,type):true;
   const sideName=side=>side==='BUY'?'Compra':'Venda';
   const trigger=()=>$('operationChartOrderPlus'),menu=()=>$('operationChartOrderMenu');
   const menuOpen=()=>!menu().hidden;
@@ -82,7 +88,7 @@
     trigger().style.top=Math.max(22,Math.min(height-22,exactY))+'px';
     $('operationChartOrderLine').style.top=exactY+'px';
     $('operationChartOrderPrice').textContent=displayPrice(price);
-    trigger().setAttribute('aria-label','Ações no preço '+displayPrice(price)+' USDT');
+    trigger().setAttribute('aria-label','Ações no preço '+displayPrice(price)+' '+quote(attachment));
     updateTrigger();
     return true;
   }
@@ -116,12 +122,16 @@
   function updateMenu(){
     if(!selected||!live())return;
     const distance=relativePrice(),below=distance!==null&&distance<0;
-    $('operationChartOrderPair').textContent=attachment.symbol.replace(/USDT$/,' / USDT');
-    $('operationChartOrderMenuPrice').textContent=displayPrice(selected.price)+' USDT';
+    $('operationChartOrderPair').textContent=pair(attachment);
+    $('operationChartOrderMenuPrice').textContent=displayPrice(selected.price)+' '+quote(attachment);
     const d=$('operationChartOrderDistance');d.textContent=distance===null?'Preço de referência':(distance>0?'+':'')+distance.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'% do preço atual';
     d.dataset.direction=distance>0?'up':distance<0?'down':'flat';
-    $('operationChartMenuStop').hidden=!below;
-    $('operationChartMenuAlert').disabled=distance===null||alertPending;
+    $('operationChartMenuBuy').disabled=!permitted(attachment,'BUY');
+    $('operationChartMenuSell').disabled=!permitted(attachment,'SELL');
+    $('operationChartMenuStop').hidden=!below||exchange(attachment)!=='binance';
+    $('operationChartMenuStop').disabled=!permitted(attachment,'SELL','STOP_MARKET');
+    $('operationChartMenuAlert').hidden=attachment.allowAlert===false;
+    $('operationChartMenuAlert').disabled=distance===null||alertPending||attachment.allowAlert===false;
     $('operationChartMenuAlertLabel').textContent=below?'Criar alerta de baixa (≤)':'Criar alerta de alta (≥)';
     $('operationChartMenuDrawLabel').textContent=references.has(selected.price)?'Remover linha horizontal':'Traçar linha horizontal';
     positionMenu();
@@ -140,8 +150,8 @@
     if(type==='STOP_MARKET'&&(side!=='SELL'||relativePrice()===null||relativePrice()>=0)){
       menuStatus('Selecione um disparo abaixo do preço atual.',true);return;
     }
-    const c={chart:attachment,side,type,accountId:attachment.accountId,symbol:attachment.symbol};
-    const price=selected.price;closeMenu();void open(c,price);
+    if(!permitted(attachment,side,type)){menuStatus('Selecione uma API ativa e um par negociável.',true);return;}
+    const price=selected.price;closeMenu();openAt(side,price,type);
   }
   async function copyPrice(){
     if(!menuOpen()||!selected||!live())return;
@@ -163,7 +173,7 @@
     }catch(e){menuStatus(e.message||'Não foi possível alterar a linha.',true);}
   }
   async function createAlert(){
-    if(!menuOpen()||!selected||!live()||alertPending)return;
+    if(!menuOpen()||!selected||!live()||alertPending||attachment.allowAlert===false)return;
     const distance=relativePrice();if(distance===null)return;
     const chart=attachment,price=selected.price;
     const direction=distance<0?'below':'above';
@@ -233,7 +243,7 @@
         </form>
         <div id="cpChartOrderSummary" class="cp-chart-order-box" hidden></div>
         <div id="cpChartOrderConfirmRow" hidden>
-          <label class="cp-chart-order-consent"><input type="checkbox" id="cpChartOrderConsent">Confirmo os dados e autorizo o envio de uma ordem real à Binance.</label>
+          <label class="cp-chart-order-consent"><input type="checkbox" id="cpChartOrderConsent"><span>Confirmo os dados e autorizo o envio de uma ordem real à <span id="cpChartOrderVenue">Binance</span>.</span></label>
           <div class="cp-chart-order-buttons"><button type="button" id="cpChartOrderEdit">Editar</button><button type="button" id="cpChartOrderConfirm" class="cp-chart-order-primary" disabled>Confirmar ordem real</button></div>
         </div>
         <p id="cpChartOrderMessage" role="status" aria-live="polite"></p>
@@ -259,7 +269,7 @@
   }
   function quoteAmount(value,c){
     const n=Number(value);if(!Number.isFinite(n)||n<0)return '—';
-    const usdt=n.toLocaleString('pt-BR',{maximumFractionDigits:8})+' USDT';
+    const usdt=n.toLocaleString('pt-BR',{maximumFractionDigits:18})+' '+quote(c.chart);
     const fx=c.chart.fx?.();return fx>0?usdt+' (≈ '+(n*fx).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})+')':usdt+' (BRL indisponível)';
   }
   function syncQuantityControl(applyPercent=false){
@@ -280,13 +290,13 @@
     if(!rule){
       $('cpChartOrderMaximum').textContent=c?.sizing?'Informe um preço válido para calcular o máximo.':'';
     }else{
-      $('cpChartOrderMaximum').textContent='Máximo por ordem: '+displayQuantity(rule.max)+' '+c.symbol.replace(/USDT$/,'');
+      $('cpChartOrderMaximum').textContent='Máximo por ordem: '+displayQuantity(rule.max)+' '+base(c.chart);
       if(rule.max<=0n)note='Saldo livre insuficiente para o incremento de quantidade do par.';
       else if(invalidQuantity)note='Informe uma quantidade decimal válida.';
       else if(amount>rule.max)note='Quantidade acima do máximo calculado com o saldo livre.';
       else if(amount>0n&&amount%rule.step!==0n)note='A quantidade precisa respeitar o incremento de '+sizeText(rule.step)+'.';
       else if(amount>0n&&rule.minQty>0n&&amount<rule.minQty)note='Quantidade abaixo do mínimo de '+sizeText(rule.minQty)+'.';
-      else if(amount>0n&&rule.minCost>0n&&amount*rule.price/QTY_SCALE<rule.minCost)note='Total estimado abaixo do mínimo de '+sizeText(rule.minCost)+' USDT.';
+      else if(amount>0n&&rule.minCost>0n&&amount*rule.price/QTY_SCALE<rule.minCost)note='Total estimado abaixo do mínimo de '+sizeText(rule.minCost)+' '+quote(c.chart)+'.';
     }
     const above=available&&amount>rule.max;
     const ratio=available?Number((amount*100n+rule.max/2n)/rule.max):0;
@@ -310,19 +320,19 @@
   }
   async function call(c,action,body){
     const path=endpoint(c.side,action);
-    const q={accountId:c.accountId,symbol:c.symbol,...(c.side==='BUY'?{exchange:'binance'}:{})};
+    const q={accountId:c.accountId,symbol:c.symbol,...(c.side==='BUY'?{exchange:exchange(c.chart)}:{})};
     const options=body?{method:'POST',body:JSON.stringify({...q,...body})}:{};
     if(typeof AbortSignal!=='undefined'&&AbortSignal.timeout)options.signal=AbortSignal.timeout(action==='submit'?90000:30000);
     const result=await c.chart.request(path+(body?'':'?'+new URLSearchParams(q)),options);
-    if(!result?.success)throw new Error(result?.message||'Resposta não confirmada pela Binance.');
+    if(!result?.success)throw new Error(result?.message||'Resposta não confirmada pela '+venue(c.chart)+'.');
     return result;
   }
   async function open(c,price){
     make();context=c;c.sizing=null;c.percentSelection=null;preview=null;dialog.dataset.side=c.side;
-    $('cpChartOrderTitle').textContent=orderName(c)+' · '+c.symbol.replace(/USDT$/,' / USDT');
+    $('cpChartOrderTitle').textContent=orderName(c)+' · '+pair(c.chart);
     $('cpChartOrderConfirm').textContent='Confirmar '+sideName(c.side).toLowerCase()+' real';
-    $('cpChartOrderAsset').textContent=c.symbol.replace(/USDT$/,'');
-    $('cpChartOrderPriceLabel').textContent=c.type==='STOP_MARKET'?'Preço de disparo (USDT)':'Preço limite (USDT)';
+    $('cpChartOrderAsset').textContent=base(c.chart);$('cpChartOrderVenue').textContent=venue(c.chart);
+    $('cpChartOrderPriceLabel').textContent=(c.type==='STOP_MARKET'?'Preço de disparo':'Preço limite')+' ('+quote(c.chart)+')';
     $('cpChartOrderHelp').textContent=c.type==='STOP_MARKET'?'Quando o mercado atingir o gatilho abaixo do preço atual, a Binance enviará uma venda a mercado. O preço da execução pode diferir do disparo.':'Ordem Spot limite. Se o preço for negociável agora, pode executar imediatamente. Caso contrário, permanece aberta até executar ou ser cancelada.';
     $('cpChartOrderForm').hidden=true;$('cpChartOrderBalance').textContent='Consultando saldo da API selecionada…';
     $('cpChartOrderPrice').value=price;$('cpChartOrderQty').value='';
@@ -332,10 +342,10 @@
       const d=await call(c,'options');if(!valid(c))return;
       if(c.side==='BUY'){
         if(!d.tradeEnabled)throw new Error('Negociação real indisponível para esta API.');
-        if(!d.balances||!(Number(d.balances.quote)>0))throw new Error('Saldo livre de USDT insuficiente.');
+        if(!d.balances||!(Number(d.balances.quote)>0))throw new Error('Saldo livre de '+quote(c.chart)+' insuficiente.');
         c.accountName=d.accountName;
         setSizing(c,{free:d.balances.quote,step:d.rules?.step,maxQty:d.rules?.maxQty,minQty:d.rules?.minQty,maxCost:d.rules?.maxCost,minCost:d.rules?.minCost});
-        $('cpChartOrderBalance').textContent=c.accountName+' · Binance Spot\nSaldo livre: '+quoteAmount(d.balances.quote,c);
+        $('cpChartOrderBalance').textContent=c.accountName+' · '+venue(c.chart)+' Spot\nSaldo livre: '+quoteAmount(d.balances.quote,c);
       }else{
         const o=d.options;if(!o?.available?.includes(c.type))throw new Error('Tipo de ordem indisponível neste par.');
         if(o.robotRunning)throw new Error('Pare o robô antes de criar uma ordem manual.');
@@ -352,7 +362,7 @@
     e.preventDefault();const c=context;if(!valid(c)||busy)return;
     const price=decimal($('cpChartOrderPrice').value),quantity=decimal($('cpChartOrderQty').value);
     if(!positive(price)||!positive(quantity)){message('Informe preço e quantidade válidos.',true);return;}
-    clearPreview();message('Validando saldo e regras da Binance…');setBusy(true);
+    clearPreview();message('Validando saldo e regras da '+venue(c.chart)+'…');setBusy(true);
     try{
       const d=await call(c,'preview',{type:c.type,quantity,...(c.type==='STOP_MARKET'?{stopPrice:price}:{price})});if(!valid(c))return;
       const p=d.preview;if(!p?.id||!(Number(p.expiresIn)>0))throw new Error('Prévia inválida. Nenhuma ordem enviada.');
@@ -363,9 +373,9 @@
       showLine(c,v.limit);
       $('cpChartOrderSummary').textContent=[
         'Revise a ordem REAL · '+orderName(c).toUpperCase(),
-        'Conta: '+p.accountName,'Par: '+c.symbol,(c.type==='STOP_MARKET'?'Preço de disparo: ':'Preço limite: ')+v.limit+' USDT',
+        'Conta: '+p.accountName,'Par: '+c.symbol,(c.type==='STOP_MARKET'?'Preço de disparo: ':'Preço limite: ')+v.limit+' '+quote(c.chart),
         'Quantidade: '+v.qty+' '+v.base,'Total bruto: '+quoteAmount(v.total,c),
-        'Preço atual na consulta: '+v.last+' USDT',
+        'Preço atual na consulta: '+v.last+' '+quote(c.chart),
         c.type==='STOP_MARKET'?'O gatilho envia venda a mercado: o preço final não é garantido.':immediate?'Atenção: o limite pode permitir execução imediata.':'A execução depende de o mercado atingir um preço compatível.',
         'Taxas podem alterar o resultado. Prévia válida por '+p.expiresIn+' segundos.'
       ].join('\n');
@@ -387,10 +397,19 @@
       const status=statusLabels[state]||state||'ACEITA';
       const id=order.orderId||order.clientOrderId||order.id;
       if(['UNKNOWN','SENDING','REJECTED','CANCELLED','CANCELED','EXPIRED'].includes(state))message('Situação da ordem: '+status+' · ID '+id+'. Consulte o histórico antes de tentar novamente.',true);
-      else message('Resposta da Binance: '+status+' · ID '+id+'. Acompanhe a execução nas ordens.');
+      else message('Resposta da '+venue(c.chart)+': '+status+' · ID '+id+'. Acompanhe a execução nas ordens.');
       if(live()&&attachment===c.chart)void Promise.resolve(c.chart.refresh()).catch(()=>{});
-    }catch(e){message(e.message+' Confira as ordens e o histórico na Binance antes de tentar novamente. Não houve reenvio automático.',true);}
+    }catch(e){message(e.message+' Confira as ordens e o histórico na '+venue(c.chart)+' antes de tentar novamente. Não houve reenvio automático.',true);}
     finally{clearLine();submitting=false;setBusy(false);updateTrigger();}
+  }
+  // Explicit quick action from another control; never submits an order.
+  function openAt(side,raw,type='LIMIT'){
+    if(!live()||busy||submitting||dialog?.open||!['BUY','SELL'].includes(side)||!['LIMIT','STOP_MARKET'].includes(type)||!permitted(attachment,side,type))return false;
+    const price=chartPrice(Number(raw),attachment.priceFormat);
+    if(!price||type==='STOP_MARKET'&&(side!=='SELL'||exchange(attachment)!=='binance'||!(Number(price)<Number(attachment.currentPrice?.()))))return false;
+    if(side==='SELL'&&exchange(attachment)!=='binance')return false;
+    const c={chart:attachment,side,type,accountId:attachment.accountId,symbol:attachment.symbol};
+    closeMenu();void open(c,price);return true;
   }
   function detach(){
     if(attachment){
@@ -412,6 +431,7 @@
     initial();if(!selected&&typeof requestAnimationFrame==='function')requestAnimationFrame(initial);
     updateTrigger();
   }
+  if(!trigger()||!menu())return;
   trigger().onclick=toggleMenu;
   $('operationChartOrderDismiss').onclick=()=>closeMenu(true);
   $('operationChartMenuBuy').onclick=()=>choose('BUY');
@@ -426,8 +446,8 @@
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape'&&menuOpen()){event.preventDefault();closeMenu(true);}
   });
-  $('operationChartTV').addEventListener('wheel',()=>{if(menuOpen())closeMenu();},{passive:true});
-  window.cpChartOrders={attach,detach};
+  ($('operationChartTV')||$('smChart')).addEventListener('wheel',()=>{if(menuOpen())closeMenu();},{passive:true});
+  window.cpChartOrders={attach,detach,openAt};
   // If the initial chart finished while deferred scripts loaded, bind it now.
   if(typeof bindOperationChartOrders==='function'&&typeof operationChartState!=='undefined'&&operationChartState&&typeof operationTVChart!=='undefined'&&operationTVChart)bindOperationChartOrders(operationChartState);
 })();

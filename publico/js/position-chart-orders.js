@@ -12,6 +12,43 @@
   }
   const decimal=value=>String(value??'').trim().replace(',','.');
   const positive=value=>/^\d{1,24}(?:\.\d{1,18})?$/.test(decimal(value))&&Number(decimal(value))>0;
+  // Match the server's 18-decimal fixed-point arithmetic. Floor quantities
+  // instead of rounding up into unavailable balance or invalid lot sizes.
+  const QTY_SCALE=10n**18n;
+  const PORTIONS=[0,25,50,75,100];
+  function sizeUnits(value){
+    const raw=decimal(value);
+    if(!/^\d{1,24}(?:\.\d{1,18})?$/.test(raw))throw Error('Valor decimal inválido');
+    const [whole,fraction='']=raw.split('.');
+    return BigInt(whole)*QTY_SCALE+BigInt(fraction.padEnd(18,'0'));
+  }
+  function optionalUnits(value){return value==null||value===''?0n:sizeUnits(value);}
+  function sizeText(n){
+    const fraction=String(n%QTY_SCALE).padStart(18,'0').replace(/0+$/,'');
+    return String(n/QTY_SCALE)+(fraction?'.'+fraction:'');
+  }
+  function displayQuantity(n){
+    const [whole,fraction]=sizeText(n).split('.');
+    return whole.replace(/\B(?=(\d{3})+(?!\d))/g,'.')+(fraction?','+fraction:'');
+  }
+  function sizeRules(c,price){
+    if(!c?.sizing)return null;
+    try{
+      const r=c.sizing,step=sizeUnits(r.step),free=sizeUnits(r.free),p=sizeUnits(price);
+      if(step<=0n||p<=0n)return null;
+      const maxQty=optionalUnits(r.maxQty),maxCost=optionalUnits(r.maxCost);
+      let max=c.side==='BUY'?free*QTY_SCALE/p:free;
+      if(maxQty>0n&&max>maxQty)max=maxQty;
+      if(maxCost>0n){const costCap=maxCost*QTY_SCALE/p;if(max>costCap)max=costCap;}
+      return {max:max-max%step,step,price:p,minQty:optionalUnits(r.minQty),minCost:optionalUnits(r.minCost)};
+    }catch(_){return null;}
+  }
+  function setSizing(c,raw){
+    try{
+      if(sizeUnits(raw?.step)<=0n||sizeUnits(raw?.free)<0n)return;
+      c.sizing=raw;
+    }catch(_){/* Manual input stays available when rules are unavailable. */}
+  }
   let attachment=null,selected=null,draft=null,context=null,preview=null,busy=false,submitting=false,dialog=null,alertPending=false;
   const references=new Map();
   const live=()=>!!attachment&&attachment.isCurrent();
@@ -157,6 +194,7 @@
     for(const id of ['cpChartOrderReview','cpChartOrderEdit','cpChartOrderPrice','cpChartOrderQty','cpChartOrderConsent'])$(id).disabled=value;
     $('cpChartOrderClose').disabled=submitting;
     $('cpChartOrderConfirm').disabled=value||!$('cpChartOrderConsent').checked;
+    syncQuantityControl();
   }
   function clearPreview(){
     preview=null;$('cpChartOrderSummary').hidden=true;$('cpChartOrderConfirmRow').hidden=true;
@@ -176,6 +214,19 @@
         <form id="cpChartOrderForm" hidden>
           <label><span id="cpChartOrderPriceLabel">Preço limite (USDT)</span><input id="cpChartOrderPrice" inputmode="decimal" autocomplete="off" required></label>
           <label><span>Quantidade (<span id="cpChartOrderAsset"></span>)</span><input id="cpChartOrderQty" inputmode="decimal" autocomplete="off" required placeholder="0"></label>
+          <div id="cpChartOrderSizing" class="cp-chart-order-sizing" hidden>
+            <div class="cp-chart-order-percent-head"><label for="cpChartOrderRange">Percentual do máximo negociável</label><output id="cpChartOrderPercent" for="cpChartOrderRange">0%</output></div>
+            <input id="cpChartOrderRange" class="cp-chart-order-range" type="range" min="0" max="100" step="1" value="0" aria-label="Percentual da quantidade negociável" disabled>
+            <div class="cp-chart-order-portions" role="group" aria-label="Selecionar percentual">
+              <button type="button" id="cpChartOrderPct0" aria-pressed="false" disabled>0%</button>
+              <button type="button" id="cpChartOrderPct25" aria-pressed="false" disabled>25%</button>
+              <button type="button" id="cpChartOrderPct50" aria-pressed="false" disabled>50%</button>
+              <button type="button" id="cpChartOrderPct75" aria-pressed="false" disabled>75%</button>
+              <button type="button" id="cpChartOrderPct100" aria-pressed="false" disabled>100%</button>
+            </div>
+            <p id="cpChartOrderMaximum" class="cp-chart-order-maximum"></p>
+            <p id="cpChartOrderSizingNote" class="cp-chart-order-sizing-note" role="status" hidden></p>
+          </div>
           <div id="cpChartOrderEstimate" class="cp-chart-order-box"></div>
           <p class="cp-chart-order-muted" id="cpChartOrderHelp"></p>
           <button type="submit" id="cpChartOrderReview" class="cp-chart-order-primary">Revisar ordem</button>
@@ -192,7 +243,16 @@
     dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
     dialog.addEventListener('close',()=>{if(!dialog.open&&!submitting){context=null;clearLine();clearPreview();setBusy(false);}});
     $('cpChartOrderForm').onsubmit=review;
-    $('cpChartOrderForm').addEventListener('input',()=>{clearPreview();updateEstimate();if(context)showLine(context,$('cpChartOrderPrice').value);message('');});
+    $('cpChartOrderForm').oninput=event=>{
+      const id=event.target?.id;
+      if(id==='cpChartOrderRange'){selectPercent(event.target.value);return;}
+      if(!valid(context)||busy)return;
+      if(id==='cpChartOrderQty')context.percentSelection=null;
+      clearPreview();syncQuantityControl(id==='cpChartOrderPrice');updateEstimate();
+      if(id==='cpChartOrderPrice')showLine(context,$('cpChartOrderPrice').value);
+      message('');
+    };
+    for(const n of PORTIONS)$('cpChartOrderPct'+n).onclick=()=>selectPercent(n);
     $('cpChartOrderConsent').onchange=()=>{$('cpChartOrderConfirm').disabled=busy||!$('cpChartOrderConsent').checked;};
     $('cpChartOrderEdit').onclick=()=>{clearPreview();$('cpChartOrderForm').hidden=false;message('');};
     $('cpChartOrderConfirm').onclick=submit;
@@ -201,6 +261,48 @@
     const n=Number(value);if(!Number.isFinite(n)||n<0)return '—';
     const usdt=n.toLocaleString('pt-BR',{maximumFractionDigits:8})+' USDT';
     const fx=c.chart.fx?.();return fx>0?usdt+' (≈ '+(n*fx).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})+')':usdt+' (BRL indisponível)';
+  }
+  function syncQuantityControl(applyPercent=false){
+    const c=context,wrap=$('cpChartOrderSizing'),range=$('cpChartOrderRange');
+    wrap.hidden=!c?.sizing;
+    const rule=valid(c)?sizeRules(c,$('cpChartOrderPrice').value):null;
+    const available=!!rule&&rule.max>0n;
+    const enabled=available&&!busy&&!submitting;
+    range.disabled=!enabled;
+    for(const n of PORTIONS)$('cpChartOrderPct'+n).disabled=!enabled;
+    let amount=0n,note='',invalidQuantity=false;
+    if(applyPercent&&rule&&c.percentSelection!==null){
+      const raw=rule.max*BigInt(c.percentSelection)/100n;
+      $('cpChartOrderQty').value=sizeText(raw-raw%rule.step);
+    }
+    const input=$('cpChartOrderQty').value;
+    try{amount=input?sizeUnits(input):0n;}catch(_){invalidQuantity=true;}
+    if(!rule){
+      $('cpChartOrderMaximum').textContent=c?.sizing?'Informe um preço válido para calcular o máximo.':'';
+    }else{
+      $('cpChartOrderMaximum').textContent='Máximo por ordem: '+displayQuantity(rule.max)+' '+c.symbol.replace(/USDT$/,'');
+      if(rule.max<=0n)note='Saldo livre insuficiente para o incremento de quantidade do par.';
+      else if(invalidQuantity)note='Informe uma quantidade decimal válida.';
+      else if(amount>rule.max)note='Quantidade acima do máximo calculado com o saldo livre.';
+      else if(amount>0n&&amount%rule.step!==0n)note='A quantidade precisa respeitar o incremento de '+sizeText(rule.step)+'.';
+      else if(amount>0n&&rule.minQty>0n&&amount<rule.minQty)note='Quantidade abaixo do mínimo de '+sizeText(rule.minQty)+'.';
+      else if(amount>0n&&rule.minCost>0n&&amount*rule.price/QTY_SCALE<rule.minCost)note='Total estimado abaixo do mínimo de '+sizeText(rule.minCost)+' USDT.';
+    }
+    const above=available&&amount>rule.max;
+    const ratio=available?Number((amount*100n+rule.max/2n)/rule.max):0;
+    const percent=available&&c.percentSelection!==null?c.percentSelection:Math.max(0,Math.min(100,ratio));
+    range.value=String(percent);range.style.setProperty('--cp-order-percent',percent+'%');
+    $('cpChartOrderPercent').textContent=(above?'>100':percent)+'%';
+    range.setAttribute('aria-valuetext',percent+' por cento do máximo negociável');
+    for(const n of PORTIONS)$('cpChartOrderPct'+n).setAttribute('aria-pressed',String(!above&&!invalidQuantity&&available&&percent===n));
+    const hint=$('cpChartOrderSizingNote');hint.textContent=note;hint.hidden=!note;
+  }
+  function selectPercent(value){
+    const c=context,n=Number(value);
+    if(!valid(c)||busy||submitting||!Number.isInteger(n)||n<0||n>100)return;
+    const rule=sizeRules(c,$('cpChartOrderPrice').value);
+    if(!rule||rule.max<=0n)return;
+    c.percentSelection=n;clearPreview();syncQuantityControl(true);updateEstimate();message('');
   }
   function updateEstimate(){
     const c=context,p=$('cpChartOrderPrice').value,q=$('cpChartOrderQty').value;
@@ -216,7 +318,7 @@
     return result;
   }
   async function open(c,price){
-    make();context=c;preview=null;dialog.dataset.side=c.side;
+    make();context=c;c.sizing=null;c.percentSelection=null;preview=null;dialog.dataset.side=c.side;
     $('cpChartOrderTitle').textContent=orderName(c)+' · '+c.symbol.replace(/USDT$/,' / USDT');
     $('cpChartOrderConfirm').textContent='Confirmar '+sideName(c.side).toLowerCase()+' real';
     $('cpChartOrderAsset').textContent=c.symbol.replace(/USDT$/,'');
@@ -232,12 +334,14 @@
         if(!d.tradeEnabled)throw new Error('Negociação real indisponível para esta API.');
         if(!d.balances||!(Number(d.balances.quote)>0))throw new Error('Saldo livre de USDT insuficiente.');
         c.accountName=d.accountName;
+        setSizing(c,{free:d.balances.quote,step:d.rules?.step,maxQty:d.rules?.maxQty,minQty:d.rules?.minQty,maxCost:d.rules?.maxCost,minCost:d.rules?.minCost});
         $('cpChartOrderBalance').textContent=c.accountName+' · Binance Spot\nSaldo livre: '+quoteAmount(d.balances.quote,c);
       }else{
         const o=d.options;if(!o?.available?.includes(c.type))throw new Error('Tipo de ordem indisponível neste par.');
         if(o.robotRunning)throw new Error('Pare o robô antes de criar uma ordem manual.');
         if(!(Number(o.free)>0))throw new Error('Sem saldo livre para vender; as ordens existentes não serão canceladas.');
         c.accountName=o.accountName;
+        setSizing(c,{free:o.free,step:o.step,maxQty:o.maxQty,minQty:o.minQty,maxCost:c.type==='STOP_MARKET'?o.maxMarketNotional:o.maxNotional,minCost:c.type==='STOP_MARKET'?null:o.minNotional});
         $('cpChartOrderBalance').textContent=c.accountName+' · Binance Spot\nSaldo livre: '+o.free+' '+o.baseAsset+'\nSaldo bloqueado: '+o.locked+' '+o.baseAsset+'\nIncremento de quantidade: '+o.step;
       }
       $('cpChartOrderForm').hidden=false;

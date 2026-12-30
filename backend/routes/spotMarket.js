@@ -96,7 +96,8 @@ router.get('/snapshot',route(async(req,res)=>{const {exchange,symbol,interval}=r
 router.get('/balances',route(async(req,res)=>{
   const {exchange,symbol,accountId}=req.query;checkPair(exchange,symbol);
   const a=await account(u(req),exchange,accountId),m=await marketData.market(exchange,symbol);
-  res.json({success:true,balances:await a.trader.balances(m),tradeEnabled:realEnabled(exchange),accountName:a.name});
+  res.json({success:true,balances:await a.trader.balances(m),tradeEnabled:realEnabled(exchange),accountName:a.name,
+    rules:{step:m.step,minQty:m.minQty,maxQty:m.maxQty,minCost:m.minCost,maxCost:m.maxCost}});
 }));
 router.post('/preview',route(async(req,res)=>{
   const {exchange,symbol,accountId,type,price,quantity,budget}=req.body||{},userId=u(req);checkPair(exchange,symbol);checkAccount(exchange,accountId);await verifyAccess(userId,exchange);

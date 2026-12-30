@@ -29,6 +29,18 @@ test("R$100 on selected quantity; native TAKE_PROFIT trailing activation",()=>{
 test("percentage target rounds up to tick",()=>{
   assert.equal(profitActivation(market,{quantity:"100000000",target:"2.13",targetMode:"PERCENT"},"0.000004",null),"0.00000409");
 });
+test("manual order metadata exposes lot limits and max notional only when applicable",()=>{
+  const n={filterType:"NOTIONAL",minNotional:"5",maxNotional:"30",applyMinToMarket:true,applyMaxToMarket:false};
+  const m={...market,filters:[...market.filters,n]};
+  const info=marketDetails(m,bal,tick);
+  assert.equal(info.free,bal.free);
+  assert.equal(info.locked,bal.locked);
+  assert.equal(info.step,"1");
+  assert.equal(info.maxQty,"1000000000");
+  assert.equal(info.maxNotional,"30");
+  assert.equal(info.maxMarketNotional,"0");
+  assert.equal(marketDetails({...m,filters:[...market.filters,{...n,applyMaxToMarket:true}]},bal,tick).maxMarketNotional,"30");
+});
 test("reject oversell, fractional lot, invalid tick, wrong stop, unsupported delta and reached target",()=>{
   assert.throws(()=>order("LIMIT",{quantity:"100000001",price:"0.0000042"}),/insuficiente/);
   assert.throws(()=>order("LIMIT",{quantity:"123456.5",price:"0.0000042"}),/incremento/);

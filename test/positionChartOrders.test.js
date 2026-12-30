@@ -19,7 +19,7 @@ function setup(overrides={}){
     request:async(url,opt)=>{
       const body=opt.body?JSON.parse(opt.body):null;requests.push({url,body});
       if(overrides.request){const result=await overrides.request(url,opt);if(result)return result;}
-      if(url.includes('balances?'))return {success:true,tradeEnabled:true,accountName:'Conta de teste',balances:{quote:'500',base:'100000000'}};
+      if(url.includes('balances?'))return {success:true,tradeEnabled:true,accountName:'Conta de teste',balances:{quote:'500',base:'100000000'},rules:{step:'1',minQty:'1',maxQty:'1000000000',minCost:'5'}};
       if(url.includes('order-options?'))return {success:true,options:{accountName:'Conta de teste',available:['LIMIT','STOP_MARKET'],free:'100000000',locked:'0',step:'1',baseAsset:'PEPE',robotRunning:false}};
       if(url.endsWith('spot-market/preview'))return {success:true,preview:{id:'buy-preview',expiresIn:90,accountName:'Conta de teste',price:'0.00000395',quantity:'10000000',budget:'39.5',last:'0.00000384',base:'PEPE'}};
       if(url.endsWith('order-preview'))return {success:true,preview:{id:'sell-preview',expiresIn:120,accountName:'Conta de teste',params:{...(body.type==='STOP_MARKET'?{stopPrice:body.stopPrice}:{price:body.price}),quantity:'10000000'},price:'0.00000384',estimated:body.type==='STOP_MARKET'?'37.1':'39.5',baseAsset:'PEPE'}};
@@ -93,6 +93,76 @@ test('Sell stop is contextual below market, passes a trigger not a limit and req
 });
 test('Stop cannot be selected above market even if invoked programmatically',()=>{
   const x=setup();x.hover();x.plus();x.choose('STOP');assert.equal(x.requests.length,0);assert.match(x.el('operationChartMenuStatus').textContent,/abaixo/);
+});
+test('Sell slider uses only free balance, floors each percentage and performs no trade',async()=>{
+  const x=setup({request:async url=>url.includes('order-options?')?{success:true,options:{accountName:'Conta de teste',available:['LIMIT'],free:'194294333.18',locked:'800000000',step:'1.00',maxQty:'1000000000',minQty:'1',minNotional:'5',baseAsset:'PEPE',robotRunning:false}}:null});
+  x.start('SELL');await settle();
+  assert.equal(x.el('cpChartOrderSizing').hidden,false);
+  assert.equal(x.el('cpChartOrderRange').disabled,false);
+  assert.match(x.el('cpChartOrderMaximum').textContent,/194\.294\.333 PEPE/);
+  for(const [percent,quantity] of [[25,'48573583'],[50,'97147166'],[75,'145720749'],[100,'194294333']]){
+    x.el('cpChartOrderPct'+percent).onclick();
+    assert.equal(x.el('cpChartOrderQty').value,quantity);
+    assert.equal(x.el('cpChartOrderRange').value,String(percent));
+    assert.equal(x.el('cpChartOrderPercent').textContent,percent+'%');
+    assert.equal(x.el('cpChartOrderPct'+percent)['aria-pressed'],'true');
+  }
+  assert.match(x.el('cpChartOrderEstimate').textContent,/USDT.*R\$/);
+  x.el('cpChartOrderRange').value='37';x.el('cpChartOrderForm').oninput({target:{id:'cpChartOrderRange',value:'37'}});
+  assert.equal(x.el('cpChartOrderQty').value,'71888903');
+  assert.equal(x.el('cpChartOrderPercent').textContent,'37%');
+  x.el('cpChartOrderQty').value='97147166';x.el('cpChartOrderForm').oninput({target:{id:'cpChartOrderQty'}});
+  assert.equal(x.el('cpChartOrderRange').value,'50');
+  x.el('cpChartOrderQty').value='194294334';x.el('cpChartOrderForm').oninput({target:{id:'cpChartOrderQty'}});
+  assert.match(x.el('cpChartOrderSizingNote').textContent,/acima do máximo/);
+  assert.equal(x.el('cpChartOrderPercent').textContent,'>100%');
+  x.el('cpChartOrderPct0').onclick();assert.equal(x.el('cpChartOrderQty').value,'0');assert.equal(x.requests.length,1);
+});
+test('Buy slider derives quantity from quote balance and recalculates when selected price changes',async()=>{
+  const x=setup();x.start('BUY');await settle();
+  assert.equal(x.el('cpChartOrderSizing').hidden,false);
+  x.el('cpChartOrderPct100').onclick();
+  assert.equal(x.el('cpChartOrderQty').value,'126582278');
+  x.el('cpChartOrderPrice').value='0.000004';
+  x.el('cpChartOrderForm').oninput({target:{id:'cpChartOrderPrice'}});
+  assert.equal(x.el('cpChartOrderQty').value,'125000000');
+  assert.equal(x.el('cpChartOrderPercent').textContent,'100%');
+  x.el('cpChartOrderPct50').onclick();assert.equal(x.el('cpChartOrderQty').value,'62500000');
+  x.el('cpChartOrderQty').value='10000000';x.el('cpChartOrderForm').oninput({target:{id:'cpChartOrderQty'}});
+  x.el('cpChartOrderPrice').value='0.000005';x.el('cpChartOrderForm').oninput({target:{id:'cpChartOrderPrice'}});
+  assert.equal(x.el('cpChartOrderQty').value,'10000000');
+  assert.equal(x.requests.length,1);
+});
+test('Percentage honors both the single-order maximum quantity and maximum notional, preserving decimal step',async()=>{
+  const x=setup({request:async url=>url.includes('order-options?')?{success:true,options:{accountName:'Teste',available:['LIMIT'],free:'10000000.1234',locked:'0',step:'0.005',maxQty:'123456.789',maxNotional:'0.4',baseAsset:'PEPE'}}:null});
+  x.start('SELL');await settle();
+  x.el('cpChartOrderPct100').onclick();
+  // At 0.00000395 USDT, 0.4 USDT caps the order below maxQty.
+  assert.equal(x.el('cpChartOrderQty').value,'101265.82');
+  x.el('cpChartOrderPct25').onclick();
+  assert.equal(x.el('cpChartOrderQty').value,'25316.455');
+  assert.equal(x.requests.length,1);
+});
+test('Locked or sub-lot balance cannot be converted into a selectable quantity',async()=>{
+  const x=setup({request:async url=>url.includes('order-options?')?{success:true,options:{accountName:'Teste',available:['LIMIT'],free:'0.18',locked:'99999',step:'1',baseAsset:'PEPE'}}:null});
+  x.start('SELL');await settle();
+  assert.equal(x.el('cpChartOrderSizing').hidden,false);
+  assert.equal(x.el('cpChartOrderRange').disabled,true);
+  x.el('cpChartOrderPct100').onclick();
+  assert.equal(x.el('cpChartOrderQty').value,'');
+  assert.match(x.el('cpChartOrderSizingNote').textContent,/Saldo livre insuficiente/);
+  assert.equal(x.requests.length,1);
+});
+test('Review sends the chosen percentage quantity for validation, not a real sale',async()=>{
+  const x=setup({request:async url=>url.includes('order-options?')?{success:true,options:{accountName:'Teste',available:['LIMIT'],free:'194294333.18',locked:'0',step:'1',baseAsset:'PEPE'}}:null});
+  x.start('SELL');await settle();x.el('cpChartOrderPct100').onclick();
+  assert.equal(x.requests.length,1);
+  await x.review();
+  assert.equal(x.requests.length,2);
+  assert.equal(x.requests[1].body.quantity,'194294333');
+  assert.match(x.requests[1].url,/order-preview$/);
+  assert.equal(x.el('cpChartOrderConfirm').disabled,true);
+  assert.equal(x.requests.some(r=>r.url.endsWith('order-submit')),false);
 });
 test('Copy and reference lines do not call order APIs; alert uses only the dedicated price alert route',async()=>{
   const x=setup();x.hover(.00000371);x.plus();await x.el('operationChartMenuCopy').onclick();assert.deepEqual(x.copied,['0.00000371']);

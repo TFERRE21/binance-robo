@@ -182,6 +182,7 @@ function readSymbolCommission(apiKey,apiSecret,symbol){
 }
 function marketDetails(market,balance,ticker) {
   const l=filter(market,"LOT_SIZE"), p=filter(market,"PRICE_FILTER"), m=filter(market,"MARKET_LOT_SIZE");
+  const notional=filter(market,"NOTIONAL");
   const available=TYPES.filter(t=>{
     const types=market.orderTypes||[];
     return t==="OCO" ? market.ocoAllowed===true && types.includes("LIMIT_MAKER") && types.includes("STOP_LOSS_LIMIT") :
@@ -190,7 +191,8 @@ function marketDetails(market,balance,ticker) {
   });
   return {symbol:market.symbol,baseAsset:market.baseAsset,quoteAsset:market.quoteAsset,free:balance.free||"0",locked:balance.locked||"0",
     ticker,step:l?.stepSize||"0",maxQty:l?.maxQty||"0",marketStep:m?.stepSize||"0",marketMax:m?.maxQty||"0",
-    tick:p?.tickSize||"0",minQty:l?.minQty||"0",minNotional:filter(market,"NOTIONAL")?.minNotional||filter(market,"MIN_NOTIONAL")?.minNotional||"0",available};
+    tick:p?.tickSize||"0",minQty:l?.minQty||"0",minNotional:notional?.minNotional||filter(market,"MIN_NOTIONAL")?.minNotional||"0",
+    maxNotional:notional?.maxNotional||"0",maxMarketNotional:notional?.applyMaxToMarket===true?notional.maxNotional||"0":"0",available};
 }
 // Binance Spot signed POST; never retries. Credentials never leave the server.
 function signedOrder(apiKey,apiSecret,path,params) {

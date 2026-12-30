@@ -135,6 +135,7 @@ body.market-page *{box-sizing:border-box}
 .sm-fill-scroll th{position:sticky;top:0;background:var(--sm-surface)}
 
 .sm-open-buy-label{color:#3188c7}.sm-open-buy-tools{margin-top:1px}
+.sm-low24h-label{color:#b76630}.sm-low24h-tools{margin-top:1px} [data-cp-theme="dark"] .sm-low24h-label{color:#e5a46e}
 .sm-history table{min-width:1000px}.sm-history .sm-order-requested{white-space:nowrap}
 .sm-history td:last-child .sm-btn{margin:2px 3px 2px 0}
 

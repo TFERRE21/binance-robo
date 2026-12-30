@@ -17,13 +17,13 @@
   }catch(_){location.replace('/login.html');}
 })();
 </script>
-<link rel="stylesheet" href="/css/spot-market.css?v=20261230-9">
+<link rel="stylesheet" href="/css/spot-market.css?v=20261230-10">
 <link rel="stylesheet" href="/css/position-chart-orders.css?v=20261230-7">
 <script defer src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="/js/market-page.js?v=20261224-1"></script>
 <script defer src="/js/position-chart-orders.js?v=20261230-8"></script>
 <script defer src="/js/price-alert-panel.js?v=20261230-6"></script>
-<script defer src="/js/spot-market.js?v=20261230-13"></script>
+<script defer src="/js/spot-market.js?v=20261230-14"></script>
 </head>
 <body class="market-page">
 <header class="sm-page-header">
@@ -92,6 +92,7 @@
         <div class="sm-indicator-bar"><label><input type="checkbox" id="smMaToggle" checked> Médias móveis</label><span id="smMa7">MA7 —</span><span id="smMa25">MA25 —</span><span id="smMa99">MA99 —</span><button type="button" id="smAnalyze" class="sm-btn sm-ai-btn" disabled>✦ Analisar com IA</button></div>
         <div class="sm-fill-tools"><label><input type="checkbox" id="smShowFills" checked> Minhas execuções</label><span class="sm-green">▲ Compra</span><span class="sm-red">▼ Venda</span><button class="sm-btn" type="button" id="smFillRefresh">Atualizar histórico</button><span class="sm-muted" id="smFillStatus" role="status">Selecione uma conta Binance.</span></div>
         <div class="sm-fill-tools sm-open-buy-tools"><label class="sm-open-buy-label"><input type="checkbox" id="smShowOpenBuys" checked> ━ Compras abertas</label><span id="smOpenBuyStatus" class="sm-muted" role="status">Selecione uma conta Binance e um par.</span></div>
+        <div class="sm-fill-tools sm-low24h-tools"><label class="sm-low24h-label"><input type="checkbox" id="smShowLow24h" checked> ━ Mínima 24h</label><span class="sm-muted" id="smLow24hStatus" role="status">Aguardando cotação da corretora.</span></div>
         <div id="smOhlc" class="sm-ohlc">Abertura — · Máxima — · Mínima — · Fechamento —</div>
         <div id="smOhlcBrl" class="sm-muted sm-ohlc">—</div><div class="sm-chart-holder" id="operationChartOrderHost"><div id="smChart"></div><div id="smChartEmpty" class="sm-chart-empty">Selecione um par para exibir candles reais.</div>
         <div id="operationChartOrderLine" class="cp-chart-order-cursor" hidden></div>

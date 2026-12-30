@@ -12,7 +12,7 @@ const setup=(fetchOverride)=>{
   const context=vm.createContext({document:{getElementById:node,createElement:tag=>node('generated-'+Math.random()),createDocumentFragment:()=>node('frag-'+Math.random())},localStorage:{getItem:k=>k==='token'?'test':store.get(k),setItem:(k,v)=>store.set(k,v)},window:win,URLSearchParams,AbortSignal,console,fetch:async(url,opts)=>{requests.push({url,opts});return fetchOverride?fetchOverride(url,opts):{ok:true,json:async()=>({success:true})};}});
   // Expose the actual closure internals without starting its background network timers.
   const cut=code.indexOf("  $('smExchange').addEventListener");
-  assert.ok(cut>0);vm.runInContext(code.slice(0,cut)+'\nwindow.testApi={state,tradeReady,simulationReady,bindChartOrders,quickOrder,quickSimulation,setView,radarSignals,requestPanel,topNearLowPairs,nearLowRows,renderNearLows,openNearLow,fillMarkers,renderChartFills,loadChartFills,loadChartOpenBuys,renderOpenBuys,openBuyAutoscale,loadHistory,stubNavigation(fn){selectPair=p=>fn(p.id);renderPairs=()=>{};renderTape=()=>{};}};\n})();',context);
+  assert.ok(cut>0);vm.runInContext(code.slice(0,cut)+'\nwindow.testApi={state,tradeReady,simulationReady,bindChartOrders,quickOrder,quickSimulation,setView,radarSignals,requestPanel,topNearLowPairs,nearLowRows,renderNearLows,openNearLow,fillMarkers,renderChartFills,loadChartFills,loadChartOpenBuys,renderOpenBuys,openBuyAutoscale,renderLow24h,clearLow24hLine,low24hLevel,loadHistory,stubNavigation(fn){selectPair=p=>fn(p.id);renderPairs=()=>{};renderTape=()=>{};}};\n})();',context);
   const a=win.testApi,s=a.state;
   Object.assign(s,{account:'7',accounts:[{id:'7',exchange:'binance'}],exchanges:[{id:'binance',tradeEnabled:true}],pair:{id:'PEPEUSDT',base:'PEPE',quote:'USDT',tick:'0.00000001',limit:true,stopMarket:true},chart:{},candles:{},chartKey:'binance:PEPEUSDT:15m',chartData:[{}],lastSnapshot:Date.now(),freshChart:true,quote:{last:'0.00000382'}});
   return {a,s,calls,win,store,node,requests,navigation};
@@ -177,4 +177,27 @@ test('history displays requested per-unit limit, total, quantity requested and e
  await x.a.loadHistory();const row=x.node('smHistory').children[0],cells=row.children;
  assert.equal(cells.length,10);assert.equal(cells[3].textContent,'0.75 USDT');assert.equal(cells[4].textContent,'743.25 USDT');assert.equal(cells[5].textContent,'991 XRP');assert.equal(cells[6].textContent,'0 XRP');
  assert.equal(cells[9].children[0].textContent,'Ver gráfico');assert.match(html,/<th>Preço da ordem \/ unidade<\/th>/);
+});
+
+test('24h minimum uses exchange ticker rather than candle low; shows price and distance, updates one line and scales to it',()=>{
+ const x=setup(),lines=mockOrderLines(x);
+ x.node('smShowLow24h').checked=true;
+ x.s.quote={last:'0.00000382',low:'0.00000370'};x.s.chartData=[{low:.00000375}];
+ x.a.renderLow24h();assert.equal(lines.length,1);assert.equal(lines[0].options.price,.00000370);assert.equal(lines[0].options.title,'MÍNIMA 24H');
+ assert.match(x.node('smLow24hStatus').textContent,/0\.0000037 USDT/);assert.match(x.node('smLow24hStatus').textContent,/\+3\.24% acima da mínima/);
+ const scale=x.a.openBuyAutoscale(()=>({priceRange:{minValue:.00000375,maxValue:.000004}}));assert.equal(scale.priceRange.minValue,.0000037);
+ const line=lines[0];x.s.quote.low='0.00000365';x.a.renderLow24h();assert.equal(lines.length,1);assert.equal(lines[0],line);assert.equal(line.options.price,.00000365);
+ x.node('smShowLow24h').checked=false;x.a.renderLow24h();assert.equal(lines.length,0);
+ assert.equal(x.a.openBuyAutoscale(()=>({priceRange:{minValue:.00000375,maxValue:.000004}})).priceRange.minValue,.00000375);
+ assert.match(html,/id="smShowLow24h" checked/);
+});
+test('24h minimum does not require an account and clears on unavailable data or another pair',()=>{
+ const x=setup(),lines=mockOrderLines(x);x.node('smShowLow24h').checked=true;x.s.account='';x.s.quote={last:'0.00000382',low:'0.0000037'};
+ x.a.renderLow24h();assert.equal(lines.length,1);
+ for(const low of [null,'0','invalid','0.00000399']){x.s.quote.low=low;x.a.renderLow24h();assert.equal(lines.length,0);assert.match(x.node('smLow24hStatus').textContent,/indisponível/);}
+ x.s.quote.low='0.00000382';x.a.renderLow24h();assert.equal(lines.length,1);assert.match(x.node('smLow24hStatus').textContent,/Preço atual na mínima/);
+ x.s.pair={id:'BTCUSDT',base:'BTC',quote:'USDT'};x.s.quote=null;x.a.renderLow24h();assert.equal(lines.length,0);
+ x.s.quote={last:'49000',low:'47700'};x.a.renderLow24h();assert.equal(lines.length,0);
+ x.s.chartKey='binance:BTCUSDT:15m';x.a.renderLow24h();assert.equal(lines[0].options.price,47700);
+ x.a.clearLow24hLine();assert.equal(lines.length,0);
 });

@@ -82,6 +82,7 @@ test('only unfilled standalone ordinary BUY limits listed; cancellation uses imm
 });
 function switchingFixture(mode){
  let row={id:'linked-group',user_id:1,account_id:2,account_fingerprint:'fp',budget:'740',targets:[targets[0]],linked_order:source,state:mode==='recover'?'SWITCHING':'ARMED',winner:mode==='recover'?targets[0]:null,expires_at:new Date(Date.now()+1e5)};
+ if(mode.startsWith('auto-')){row.linked_order=null;row.auto_link=true;}
  let linked={...source},cancelled=false,committed=false,history=false,cancelCalls=0,buyCalls=0;
  if(mode==='source-filled'){linked={...source,status:'FILLED',filled:'1000',spent:'740',reserved:'0'};}
  if(mode==='recover'){linked={...source,status:'CANCELED',clientId:'cancel-id',reserved:'0'};cancelled=true;}
@@ -90,6 +91,9 @@ function switchingFixture(mode){
    if(sql==='COMMIT'){committed=true;return {rows:[]};}
    if(sql.startsWith('SELECT * FROM market_spot_opportunities'))return {rows:[{...row}]};
    if(sql.startsWith('SELECT 1 FROM market_spot_buys'))return {rowCount:0,rows:[]};
+   if(sql.includes("SET funding_checked_at=NOW()"))return {rows:[]};
+   if(sql.includes("SET linked_order=$2")){row={...row,linked_order:JSON.parse(args[1])};return {rows:[{...row}]};}
+   if(sql.includes("SET reason=$2")){row={...row,reason:args[1]};return {rows:[]};}
    if(sql.includes("SET state='SWITCHING'")){assert.equal(row.state,'ARMED');row={...row,state:'SWITCHING',winner:JSON.parse(args[1])};return {rows:[{...row}]};}
    if(sql.includes("SET state='SENDING'")){assert.equal(row.state,'SWITCHING');assert.ok(cancelled);row={...row,state:'SENDING',winner:JSON.parse(args[1]),client_id:args[2]};return {rows:[{...row}]};}
    if(sql.startsWith('INSERT INTO market_spot_buys')){history=true;return {rows:[]};}
@@ -100,6 +104,7 @@ function switchingFixture(mode){
  }};
  const trader={
    balances:async()=>({quote:cancelled?(mode==='no-balance'?'0':'740'):'0'}),
+   openLinkedBuys:async()=>mode==='auto-multiple'?[linked,{...linked,orderId:'23456'}]:[linked],
    lookupLinkedBuy:async()=>({...linked}),
    cancelLinkedBuy:async()=>{cancelCalls++;assert.equal(row.state,'SWITCHING');
      if(mode==='partial-race'){linked={...source,status:'PARTIALLY_FILLED',filled:'1',spent:'0.74',reserved:'739.26'};throw Error('ONLY_NEW rejected');}
@@ -197,4 +202,33 @@ test('cancel one target preserves other targets, capital, validity, linked order
  await assert.rejects(()=>engine.cancelTarget('1','2','g','XRPUSDT'),/não está mais ativo/);assert.equal(writes,1);
  await engine.cancelTarget('1','2','g','BTCUSDT');const last=await engine.cancelTarget('1','2','g','SOLUSDT');assert.equal(last.state,'CANCELLED');assert.equal(last.targets.length,0);assert.equal(last.cancelledTargets.length,3);assert.equal(last.linkedOrder.orderId,source.orderId);
  await assert.rejects(()=>engine.cancelTarget('1','2','g','SOLUSDT'),/não está mais aguardando/);assert.equal(writes,3);
+});
+
+test('automatic funding linkage needs explicit consent and adopts only one unfilled buy before cancellation',async()=>{
+ const d={...input,targets:[targets[0]],autoLink:true};
+ assert.throws(()=>parseDraft(d),/Confirme/);
+ assert.equal(parseDraft({...d,autoCancelConfirmation:'AUTORIZAR VINCULO AUTOMATICO DE UMA COMPRA'}).autoLink,true);
+ const f=switchingFixture('auto-source');await f.run();assert.equal(f.state().state,'FILLED');assert.equal(f.state().linked_order.orderId,source.orderId);assert.deepEqual(f.calls(),{cancelCalls:1,buyCalls:1});
+ const g=switchingFixture('auto-multiple');await g.run();assert.equal(g.state().state,'ARMED');assert.match(g.state().reason,/mais de uma/);assert.deepEqual(g.calls(),{cancelCalls:0,buyCalls:0});
+});
+test('editing an active group changes only authorized capital/funding and rejects stale or executed source',async()=>{
+ const expires_at=new Date(Date.now()+3600000),original={id:'g',user_id:1,account_id:2,account_fingerprint:'fp',state:'ARMED',budget:'740',targets:[targets[0]],linked_order:source,auto_link:false,expires_at};
+ let row={...original},current={...source},writes=0;
+ const q={query:async(sql,args=[])=>{
+   if(sql.startsWith('SELECT 1 FROM market_spot_buys'))return {rowCount:0};
+   if(sql.startsWith('SELECT * FROM market_spot_opportunities')){assert.deepEqual(args,['1','2','g']);return {rows:[row]};}
+   if(sql.startsWith('UPDATE market_spot_opportunities SET budget=')){assert.deepEqual(args.slice(0,3),['1','2','g']);writes++;row={...row,budget:args[3],linked_order:args[4]?JSON.parse(args[4]):null,auto_link:args[5]};return {rows:[row]};}
+   assert.fail('unexpected '+sql);
+ }};
+ const trader={balances:async()=>({quote:'10'}),lookupLinkedBuy:async()=>current,openLinkedBuys:async()=>[current],placeOpportunity:async()=>assert.fail('no trade'),cancelLinkedBuy:async()=>assert.fail('no cancellation')};
+ const engine=createOpportunityEngine({db:{query:async()=>{}},marketData:{catalog:async()=>[{...market,ticker:{last:'47999'}},{...market,id:'XRPUSDT'}],market:async()=>({...market,id:'XRPUSDT'})},account:async()=>({name:'Test',fingerprint:'fp',trader}),verifyAccess:async()=>{},guard:async()=>{},locked:async(_u,_ex,_a,fn)=>fn(q),ensureOrders:async()=>{},updateOrder:async()=>{}});
+ const body={budget:'750',linkedOrder:source,confirmation:'ALTERAR CAPITAL DO GRUPO ATIVO',cancelConfirmation:'AUTORIZAR CANCELAMENTO DA ORDEM VINCULADA',autoLink:true,autoCancelConfirmation:'AUTORIZAR VINCULO AUTOMATICO DE UMA COMPRA',expectedFunding:{budget:'740',autoLink:false,linkedOrderId:source.orderId,linkedSymbol:source.symbol}};
+ const g=await engine.updateFunding('1','2','g',body);assert.equal(g.budget,'750');assert.deepEqual(g.targets,original.targets);assert.equal(g.expiresAt,expires_at);assert.equal(g.autoLink,true);assert.equal(g.linkedOrder.orderId,source.orderId);
+ await assert.rejects(()=>engine.updateFunding('1','2','g',body),/mudou/);
+ current={...source,status:'PARTIALLY_FILLED',filled:'1',spent:'0.74'};
+ await assert.rejects(()=>engine.updateFunding('1','2','g',{...body,expectedFunding:{...body.expectedFunding,budget:'750',autoLink:true}}),/executou/);
+ assert.equal(writes,1);
+ row={...original,linked_order:null};current={...source};
+ const auto=await engine.updateFunding('1','2','g',{...body,linkedOrder:null,expectedFunding:{...body.expectedFunding,linkedOrderId:null,linkedSymbol:null}});
+ assert.equal(auto.linkedOrder.orderId,source.orderId);assert.equal(writes,2);
 });

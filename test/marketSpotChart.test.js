@@ -12,7 +12,7 @@ const setup=(fetchOverride)=>{
   const context=vm.createContext({document:{getElementById:node,createElement:tag=>node('generated-'+Math.random()),createDocumentFragment:()=>node('frag-'+Math.random())},localStorage:{getItem:k=>k==='token'?'test':store.get(k),setItem:(k,v)=>store.set(k,v)},window:win,URLSearchParams,AbortSignal,console,fetch:async(url,opts)=>{requests.push({url,opts});return fetchOverride?fetchOverride(url,opts):{ok:true,json:async()=>({success:true})};}});
   // Expose the actual closure internals without starting its background network timers.
   const cut=code.indexOf("  $('smExchange').addEventListener");
-  assert.ok(cut>0);vm.runInContext(code.slice(0,cut)+'\nwindow.testApi={state,tradeReady,simulationReady,bindChartOrders,quickOrder,quickSimulation,setView,radarSignals,requestPanel,topNearLowPairs,nearLowRows,renderNearLows,openNearLow,fillMarkers,renderChartFills,loadChartFills,loadChartOpenBuys,renderOpenBuys,openBuyAutoscale,renderLow24h,clearLow24hLine,low24hLevel,loadHistory,opp,addOpportunityTarget,chooseLinkedOrder,armOpportunity,loadEligibleOrders,loadOpportunities,syncOpportunityAccount,cancelOpportunityTarget,usableFunding,stubNavigation(fn){selectPair=p=>fn(p.id);renderPairs=()=>{};renderTape=()=>{};}};\n})();',context);
+  assert.ok(cut>0);vm.runInContext(code.slice(0,cut)+'\nwindow.testApi={state,tradeReady,simulationReady,bindChartOrders,quickOrder,quickSimulation,setView,radarSignals,requestPanel,topNearLowPairs,nearLowRows,renderNearLows,openNearLow,fillMarkers,renderChartFills,loadChartFills,loadChartOpenBuys,renderOpenBuys,openBuyAutoscale,renderLow24h,clearLow24hLine,low24hLevel,loadHistory,opp,addOpportunityTarget,chooseLinkedOrder,armOpportunity,loadEligibleOrders,loadOpportunities,syncOpportunityAccount,cancelOpportunityTarget,usableFunding,openCapitalEditor,saveOpportunityCapital,stubNavigation(fn){selectPair=p=>fn(p.id);renderPairs=()=>{};renderTape=()=>{};}};\n})();',context);
   const a=win.testApi,s=a.state;
   Object.assign(s,{account:'7',accounts:[{id:'7',exchange:'binance'}],exchanges:[{id:'binance',tradeEnabled:true}],pair:{id:'PEPEUSDT',base:'PEPE',quote:'USDT',tick:'0.00000001',limit:true,stopMarket:true},chart:{},candles:{},chartKey:'binance:PEPEUSDT:15m',chartData:[{}],lastSnapshot:Date.now(),freshChart:true,quote:{last:'0.00000382'}});
   return {a,s,calls,win,store,node,requests,navigation};
@@ -274,4 +274,19 @@ test('individual target cancel calls only symbol-specific route and leaves linke
  await x.a.loadOpportunities();await x.a.cancelOpportunityTarget('g','ETHUSDT');
  assert.equal(x.a.opp.groups[0].state,'ARMED');assert.equal(x.a.opp.groups[0].targets.length,1);assert.equal(x.a.opp.groups[0].targets[0].symbol,'BTCUSDT');assert.equal(x.a.opp.groups[0].linkedOrder.orderId,'123');assert.equal(x.a.opp.groups[0].cancelledTargets[0].symbol,'ETHUSDT');
  assert.equal(x.requests.filter(r=>r.opts.method==='POST').length,1);
+});
+
+test('active group capital can be edited using selected reserve with explicit confirmations, without changing targets',async()=>{
+ const linked={symbol:'XRPUSDT',orderId:'123',clientId:'cpb'+'a'.repeat(28),price:'0.74',quantity:'1000',reserved:'740',filled:'0',spent:'0',status:'NEW'};
+ let g={id:'g',state:'ARMED',budget:'740',targets:[{symbol:'PEPEUSDT',price:'0.0000037'}],linkedOrder:linked,expiresAt:new Date(Date.now()+3600000).toISOString()};
+ const x=setup((url,opt)=>({ok:true,json:async()=>{
+   if(opt.method==='POST'){assert.match(url,/opportunities\/g\/funding$/);const b=JSON.parse(opt.body);assert.equal(b.budget,'750');assert.equal(b.autoCancelConfirmation,'AUTORIZAR VINCULO AUTOMATICO DE UMA COMPRA');assert.equal(b.linkedOrder.orderId,'123');assert.equal(b.expectedFunding.budget,'740');g={...g,budget:b.budget,autoLink:true};return {success:true,group:g};}
+   return url.includes('eligible-orders')?{success:true,orders:[linked],funding:{free:'10',locked:'740',total:'750'},ordersAvailable:true}:{success:true,groups:[g]};
+ }}));
+ await x.a.loadOpportunities();x.a.openCapitalEditor();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(x.a.opp.fundingGroup,'g');assert.equal(x.a.usableFunding(),'750');assert.equal(x.node('smOpportunityBudget').value,'740');
+ x.node('smOpportunityBudget').value='750';x.node('smOpportunityAutoLink').checked=true;
+ await x.a.saveOpportunityCapital();assert.ok(x.requests.every(r=>r.opts.method==='GET'));
+ x.node('smOpportunityCancelConsent').checked=true;x.node('smOpportunityFundingConsent').checked=true;
+ await x.a.saveOpportunityCapital();assert.equal(x.requests.filter(r=>r.opts.method==='POST').length,1);assert.equal(x.a.opp.groups[0].budget,'750');assert.equal(x.a.opp.groups[0].targets[0].symbol,'PEPEUSDT');
 });

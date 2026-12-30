@@ -189,12 +189,13 @@ function createTrader(ex,creds,{fetcher=fetch,now=()=>Date.now()}={}){
     const raw=await request('/api/v3/openOrders','GET',{symbol});
     return {...normalizeBinanceOpenBuys(raw,symbol),updatedAt:now()};
   }
-  async function eligibleLinkedBuys(){
+  async function openLinkedBuys(){
     if(ex!=='binance')throw safe('Ordens vinculadas disponíveis na Binance Spot.');
     const raw=await request('/api/v3/openOrders','GET');
     if(!Array.isArray(raw))throw safe('Ordens abertas indisponíveis.',503);
-    return raw.map(normalizeLinkedBuy).filter(o=>o?.status==='NEW'&&o.filled==='0'&&o.spent==='0');
+    return raw.map(normalizeLinkedBuy).filter(o=>o&&['NEW','PARTIALLY_FILLED'].includes(o.status));
   }
+  async function eligibleLinkedBuys(){return (await openLinkedBuys()).filter(o=>o.status==='NEW'&&o.filled==='0'&&o.spent==='0');}
   async function lookupLinkedBuy(ref){
     if(ex!=='binance')throw safe('Ordem vinculada inválida.');
     const args=linkedRef(ref),o=normalizeLinkedBuy(await request('/api/v3/order','GET',args));
@@ -206,6 +207,6 @@ function createTrader(ex,creds,{fetcher=fetch,now=()=>Date.now()}={}){
     // The exchange itself will reject cancellation if any fill has occurred.
     return request('/api/v3/order','DELETE',{...linkedRef(ref),cancelRestrictions:'ONLY_NEW'},true);
   }
-  return {balances,quoteFunding,place,placeOpportunity:(v,id)=>place(v,id,true),lookup,cancel,fills,openBuys,eligibleLinkedBuys,lookupLinkedBuy,cancelLinkedBuy};
+  return {balances,quoteFunding,place,placeOpportunity:(v,id)=>place(v,id,true),lookup,cancel,fills,openBuys,openLinkedBuys,eligibleLinkedBuys,lookupLinkedBuy,cancelLinkedBuy};
 }
 module.exports={decimal,text,validateBuy,orderPayload,normalizeStatus,normalizeLinkedBuy,linkedRef,createTrader};

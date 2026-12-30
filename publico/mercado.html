@@ -17,13 +17,13 @@
   }catch(_){location.replace('/login.html');}
 })();
 </script>
-<link rel="stylesheet" href="/css/spot-market.css?v=20261230-13">
+<link rel="stylesheet" href="/css/spot-market.css?v=20261230-14">
 <link rel="stylesheet" href="/css/position-chart-orders.css?v=20261230-7">
 <script defer src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="/js/market-page.js?v=20261224-1"></script>
 <script defer src="/js/position-chart-orders.js?v=20261230-8"></script>
 <script defer src="/js/price-alert-panel.js?v=20261230-6"></script>
-<script defer src="/js/spot-market.js?v=20261230-17"></script>
+<script defer src="/js/spot-market.js?v=20261230-18"></script>
 </head>
 <body class="market-page">
 <header class="sm-page-header">
@@ -140,6 +140,8 @@
         <div class="sm-card-head"><div><h3>Compra por primeiro alvo</h3><p>Um capital, vários pares. Somente uma tentativa de compra real por grupo.</p></div><button type="button" class="sm-btn" id="smOpportunityRefresh">Atualizar</button></div>
         <p id="smOpportunityAccount" class="sm-muted">Selecione uma API Binance Spot.</p>
         <form id="smOpportunityForm" autocomplete="off">
+          <div class="sm-opportunity-active-summary" id="smOpportunityActiveSummary" hidden></div>
+          <div class="sm-opportunity-funding-toolbar" id="smOpportunityFundingToolbar" hidden><button type="button" class="sm-btn" id="smOpportunityEditCapital">Configurar capital / ordem de compra</button><button type="button" class="sm-btn" id="smOpportunityCloseCapital" hidden>Fechar configuração</button></div>
           <div id="smOpportunityCreateFields">
           <div class="sm-opportunity-funding" aria-label="Saldo Binance Spot em USDT">
             <div><span>Saldo total USDT</span><strong id="smFundingTotal">—</strong><small id="smFundingTotalBrl" class="sm-brl">—</small></div>
@@ -148,15 +150,20 @@
             <div class="sm-opportunity-usable"><span>Capital utilizável no grupo</span><strong id="smFundingUsable">—</strong><small id="smFundingUsableBrl" class="sm-brl">—</small><button type="button" class="sm-btn" id="smFundingMax" disabled>Usar máximo</button></div>
           </div>
           <p class="sm-muted" id="smFundingStatus" role="status">Consultando saldo Spot e ordens abertas...</p>
-          <div class="sm-opportunity-fields"><label>Capital total (USDT)<input id="smOpportunityBudget" inputmode="decimal" maxlength="40" placeholder="0,00"><small id="smOpportunityBrl" class="sm-brl">—</small></label><label>Validade<select id="smOpportunityHours"><option value="1">1 hora</option><option value="6">6 horas</option><option value="24" selected>24 horas</option><option value="72">72 horas</option></select></label></div>
+          <div class="sm-opportunity-fields"><label>Capital total (USDT)<input id="smOpportunityBudget" inputmode="decimal" maxlength="40" placeholder="0,00"><small id="smOpportunityBrl" class="sm-brl">—</small></label><label id="smOpportunityHoursLabel">Validade<select id="smOpportunityHours"><option value="1">1 hora</option><option value="6">6 horas</option><option value="24" selected>24 horas</option><option value="72">72 horas</option></select></label></div>
           <div class="sm-opportunity-link">
             <div class="sm-card-head"><div><h3>Usar saldo de compra aberta</h3><p>Escolha uma compra limite Binance sem execução para reaproveitar seu capital reservado. Uma única ordem elegível é pré-selecionada, sem autorizar cancelamento. Outras ordens e proteções permanecem intactas.</p></div><button type="button" class="sm-btn" id="smOpportunityFindOrders" disabled>Buscar ordens abertas</button></div>
             <label>Ordem a substituir<select id="smOpportunityLinked" disabled><option value="">Nenhuma · usar apenas saldo livre</option></select></label>
             <p class="sm-muted" id="smOpportunityLinkedStatus">Sem ordem vinculada.</p>
             <label class="sm-opportunity-consent" id="smOpportunityCancelLabel" hidden><input type="checkbox" id="smOpportunityCancelConsent"> Autorizo cancelar somente esta ordem se outro alvo vencer, antes de comprar a nova moeda.</label>
+            <label class="sm-opportunity-consent"><input type="checkbox" id="smOpportunityAutoLink"> Se houver uma única compra limite elegível sem execução, autorizo vinculá-la automaticamente e cancelá-la somente quando outro alvo vencer. Se não houver, usar saldo livre.</label>
+            <p class="sm-muted">Com várias compras elegíveis, escolha uma. Compras parcialmente executadas e ordens de venda/proteção não são substituídas. A detecção é periódica.</p>
+          </div>
+          <div id="smOpportunityFundingEditActions" hidden>
+            <label class="sm-opportunity-consent"><input type="checkbox" id="smOpportunityFundingConsent"> Autorizo o novo capital e as condições de vínculo para o grupo real já ativo. Alterações podem disparar compra se um alvo já tiver sido atingido.</label>
+            <button type="button" id="smOpportunitySaveCapital" class="sm-buy-button" disabled>Salvar capital e ordem vinculada</button>
           </div>
           </div>
-          <div class="sm-opportunity-active-summary" id="smOpportunityActiveSummary" hidden></div>
           <div class="sm-card-head sm-opportunity-targets"><h3 id="smOpportunityTargetHeading">Preços-alvo · sem limite fixo</h3><button type="button" class="sm-btn" id="smOpportunityAdd" disabled>Adicionar par atual</button></div>
           <div id="smOpportunityRows"></div>
           <p class="sm-muted">Use o botão + no gráfico para marcar o preço de cada moeda. O primeiro alvo observado com preço igual ou menor vence; em empate, vale a ordem desta lista. A ordem vinculada tem prioridade se executar total ou parcialmente.</p>

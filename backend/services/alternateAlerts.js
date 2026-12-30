@@ -50,7 +50,7 @@ async function sendWhatsapp(kind,pref){
   const response=await fetch(url,{method:'POST',headers:{Authorization:'Bearer '+process.env.WHATSAPP_ACCESS_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({messaging_product:'whatsapp',to:number,type:'template',template:{name:process.env.WHATSAPP_TEMPLATE_NAME,language:{code:process.env.WHATSAPP_TEMPLATE_LANGUAGE||'pt_BR'},components:[{type:'body',parameters:[{type:'text',text:copy.title},{type:'text',text:copy.body+' https://criptoprobot.com.br/index.html#notificationInbox'}]}]}}),signal:AbortSignal.timeout(15000)});
   const d=await response.json().catch(()=>({}));return {sent:response.ok&&!!d.messages?.[0]?.id,reason:response.ok&&d.messages?.[0]?.id?null:'provider_error'};
 }
-async function send(userId,kind,eventKey,{only=null,deviceToken=null}={}){
+async function send(userId,kind,eventKey,{only=null,deviceToken=null,nativePayload=null}={}){
   if(!canOperate(await getUserAccess(userId)))return {};
   const r=await db.query(`SELECT u.email,u.whatsapp,COALESCE(p.email_enabled,false) AS email_enabled,
     COALESCE(p.whatsapp_enabled,false) AS whatsapp_enabled,p.whatsapp_opted_in_at,COALESCE(p.push_enabled,true) AS push_enabled
@@ -63,7 +63,7 @@ async function send(userId,kind,eventKey,{only=null,deviceToken=null}={}){
       if(!enabled){output[channel]={sent:false,reason:'disabled'};return;}
       if(!configuration()[channel]){output[channel]={sent:false,reason:'not_configured'};return;}
       if(!await claim(userId,channel,eventKey,kind==='test')){output[channel]={sent:false,reason:'rate_limited_or_duplicate'};return;}
-      output[channel]=channel==='email'?await sendEmail(userId,kind,eventKey,p):channel==='whatsapp'?await sendWhatsapp(kind,p):await native.send(userId,kind,{token:deviceToken});
+      output[channel]=channel==='email'?await sendEmail(userId,kind,eventKey,p):channel==='whatsapp'?await sendWhatsapp(kind,p):await native.send(userId,kind,{token:deviceToken,payload:nativePayload});
     }catch(error){console.warn('[ALERTAS] canal',channel,'falha',error?.statusCode||error?.name||'erro');output[channel]={sent:false,reason:'provider_error'};}
   }));
   return output;

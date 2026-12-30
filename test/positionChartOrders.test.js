@@ -254,3 +254,24 @@ test('Both Spot and positions pages include the visible percentage label',()=>{
     assert.match(page,/id="operationChartOrderPrice"[\s\S]*id="operationChartOrderPercent"/);
   }
 });
+
+test('Persisted price alert lines are separate from order lines, match the selected pair, and disappear after trigger or deletion',()=>{
+  const x=setup(),api=x.ctx.window.cpChartOrders;
+  const old={id:'a',symbol:'PEPEUSDT',direction:'above',target:.000004};
+  const other={id:'b',symbol:'BTCUSDT',direction:'below',target:50000};
+  const hit={id:'c',symbol:'PEPEUSDT',direction:'below',target:.0000037,triggeredAt:'2026-12-30T10:00:00Z'};
+  api.setPriceAlerts([old,other,hit]);
+  assert.equal(x.lines.length,1);assert.equal(x.lines[0].options.title,'ALERTA ↑');assert.equal(x.lines[0].options.price,.000004);
+  api.setPriceAlerts([old,other,hit]);assert.equal(x.lines.length,1);
+  api.setPriceAlerts([{...old,triggeredAt:'2026-12-30T10:00:00Z'},other]);assert.equal(x.lines.length,0);
+  api.setPriceAlerts([old,other]);assert.equal(x.lines.length,1);api.detach();assert.equal(x.lines.length,0);
+  api.attach({...x.attachment,symbol:'BTCUSDT'});assert.equal(x.lines.length,1);assert.equal(x.lines[0].options.title,'ALERTA ↓');
+  api.attach({...x.attachment,exchange:'okx',symbol:'PEPEUSDT'});assert.equal(x.lines.length,0);
+});
+test('Creating an alert immediately displays its saved mark and refreshes the board without placing an order',async()=>{
+  const x=setup();let reload=0;x.ctx.window.cpPriceAlerts={reload:()=>{reload++;}};
+  x.hover(.00000371);x.plus();await x.el('operationChartMenuAlert').onclick();
+  assert.equal(reload,1);assert.equal(x.lines.length,1);assert.equal(x.lines[0].options.price,.00000371);
+  assert.equal(x.lines[0].options.title,'ALERTA ↓');assert.equal(x.requests.length,1);
+  assert.equal(x.requests[0].body.target,'0.00000371');
+});

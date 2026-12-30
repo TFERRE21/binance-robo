@@ -5,20 +5,30 @@ const {accessStateSql}=require('./accessPolicy'),{ensureTrialRegistry}=require('
 const {connectionIssue}=require('./portfolioInsights');const accounts=require('./exchangeAccounts');
 const notice=require('./notificationService');
 const safe=(message,status=400)=>Object.assign(Error(message),{safe:true,status});
-let schema,busy=false,timer;
+let schema,priceBusy=false,accountBusy=false,priceTimer,accountTimer;
+const PRICE_INTERVAL_MS=15000;
 function ensure(){if(!schema)schema=db.query(`
  CREATE TABLE IF NOT EXISTS cp_price_alerts(
   id UUID PRIMARY KEY,user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,symbol TEXT NOT NULL,direction TEXT NOT NULL CHECK(direction IN ('above','below')),target NUMERIC NOT NULL CHECK(target>0),created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),checked_at TIMESTAMPTZ,last_price NUMERIC,triggered_at TIMESTAMPTZ);
+ ALTER TABLE cp_price_alerts ADD COLUMN IF NOT EXISTS delivery_started_at TIMESTAMPTZ;
  CREATE INDEX IF NOT EXISTS cp_price_alerts_due ON cp_price_alerts(checked_at) WHERE triggered_at IS NULL;
  CREATE INDEX IF NOT EXISTS cp_price_alerts_owner ON cp_price_alerts(user_id,created_at DESC);
  CREATE TABLE IF NOT EXISTS cp_api_monitor(
   user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,kind TEXT NOT NULL,account_id BIGINT NOT NULL,account_version TIMESTAMPTZ NOT NULL,
   checked_at TIMESTAMPTZ NOT NULL,status TEXT NOT NULL,issue TEXT,failures INTEGER NOT NULL DEFAULT 0,can_trade BOOLEAN,last_ok TIMESTAMPTZ,PRIMARY KEY(user_id,kind,account_id));
  `).catch(e=>{schema=null;throw e;});return schema;}
-const ruleView=r=>({id:r.id,symbol:r.symbol,direction:r.direction,target:Number(r.target),createdAt:r.created_at,checkedAt:r.checked_at,price:r.last_price==null?null:Number(r.last_price),triggeredAt:r.triggered_at});
-async function list(user){await ensure();return (await db.query('SELECT * FROM cp_price_alerts WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100',[user])).rows.map(ruleView);}
+const ruleView=r=>({id:r.id,symbol:r.symbol,direction:r.direction,target:Number(r.target),createdAt:r.created_at,checkedAt:r.checked_at,price:r.last_price==null?null:Number(r.last_price),triggeredAt:r.triggered_at,pushState:r.push_state??null,nativeState:r.native_state??null});
+async function list(user){
+ await Promise.all([ensure(),notice.ensureSchema()]);
+ const rows=(await db.query(`SELECT a.*,n.push_state,n.native_state FROM cp_price_alerts a
+ LEFT JOIN notification_inbox n ON n.user_id=a.user_id AND n.event_key='price:'||a.id::text
+ WHERE a.user_id=$1 ORDER BY a.triggered_at IS NOT NULL,a.created_at DESC LIMIT 100`,[user])).rows;
+ return rows.map(ruleView);
+}
 async function create(user,b){await ensure();const a=validateAlert(b);const p=await market.market('binance',a.symbol);if(p.quote!=='USDT')throw safe('Par Spot USDT não disponível.');const c=await db.connect();
- try{await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['price-alert:'+user]);const count=(await c.query('SELECT COUNT(*)::int AS total FROM cp_price_alerts WHERE user_id=$1',[user])).rows[0].total;if(count>=50)throw safe('Você tem 50 regras registradas. Exclua uma regra antiga antes de criar outra.');
+ try{await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['price-alert:'+user]);const existing=(await c.query('SELECT * FROM cp_price_alerts WHERE user_id=$1 AND symbol=$2 AND direction=$3 AND target=$4 AND triggered_at IS NULL LIMIT 1',[user,a.symbol,a.direction,a.target])).rows[0];
+ if(existing){await c.query('COMMIT');return ruleView(existing);}
+ const count=(await c.query('SELECT COUNT(*)::int AS total FROM cp_price_alerts WHERE user_id=$1',[user])).rows[0].total;if(count>=50)throw safe('Você tem 50 regras registradas. Exclua uma regra antiga antes de criar outra.');
  const row=(await c.query('INSERT INTO cp_price_alerts(id,user_id,symbol,direction,target) VALUES($1,$2,$3,$4,$5) RETURNING *',[crypto.randomUUID(),user,a.symbol,a.direction,a.target])).rows[0];await c.query('COMMIT');return ruleView(row);
  }catch(e){await c.query('ROLLBACK').catch(()=>{});throw e;}finally{c.release();}}
 async function remove(user,id){await ensure();if(!/^[a-f0-9-]{36}$/i.test(id))throw safe('Alerta inválido.');return (await db.query('DELETE FROM cp_price_alerts WHERE user_id=$1 AND id=$2',[user,id])).rowCount===1;}
@@ -39,17 +49,40 @@ function deliver(user,key,title,body){
  void notice.notifyUser(user,'market',title,body,{eventKey:key,tag:key}).then(r=>{if(!r)return db.query("UPDATE notification_inbox SET push_state='disabled' WHERE user_id=$1 AND event_key=$2 AND push_state='pending'",[user,key]);}).catch(()=>{});
 }
 async function evaluatePrices(q){
- const due=(await q.query(`SELECT a.* FROM cp_price_alerts a JOIN users u ON u.id=a.user_id WHERE a.triggered_at IS NULL AND ${allowed} AND (a.checked_at IS NULL OR a.checked_at<NOW()-INTERVAL '45 seconds') ORDER BY a.checked_at NULLS FIRST,a.created_at LIMIT 300`)).rows;
+ const due=(await q.query(`SELECT a.* FROM cp_price_alerts a JOIN users u ON u.id=a.user_id WHERE a.triggered_at IS NULL AND ${allowed} AND (a.checked_at IS NULL OR a.checked_at<NOW()-INTERVAL '12 seconds') ORDER BY a.checked_at NULLS FIRST,a.created_at LIMIT 300`)).rows;
  if(!due.length)return;
  const quotes=new Map((await market.catalog('binance')).map(x=>[x.id,Number(x.ticker?.last)]));
  for(const a of due){
   const price=quotes.get(a.symbol),valid=Number.isFinite(price)&&price>0;
   if(valid&&alertReached(a,price)){
-   const key='price:'+a.id,title='Preço alvo atingido · '+a.symbol,body=a.symbol+' observado em '+price+' USDT ('+(a.direction==='above'?'acima ou igual':'abaixo ou igual')+' a '+a.target+' USDT). Nenhuma ordem foi enviada.';
+   const key='price:'+a.id,title='Preço alvo atingido · '+a.symbol,body=a.symbol+' · alvo '+a.target+' USDT ('+(a.direction==='above'?'≥':'≤')+') · preço observado '+price.toLocaleString('en-US',{useGrouping:false,maximumFractionDigits:18})+' USDT. Nenhuma ordem foi enviada.';
    await q.query('BEGIN');try{const r=await q.query(`UPDATE cp_price_alerts SET triggered_at=NOW(),checked_at=NOW(),last_price=$3 WHERE id=$1 AND user_id=$2 AND triggered_at IS NULL RETURNING id`,[a.id,a.user_id,price]);
-   if(r.rowCount)await inboxEvent(q,a.user_id,key,title,body);await q.query('COMMIT');if(r.rowCount)deliver(a.user_id,key,title,body);
+   if(r.rowCount)await inboxEvent(q,a.user_id,key,title,body);await q.query('COMMIT');
    }catch(e){await q.query('ROLLBACK').catch(()=>{});throw e;}
   }else await q.query('UPDATE cp_price_alerts SET checked_at=NOW(),last_price=$3 WHERE id=$1 AND user_id=$2 AND triggered_at IS NULL',[a.id,a.user_id,valid?price:null]);
+ }
+}
+async function dispatchPrices(q){
+ // Recover only jobs that were not claimed. A crash after calling a provider is ambiguous;
+ // do not automatically issue another push for the same price alert.
+ await q.query(`UPDATE notification_inbox n SET push_state='unknown' FROM cp_price_alerts a
+ WHERE n.user_id=a.user_id AND n.event_key='price:'||a.id::text AND n.push_state='sending'
+ AND a.delivery_started_at<NOW()-INTERVAL '10 minutes'`);
+ const rows=(await q.query(`SELECT n.user_id,n.event_key,n.title,n.body,a.id
+ FROM notification_inbox n JOIN cp_price_alerts a ON n.user_id=a.user_id AND n.event_key='price:'||a.id::text
+ JOIN users u ON u.id=a.user_id WHERE n.push_state='pending' AND a.triggered_at IS NOT NULL AND ${allowed}
+ ORDER BY n.created_at LIMIT 30`)).rows;
+ for(const r of rows){
+  await q.query('BEGIN');let claimed=false;
+  try{
+   const a=await q.query('UPDATE cp_price_alerts SET delivery_started_at=NOW() WHERE user_id=$1 AND id=$2 AND delivery_started_at IS NULL RETURNING id',[r.user_id,r.id]);
+   if(a.rowCount)claimed=(await q.query("UPDATE notification_inbox SET push_state='sending' WHERE user_id=$1 AND event_key=$2 AND push_state='pending' RETURNING id",[r.user_id,r.event_key])).rowCount===1;
+   await q.query('COMMIT');
+  }catch(e){await q.query('ROLLBACK').catch(()=>{});throw e;}
+  if(!claimed)continue;
+  void notice.notifyUser(r.user_id,'market',r.title,r.body,{eventKey:r.event_key,tag:r.event_key,url:'/mercado.html#cpChartAlerts',priceAlert:true}).then(result=>{
+   if(!result)return db.query("UPDATE notification_inbox SET push_state='disabled' WHERE user_id=$1 AND event_key=$2 AND push_state='sending'",[r.user_id,r.event_key]);
+  }).catch(()=>db.query("UPDATE notification_inbox SET push_state='unknown' WHERE user_id=$1 AND event_key=$2 AND push_state='sending'",[r.user_id,r.event_key]).catch(()=>{}));
  }
 }
 async function readAccount(a){
@@ -83,12 +116,18 @@ async function evaluateAccounts(q){
  }catch(e){await q.query('ROLLBACK').catch(()=>{});throw e;}
  }
 }
-async function tick(){if(busy)return;busy=true;let q,locked=false;
- try{await ensure();await accounts.ensureSchema();await ensureTrialRegistry();await notice.ensureSchema();
+async function tickPrices(){if(priceBusy)return;priceBusy=true;let q,locked=false;
+ try{await ensure();await ensureTrialRegistry();await notice.ensureSchema();
  q=await db.connect();locked=(await q.query("SELECT pg_try_advisory_lock(hashtext('cp-proactive-alerts')) AS yes")).rows[0].yes;if(!locked)return;
  try{await evaluatePrices(q);}catch(_){console.warn('[PRICE ALERTS] consulta indisponível.');}
- try{await evaluateAccounts(q);}catch(_){console.warn('[API MONITOR] consulta indisponível.');}
- }catch(_){console.warn('[PROACTIVE] aguardando banco/configuração.');}finally{if(q){if(locked)await q.query("SELECT pg_advisory_unlock(hashtext('cp-proactive-alerts'))").catch(()=>{});q.release();}busy=false;}
+ try{await dispatchPrices(q);}catch(_){console.warn('[PRICE ALERTS] envio pendente.');}
+ }catch(_){console.warn('[PRICE ALERTS] aguardando banco/configuração.');}finally{if(q){if(locked)await q.query("SELECT pg_advisory_unlock(hashtext('cp-proactive-alerts'))").catch(()=>{});q.release();}priceBusy=false;}
 }
-function run(){if(timer)return timer;timer=setInterval(tick,60000).unref();return timer;}
+async function tickAccounts(){if(accountBusy)return;accountBusy=true;let q,locked=false;
+ try{await ensure();await accounts.ensureSchema();await ensureTrialRegistry();await notice.ensureSchema();
+ q=await db.connect();locked=(await q.query("SELECT pg_try_advisory_lock(hashtext('cp-proactive-account-monitor')) AS yes")).rows[0].yes;if(!locked)return;
+ await evaluateAccounts(q);
+ }catch(_){console.warn('[API MONITOR] consulta indisponível.');}finally{if(q){if(locked)await q.query("SELECT pg_advisory_unlock(hashtext('cp-proactive-account-monitor'))").catch(()=>{});q.release();}accountBusy=false;}
+}
+function run(){if(priceTimer)return priceTimer;priceTimer=setInterval(tickPrices,PRICE_INTERVAL_MS).unref();accountTimer=setInterval(tickAccounts,60000).unref();return priceTimer;}
 module.exports={ensure,list,create,remove,monitor,classify,run};

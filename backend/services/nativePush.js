@@ -43,7 +43,7 @@ async function accessToken(c){
   })().finally(()=>{tokenPromise=null;});
   return tokenPromise;
 }
-async function send(userId,kind,{token=null}={}){
+async function send(userId,kind,{token=null,payload=null}={}){
   const c=credentials();if(!c)return {sent:false,reason:'not_configured'};
   if(!canOperate(await getUserAccess(userId)))return {sent:false,reason:'disabled'};
   const pref=await db.query('SELECT push_enabled FROM notification_preferences WHERE user_id=$1',[userId]);
@@ -53,8 +53,10 @@ async function send(userId,kind,{token=null}={}){
   const access=await accessToken(c);let count=0;
   for(const device of devices){
     try{
-      const title=kind==='test'?'CriptoPro · Teste Android':'CriptoPro · Nova notificação';
-      const response=await fetch('https://fcm.googleapis.com/v1/projects/'+c.project_id+'/messages:send',{method:'POST',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify({message:{token:device.token,notification:{title,body:'Abra o aplicativo para consultar a central de notificações.'},android:{priority:'high',ttl:'3600s',notification:{channel_id:'criptopro_alerts',visibility:'PRIVATE'}}}}),signal:AbortSignal.timeout(15000)});
+      const details=kind==='market'&&payload&&typeof payload.title==='string'&&typeof payload.body==='string';
+      const title=details?payload.title.slice(0,180):kind==='test'?'CriptoPro · Teste Android':'CriptoPro · Nova notificação';
+      const body=details?payload.body.slice(0,400):'Abra o aplicativo para consultar a central de notificações.';
+      const response=await fetch('https://fcm.googleapis.com/v1/projects/'+c.project_id+'/messages:send',{method:'POST',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify({message:{token:device.token,notification:{title,body},android:{priority:'high',ttl:'3600s',notification:{channel_id:'criptopro_alerts',visibility:'PRIVATE'}}}}),signal:AbortSignal.timeout(15000)});
       const d=await response.json().catch(()=>({}));if(response.ok&&d.name)count++;
       else if(d.error?.details?.some(x=>x.errorCode==='UNREGISTERED')||d.error?.status==='NOT_FOUND')await db.query('DELETE FROM native_push_devices WHERE id=$1 AND user_id=$2 AND token=$3',[device.id,userId,device.token]);
     }catch(_){}

@@ -324,7 +324,7 @@ async function notifyUser(userId, type, title, body, extra = {}) {
   const itemId=await inbox.add(userId,type,payload,extra.eventKey||null).catch(error=>{console.warn("[INBOX] alerta",error.message);return null;});
   const results = await Promise.allSettled([
     sendPush(userId, payload),
-    alternate.send(userId,type,"event:"+String(itemId||require("node:crypto").randomUUID()))
+    alternate.send(userId,type,"event:"+String(itemId||require("node:crypto").randomUUID()),{nativePayload:extra.priceAlert===true?{title:payload.title,body:payload.body}:null})
   ]);
 
   const push = results[0]?.status === "fulfilled" ? (results[0].value || {}) : { sent:false, reason:"push_error" };

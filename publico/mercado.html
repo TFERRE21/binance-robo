@@ -18,11 +18,12 @@
 })();
 </script>
 <link rel="stylesheet" href="/css/spot-market.css?v=20261230-4">
-<link rel="stylesheet" href="/css/position-chart-orders.css?v=20261230-5">
+<link rel="stylesheet" href="/css/position-chart-orders.css?v=20261230-6">
 <script defer src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="/js/market-page.js?v=20261224-1"></script>
-<script defer src="/js/position-chart-orders.js?v=20261230-5"></script>
-<script defer src="/js/spot-market.js?v=20261230-5"></script>
+<script defer src="/js/position-chart-orders.js?v=20261230-6"></script>
+<script defer src="/js/price-alert-panel.js?v=20261230-6"></script>
+<script defer src="/js/spot-market.js?v=20261230-6"></script>
 </head>
 <body class="market-page">
 <header class="sm-page-header">
@@ -31,6 +32,7 @@
     <a class="sm-page-nav-active" href="/mercado.html" aria-current="page">Mercado Spot</a>
     <a href="/grid-spot.html">Grid Spot</a>
     <a href="/index.html#operationSection">Posições abertas</a>
+    <a href="#cpChartAlerts">Meus alertas</a>
     <a href="#smHistoryPanel">Minhas compras</a>
   </nav>
   <div class="sm-page-actions">
@@ -105,6 +107,14 @@
         </div>
         <div id="smAnalysis" class="sm-analysis" hidden><div class="sm-card-head"><h3 id="smAnalysisTitle">Análise técnica</h3><button class="sm-btn" type="button" id="smClearAnalysis">Limpar</button></div><p id="smAnalysisStatus" class="sm-muted" role="status"></p><div id="smAnalysisMetrics" class="sm-analysis-grid"></div><p id="smAnalysisText"></p><p class="sm-risk">Cenário hipotético, sem garantia de execução ou lucro. Não é recomendação financeira; nenhuma ordem é enviada.</p></div>
         <div class="sm-chart-foot"><span id="smChartStatus" role="status">Sem cotação</span><span>Toque ou passe o cursor no preço e use + para negociar</span></div>
+      </article>
+      <article class="cp-price-alert-panel" id="cpChartAlerts" aria-labelledby="cpChartAlertHeading">
+        <div class="cp-price-alert-head"><div><h3 id="cpChartAlertHeading">Meus alertas de preço</h3><p>Binance Spot · USDT · marcados pelo gráfico</p></div><button type="button" class="cp-price-alert-button" id="cpChartAlertRefresh">Atualizar</button></div>
+        <div class="cp-price-alert-summary"><div><span>Ativos</span><strong id="cpChartAlertActive">—</strong></div><div><span>Atingidos</span><strong id="cpChartAlertHit">—</strong></div><label>Mostrar<select id="cpChartAlertFilter"><option value="all">Todos</option><option value="active">Ativos</option><option value="hit">Atingidos</option></select></label></div>
+        <div class="cp-price-alert-device"><span id="cpChartAlertDevice" role="status">Verificando aparelho…</span><a class="cp-price-alert-button" href="/index.html#notificationsCard">Ativar / testar no celular ↗</a></div>
+        <p id="cpChartAlertStatus" class="cp-price-alert-status" role="status"></p>
+        <div id="cpChartAlertList" class="cp-price-alert-list" aria-label="Alertas de preço cadastrados"></div>
+        <p class="cp-price-alert-note">Com acesso ativo, o servidor consulta preços em ciclos de aproximadamente 15 s, sujeitos à fila e à disponibilidade. Movimentos entre consultas podem não ser detectados. Cada alerta dispara uma vez; não executa compra ou venda. Aceitação do push não confirma exibição no aparelho.</p>
       </article>
       <article class="sm-card sm-buy-card" id="smTradePanel">
         <div class="sm-card-head"><div><h3>Comprar <span id="smBuyAsset">Spot</span></h3><p id="smTradeAccount" class="sm-muted">Selecione uma conta cadastrada.</p></div><span class="sm-safe-label">Ordem real</span></div>

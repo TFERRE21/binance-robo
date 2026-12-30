@@ -50,7 +50,7 @@
     }catch(_){/* Manual input stays available when rules are unavailable. */}
   }
   let attachment=null,selected=null,draft=null,context=null,preview=null,busy=false,submitting=false,dialog=null,alertPending=false;
-  const references=new Map();
+  const references=new Map(),alertLines=new Map();let savedAlerts=[];
   const live=()=>!!attachment&&attachment.isCurrent();
   const valid=c=>!!c&&c===context&&attachment===c.chart&&live();
   const endpoint=(side,action)=>side==='BUY'?'/api/panel/spot-market/'+({options:'balances',preview:'preview',submit:'confirm'}[action]):'/api/panel/manual/order-'+action;
@@ -193,6 +193,17 @@
       updateMenu();
     }catch(e){menuStatus(e.message||'Não foi possível alterar a linha.',true);}
   }
+  function syncAlertLines(){
+    if(!live())return;
+    const enabled=exchange(attachment)==='binance'&&quote(attachment)==='USDT'&&attachment.allowAlert!==false;
+    const wanted=new Map(enabled?savedAlerts.filter(a=>!a.triggeredAt&&a.symbol===attachment.symbol&&Number.isFinite(Number(a.target))&&Number(a.target)>0&&['above','below'].includes(a.direction)).map(a=>[String(a.id),a]):[]);
+    for(const [id,line] of alertLines)if(!wanted.has(id)){try{attachment.series.removePriceLine(line);}catch(_){}alertLines.delete(id);}
+    for(const [id,a] of wanted){
+      const opts={price:Number(a.target),title:'ALERTA '+(a.direction==='above'?'↑':'↓'),color:'#9a6acd',lineStyle:2,lineWidth:1,axisLabelVisible:true};
+      try{if(alertLines.has(id))alertLines.get(id).applyOptions(opts);else alertLines.set(id,attachment.series.createPriceLine(opts));}catch(_){}
+    }
+  }
+  function setPriceAlerts(rows){savedAlerts=Array.isArray(rows)?rows:[];syncAlertLines();}
   async function createAlert(){
     if(!menuOpen()||!selected||!live()||alertPending||attachment.allowAlert===false)return;
     const distance=relativePrice();if(distance===null)return;
@@ -202,7 +213,9 @@
     try{
       const d=await chart.request('/api/panel/controls/alerts',{method:'POST',body:JSON.stringify({symbol:chart.symbol,direction,target:price})});
       if(!d?.success)throw Error(d?.message||'Não foi possível criar o alerta.');
-      if(attachment===chart&&menuOpen()&&selected?.price===price)menuStatus('Alerta de preço criado.');
+      if(d.alert?.id)setPriceAlerts([...savedAlerts.filter(a=>a.id!==d.alert.id),{symbol:chart.symbol,direction,target:price,...d.alert}]);
+      window.cpPriceAlerts?.reload?.();
+      if(attachment===chart&&menuOpen()&&selected?.price===price)menuStatus('Alerta criado e salvo em Meus alertas. Use as notificações do celular.');
     }catch(e){if(attachment===chart&&menuOpen()&&selected?.price===price)menuStatus(e.message||'Não foi possível confirmar o alerta.',true);}
     finally{alertPending=false;if(menuOpen())updateMenu();}
   }
@@ -436,12 +449,13 @@
     if(attachment){
       attachment.chart.unsubscribeClick?.(click);attachment.chart.unsubscribeCrosshairMove?.(crosshair);
       for(const line of references.values())try{attachment.series.removePriceLine(line);}catch(_){}
+      for(const line of alertLines.values())try{attachment.series.removePriceLine(line);}catch(_){}
     }
-    references.clear();clearLine();attachment=null;selected=null;closeMenu();
+    references.clear();alertLines.clear();clearLine();attachment=null;selected=null;closeMenu();
     if(dialog?.open&&!submitting)close();
   }
   function attach(c){
-    detach();attachment=c;
+    detach();attachment=c;syncAlertLines();
     c.chart.subscribeClick?.(click);c.chart.subscribeCrosshairMove?.(crosshair);
     // The most recent real price is the initial accessible target. Hover/click
     // moves it; a tap on mobile also selects a level without submitting anything.
@@ -468,7 +482,7 @@
     if(event.key==='Escape'&&menuOpen()){event.preventDefault();closeMenu(true);}
   });
   ($('operationChartTV')||$('smChart')).addEventListener('wheel',()=>{if(menuOpen())closeMenu();},{passive:true});
-  window.cpChartOrders={attach,detach,openAt,refreshPrice};
+  window.cpChartOrders={attach,detach,openAt,refreshPrice,setPriceAlerts};
   // If the initial chart finished while deferred scripts loaded, bind it now.
   if(typeof bindOperationChartOrders==='function'&&typeof operationChartState!=='undefined'&&operationChartState&&typeof operationTVChart!=='undefined'&&operationTVChart)bindOperationChartOrders(operationChartState);
 })();

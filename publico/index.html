@@ -16,8 +16,9 @@
 <script defer src="/js/insights.js?v=20261228-2"></script>
 <script defer src="/js/exchange-manager.js?v=20261228-1"></script>
 <script defer src="/js/manual-spot-orders.js?v=20261225-4"></script>
-<link rel="stylesheet" href="/css/position-chart-orders.css?v=20261230-5">
-<script defer src="/js/position-chart-orders.js?v=20261230-5"></script>
+<link rel="stylesheet" href="/css/position-chart-orders.css?v=20261230-6">
+<script defer src="/js/position-chart-orders.js?v=20261230-6"></script>
+<script defer src="/js/price-alert-panel.js?v=20261230-6"></script>
 <link rel="stylesheet" href="/css/position-history.css?v=20261229-1">
 <script defer src="/js/position-history.js?v=20261229-1"></script>
 <title>CriptoPro — Automação Binance e Criptomoedas</title>
@@ -1445,6 +1446,14 @@ select.plan-locked{
       <p class="operation-chart-estimate-note" id="operationChartEstimateNote" hidden></p>
     </section>
   </div>
+      <article class="cp-price-alert-panel" id="cpChartAlerts" aria-labelledby="cpChartAlertHeading">
+        <div class="cp-price-alert-head"><div><h3 id="cpChartAlertHeading">Meus alertas de preço</h3><p>Binance Spot · USDT · marcados pelo gráfico</p></div><button type="button" class="cp-price-alert-button" id="cpChartAlertRefresh">Atualizar</button></div>
+        <div class="cp-price-alert-summary"><div><span>Ativos</span><strong id="cpChartAlertActive">—</strong></div><div><span>Atingidos</span><strong id="cpChartAlertHit">—</strong></div><label>Mostrar<select id="cpChartAlertFilter"><option value="all">Todos</option><option value="active">Ativos</option><option value="hit">Atingidos</option></select></label></div>
+        <div class="cp-price-alert-device"><span id="cpChartAlertDevice" role="status">Verificando aparelho…</span><a class="cp-price-alert-button" href="/index.html#notificationsCard">Ativar / testar no celular ↗</a></div>
+        <p id="cpChartAlertStatus" class="cp-price-alert-status" role="status"></p>
+        <div id="cpChartAlertList" class="cp-price-alert-list" aria-label="Alertas de preço cadastrados"></div>
+        <p class="cp-price-alert-note">Com acesso ativo, o servidor consulta preços em ciclos de aproximadamente 15 s, sujeitos à fila e à disponibilidade. Movimentos entre consultas podem não ser detectados. Cada alerta dispara uma vez; não executa compra ou venda. Aceitação do push não confirma exibição no aparelho.</p>
+      </article>
   <section id="positionHistory" class="position-history" aria-label="Histórico das operações nos últimos 15 dias">
     <div class="ph-head"><div><h2>Histórico de operações · 15 dias</h2><p id="phAccount">Todas as moedas identificadas da conta selecionada</p></div><button type="button" class="btn" id="phRefresh">↻ Atualizar histórico</button></div>
     <div class="ph-cards" id="phCards">

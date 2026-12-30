@@ -164,7 +164,7 @@
     window.cpChartOrders.attach({chart:state.chart,series:state.candles,accountId:c.accountId,symbol:c.symbol,base:p.base,quote:p.quote,exchange:c.exchange,exchangeName:labels[c.exchange],priceFormat:{precision,minMove:tick},
       isCurrent:()=>same(c)&&epoch===state.selectionEpoch&&state.chartKey!==''&&state.chartData.length>0,
       canTrade:(side,type)=>same(c)&&tradeReady(side,type),
-      allowAlert:c.exchange==='binance'&&p.quote==='USDT'&&!!c.accountId,
+      allowAlert:c.exchange==='binance'&&p.quote==='USDT',
       currentPrice:()=>Date.now()-state.lastSnapshot<=20000?state.quote?.last:null,
       fx:()=>p.quote==='BRL'?1:Date.now()-state.rateAt<60000?state.rates[p.quote]?.rate:null,
       request:requestPanel,refresh:async()=>{await Promise.all([loadHistory(),loadBalances(),loadSnapshot()]);}
@@ -244,7 +244,7 @@
     try{const d=await api('/pairs?'+qs({exchange:ex}));if(epoch!==state.catalogEpoch||ex!==state.exchange)return;state.pairs=d.pairs||[];updateQuotes();renderTape();renderMovers();renderRadar();if(initial){void loadAssets();void loadRates();}
       const current=state.pair&&state.pairs.find(p=>p.id===state.pair.id);
       if(current){state.pair=current;renderPairs();renderRules();}
-      else if(state.pairs.length){const first=state.pairs.find(p=>p.base==='BTC'&&p.quote==='USDT')||state.pairs[0];selectPair(first);}
+      else if(state.pairs.length){const requested=initial&&ex==='binance'?new URLSearchParams(location.search).get('symbol'):null;const first=state.pairs.find(p=>p.id===requested&&p.quote==='USDT')||state.pairs.find(p=>p.base==='BTC'&&p.quote==='USDT')||state.pairs[0];selectPair(first);}
       else{renderPairs();clearPair('Nenhum par Spot disponível.');}
     }catch(e){if(epoch!==state.catalogEpoch)return;if(!state.pairs.length)$('smPairs').replaceChildren(el('p','sm-empty',e.message));show('smTapeTime','Última consulta indisponível');$('smTapeDot').classList.remove('sm-tape-connected');notice('smAccountNotice',e.message,true);}
     finally{if(epoch===state.catalogEpoch)state.catalogBusy=false;}

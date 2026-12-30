@@ -83,16 +83,16 @@ test('market ticker scrolls three times slower while retaining pause and reduced
   assert.match(css,/prefers-reduced-motion:reduce\)\{\.sm-tape-track\.sm-tape-moving\{animation:none\}/);
 });
 
-test('select 20 verified largest eligible USDT assets BEFORE applying low threshold, never backfill with small caps or volume',()=>{
-  const x=setup(),large=Array.from({length:25},(_,i)=>lowPair('COIN'+i,i<3?'103':'100','100'));
+test('select 30 verified largest eligible USDT assets BEFORE applying low threshold, never backfill with small caps or volume',()=>{
+  const x=setup(),large=Array.from({length:35},(_,i)=>lowPair('COIN'+i,i<3?'103':'100','100'));
   const excluded=['USDT','USDC','U','BFUSD','EURI','TUSD','WBTC','STETH','NEWUSD'].map(id=>lowPair(id,'100','100'));
   const noMeta=lowPair('UNKNOWN','100','100','USDT','999999999999');
   const wrongQuote=lowPair('EURPAIR','100','100','EUR');
   const pairs=[...excluded,wrongQuote,...large,noMeta];ranked(x,pairs.slice(0,-1));
-  assert.deepEqual(Array.from(x.a.topNearLowPairs(pairs),p=>p.id),large.slice(0,20).map(p=>p.id));
+  assert.deepEqual(Array.from(x.a.topNearLowPairs(pairs),p=>p.id),large.slice(0,30).map(p=>p.id));
   const rows=x.a.nearLowRows(pairs);
-  assert.equal(rows.length,17);assert.ok(rows.every(r=>large.slice(3,20).some(p=>p.id===r.p.id)));
-  assert.ok(!rows.some(r=>r.p.id==='COIN20'||r.p.id==='UNKNOWN'));
+  assert.equal(rows.length,27);assert.ok(rows.every(r=>large.slice(3,30).some(p=>p.id===r.p.id)));
+  assert.ok(!rows.some(r=>r.p.id==='COIN30'||r.p.id==='UNKNOWN'));
 });
 test('ranking unavailable hides near-low list rather than silently using all coins or volume',()=>{
   const x=setup();x.s.lowCatalogAt=Date.now();x.s.pairs=[lowPair('BTC','100','100')];ranked(x,x.s.pairs);

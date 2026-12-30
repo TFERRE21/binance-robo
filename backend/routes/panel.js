@@ -1208,6 +1208,7 @@ router.get(
           spotCostMethod: spotCost?.costMethod || null,
           spotCostDifferencePct: spotCost?.differencePct || null,
           spotCostInvested: spotCost?.invested || null,
+          spotExecutionAverage: spotCost?.executionAverage || null,
           spotLastPurchase: spotCost?.lastPurchase || null,
 
           /*

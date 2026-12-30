@@ -2837,8 +2837,9 @@ async function renderOperation(assets,results,account){
             <div class="operation-live-time" data-live-time>Atualizado agora</div>
           </div>
 
-          <div class="operation-label" data-live-entry-label>${costNote?"Entrada média estimada":"Entrada média"}</div>
-          <div class="operation-value" data-live-entry>${op.averageEntry?spotPriceUSDT(op.averageEntry):"—"}</div>
+          <div class="operation-label" data-live-entry-label>${spotPositionExecutionLabel(op)}</div>
+          <div class="operation-value" data-live-entry>${spotPriceUSDT(spotPositionExecutionPrice(op))}</div>
+          <div class="operation-market-detail" data-live-unit-cost ${spotPositionUnitCostNote(op)?"":"hidden"}>${escapeHtml(spotPositionUnitCostNote(op))}</div>
           <div class="operation-market-detail" data-live-cost-note ${costNote?"":"hidden"}>${escapeHtml(costNote)}</div>
 
           <div class="operation-label" style="margin-top:8px">Quantidade</div>
@@ -3005,7 +3006,9 @@ async function updateOperationRealtime(){
       const entryEl=card.querySelector("[data-live-entry]");
       const costNote=spotPositionCostNote(op),entryLabel=card.querySelector("[data-live-entry-label]"),costNoteEl=card.querySelector("[data-live-cost-note]"),pnlLabel=card.querySelector("[data-live-pnl-label]");
       const pnlKnown=op.pnlUSDT!=null&&op.pnlPercentual!=null&&Number.isFinite(pnl)&&Number.isFinite(pnlPct);
-      if(entryLabel)entryLabel.textContent=costNote?"Entrada média estimada":"Entrada média";
+      if(entryLabel)entryLabel.textContent=spotPositionExecutionLabel(op);
+      const unitCostEl=card.querySelector("[data-live-unit-cost]");
+      if(unitCostEl){unitCostEl.textContent=spotPositionUnitCostNote(op);unitCostEl.hidden=!unitCostEl.textContent;}
       if(costNoteEl){costNoteEl.textContent=costNote;costNoteEl.hidden=!costNote;}
       if(pnlLabel)pnlLabel.textContent=costNote?"Resultado estimado se vender a mercado":"Se vender agora a mercado";
       const qtyEl=card.querySelector("[data-live-qty]");
@@ -3018,7 +3021,7 @@ async function updateOperationRealtime(){
       const timeEl=card.querySelector("[data-live-time]");
 
       if(priceEl)priceEl.textContent=spotPriceUSDT(price);
-      if(entryEl)entryEl.textContent=avg?spotPriceUSDT(avg):"—";
+      if(entryEl)entryEl.textContent=spotPriceUSDT(spotPositionExecutionPrice(op));
       if(qtyEl)qtyEl.textContent=formatNumber(qty);
       if(valueEl)valueEl.textContent=moneyUSDT(value);
       if(valueBrlEl)valueBrlEl.textContent=moneyBRL(value*usdBrl);
@@ -3257,6 +3260,21 @@ function closeSocket(sock){try{if(sock)sock.close()}catch(e){}}
 
 
 let operationPositionsAccount="";
+function spotPositionExecutionPrice(op){
+  const robot=Number(op?.robotEntryPrice),executed=Number(op?.spotExecutionAverage),basis=Number(op?.averageEntry);
+  return robot>0?robot:executed>0?executed:basis>0?basis:null;
+}
+function spotPositionExecutionLabel(op){
+  if(Number(op?.robotEntryPrice)>0)return "Entrada do robô";
+  if(Number(op?.spotExecutionAverage)>0)return op.spotCostMethod==="LATEST_BUY_MATCH"?"Preço de compra executado":"Preço médio executado";
+  return spotPositionCostNote(op)?"Custo médio estimado":"Custo médio unitário";
+}
+function spotPositionUnitCostNote(op){
+  const price=Number(op?.spotExecutionAverage),qty=Number(op?.totalQuantity),cost=Number(op?.spotCostInvested),basis=cost/qty;
+  if(!(price>0&&qty>0&&cost>0&&Number.isFinite(basis))||Math.abs(basis-price)<=Math.max(1e-18,price*1e-12))return "";
+  const digits=Math.min(18,Math.max(6,Math.ceil(-Math.log10(basis))+5));
+  return "Custo unitário c/ taxas: ≈ "+basis.toLocaleString("en-US",{useGrouping:false,maximumFractionDigits:digits})+" USDT. O P/L usa o custo e saldo líquido.";
+}
 function spotPositionCostNote(op){
   if(op?.spotCostMethod==="LATEST_BUY_MATCH")return "Custo estimado pela última compra: quantidade líquida igual ao saldo, histórico completo não conciliado.";
   if(op?.spotCostMethod==="RECENT_CYCLE")return "Custo estimado pelo ciclo recente conciliado; histórico anterior incompleto.";
@@ -3353,7 +3371,7 @@ function operationChartNumber(value){
   const n=Number(value);return Number.isFinite(n)?n:null;
 }
 function operationChartFinancials(op,price){
-  const entry=operationChartNumber(op?.robotEntryPrice)>0?Number(op.robotEntryPrice):operationChartNumber(op?.averageEntry);
+  const entry=spotPositionExecutionPrice(op);
   const qty=operationChartNumber(op?.totalQuantity),mark=operationChartNumber(price);
   const value=qty>0&&mark>0?qty*mark:null;
   const sharedCost=operationChartNumber(op?.spotCostInvested);
@@ -3361,8 +3379,9 @@ function operationChartFinancials(op,price){
   const pnl=cost>0&&value!==null?value-cost:null;
   const roi=pnl!==null?100*pnl/cost:null;
   const toEntry=entry>0&&mark>0?100*(entry/mark-1):null;
+  const priceChange=entry>0&&mark>0?100*(mark/entry-1):null;
   const clean=n=>Number.isFinite(n)?n:null;
-  return {entry:entry>0?entry:null,qty:qty>0?qty:null,value:clean(value),cost:clean(cost),pnl:clean(pnl),roi:clean(roi),toEntry:clean(toEntry)};
+  return {entry:entry>0?entry:null,qty:qty>0?qty:null,value:clean(value),cost:clean(cost),pnl:clean(pnl),roi:clean(roi),toEntry:clean(toEntry),priceChange:clean(priceChange)};
 }
 function operationChartSale(op,price,f){
   if(!(price>0))return null;
@@ -3378,8 +3397,9 @@ function operationChartSale(op,price,f){
   const original=operationChartNumber(o.origQty),executed=operationChartNumber(o.executedQty);
   const remaining=original>0&&executed!==null&&executed>=0&&executed<original?original-executed:null;
   const validQty=remaining>0&&f.qty>0&&remaining<=f.qty*(1+1e-9);
-  const pnl=validQty&&f.entry>0?(limit-f.entry)*remaining:null;
-  const roi=validQty&&f.entry>0?100*(limit/f.entry-1):null;
+  const basis=f.cost>0&&f.qty>0?f.cost/f.qty:null;
+  const pnl=validQty&&basis>0?(limit-basis)*remaining:null;
+  const roi=validQty&&basis>0?100*(limit/basis-1):null;
   return {limit,distance,pnl:Number.isFinite(pnl)?pnl:null,roi:Number.isFinite(roi)?roi:null,robot:o.robotTarget===true,partial:validQty&&remaining<f.qty*(1-1e-8)};
 }
 function operationChartFx(){
@@ -3427,7 +3447,7 @@ function renderOperationChartMetrics(state,price){
   operationChartText("operationMetricValueDetail",extra(f.value)+(f.cost!==null?" · Custo "+main(f.cost):""));
   const below=f.toEntry>0;
   operationChartText("operationMetricEntryLabel",below?"Para voltar à entrada":"Distância da entrada");
-  operationChartText("operationMetricEntry",operationChartPct(below?f.toEntry:f.roi),below?"pnl-negative":operationChartTone(f.roi));
+  operationChartText("operationMetricEntry",operationChartPct(below?f.toEntry:f.priceChange),below?"pnl-negative":operationChartTone(f.priceChange));
   operationChartText("operationMetricEntryDetail",f.entry!==null?"Entrada "+formatChartQuote(f.entry,state)+" USDT"+(below?" · alta necessária":""):"Custo de entrada indisponível");
   operationChartText("operationMetricOrderLabel",sale?.robot?"P/L no alvo do robô":"P/L na venda mais próxima");
   operationChartText("operationMetricOrder",sale?main(sale.pnl,true):"—",operationChartTone(sale?.pnl));
@@ -3436,7 +3456,7 @@ function renderOperationChartMetrics(state,price){
   if(note){
     const fxLabel=fx?(["binance","last-binance"].includes(usdBrlSource)?"USDT/BRL":"Referência USD/BRL")+(usdBrlSource.startsWith("last-")?" (última cotação)":"")+" "+fx.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:4}):"Câmbio BRL indisponível";
     const costNote=spotPositionCostNote(state.op);
-    note.textContent=(costNote?costNote+" ":"")+"Valores brutos estimados, antes de taxas e deslizamento. Venda: somente o lote restante ao preço limite, se executado. "+fxLabel+".";
+    note.textContent=(costNote?costNote+" ":"")+(spotPositionUnitCostNote(state.op)?spotPositionUnitCostNote(state.op)+" ":"")+"Valores brutos estimados, antes de taxas e deslizamento. Venda: somente o lote restante ao preço limite, se executado. "+fxLabel+".";
     note.hidden=false;
   }
 }
@@ -3462,9 +3482,9 @@ function setOperationPriceHeader(state,price){
 function syncOperationPriceLines(state,price){
   if(!currentOperationChart(state)||!operationTVChart?.candles)return;
   const series=operationTVChart.candles,op=state.op||{};
-  const entry=Number(op.robotEntryPrice||op.averageEntry||0);
+  const entry=spotPositionExecutionPrice(op);
   const specs=new Map();
-  if(entry>0)specs.set("entry",{price:entry,title:op.robotEntryPrice>0?"COMPRA":spotPositionCostNote(op)?"ENTRADA MÉDIA EST.":"ENTRADA MÉDIA",color:"#15966c",lineStyle:2});
+  if(entry>0)specs.set("entry",{price:entry,title:op.robotEntryPrice>0?"COMPRA":Number(op.spotExecutionAverage)>0?(op.spotCostMethod==="LATEST_BUY_MATCH"?"COMPRA EXECUTADA":"COMPRA MÉDIA EXEC."):spotPositionCostNote(op)?"ENTRADA MÉDIA EST.":"ENTRADA MÉDIA",color:"#15966c",lineStyle:2});
   if(price>0){
     const roi=operationChartFinancials(op,price).roi;
     specs.set("current",{price,title:"ATUAL"+(roi===null?"":" "+operationChartPct(roi)),color:"#d6a31c",lineStyle:0});
@@ -4865,16 +4885,16 @@ async function loadDetailedChart(asset){
     op.sellOrders=Array.isArray(tradeInfo.sellOrders)?tradeInfo.sellOrders:[];
     drawDetailedChart(candles,op,interval,symbol);
 
-    const avg=Number(op.averageEntry||0), current=Number(op.currentPrice||0);
+    const avg=spotPositionExecutionPrice(op)||0, current=Number(op.currentPrice||0);
     const diff=avg>0?((current/avg)-1)*100:0;
     const sellOrders=op.sellOrders.filter(o=>Number(o.price)>0);
     const cfg=JSON.parse(localStorage.getItem("criptopro_robot_config")||"{}");
     const stopPct=Math.abs(Number(cfg.stopLoss||2.5));
-    const stopPrice=avg>0?avg*(1-stopPct/100):0;
+    const stopPrice=Number(op.averageEntry)>0?Number(op.averageEntry)*(1-stopPct/100):0;
 
     document.getElementById("chartDetailsInfo").innerHTML=`
       <div class="report-summary">
-        <div class="report-box"><span>${spotPositionCostNote(op)?"Compra média estimada":"Compra média"}</span><strong>${avg?moneyUSDT(avg):"—"}</strong></div>
+        <div class="report-box"><span>${spotPositionExecutionLabel(op)}</span><strong>${avg?spotPriceUSDT(avg):"—"}</strong></div>
         <div class="report-box"><span>Preço atual</span><strong>${moneyUSDT(current)}</strong></div>
         <div class="report-box"><span>Diferença compra → atual</span><strong class="${diff>=0?"pnl-positive":"pnl-negative"}">${percent(diff)}</strong></div>
         <div class="report-box"><span>${spotPositionCostNote(op)?"P/L estimado":"P/L"}</span><strong class="${op.pnlUSDT==null?"pnl-neutral":Number(op.pnlUSDT)>=0?"pnl-positive":"pnl-negative"}">${op.pnlUSDT==null?"—":moneyUSDT(Number(op.pnlUSDT))}</strong></div>
@@ -4883,6 +4903,7 @@ async function loadDetailedChart(asset){
       </div>
       <div class="security">
         ${spotPositionCostNote(op)?escapeHtml(spotPositionCostNote(op))+"<br>":""}
+        ${spotPositionUnitCostNote(op)?escapeHtml(spotPositionUnitCostNote(op))+"<br>":""}
         ${sellOrders.length?`📍 Ordem de venda: ${sellOrders.map((o,i)=>`<strong>VENDA ${i+1}</strong> ${moneyUSDT(o.price)}`).join(" · ")}`:"ℹ️ Nenhuma ordem de venda aberta foi encontrada para este ativo."}
         ${stopPrice?`<br>🛑 Stop Loss: ${moneyUSDT(stopPrice)} (${stopPct.toFixed(2)}%)`:""}
       </div>`;
@@ -4899,10 +4920,10 @@ function drawDetailedChart(data,op,interval,symbol){
   detailTVChart=makeTVChart("detailChartTV",document.getElementById("detailChartTV")?.clientHeight||500);
   detailTVChart.candles.setData(data.map(d=>({time:Math.floor(d.time/1000),open:d.open,high:d.high,low:d.low,close:d.close})));
   detailTVChart.volume.setData(data.map(d=>({time:Math.floor(d.time/1000),value:Number(d.volume||0)})));
-  const avg=Number(op.averageEntry||0), current=Number(op.currentPrice||0);
+  const avg=spotPositionExecutionPrice(op)||0, current=Number(op.currentPrice||0);
   const cfg=JSON.parse(localStorage.getItem("criptopro_robot_config")||"{}");
   const stopPct=Math.abs(Number(cfg.stopLoss||2.5));
-  const stopPrice=avg>0?avg*(1-stopPct/100):0;
+  const stopPrice=Number(op.averageEntry)>0?Number(op.averageEntry)*(1-stopPct/100):0;
   const sellOrders=(op.sellOrders||[]).filter(o=>Number(o.price)>0);
 
   const priceLines=[];
@@ -4914,7 +4935,7 @@ function drawDetailedChart(data,op,interval,symbol){
     });
     priceLines.push(line);
   }
-  addLine(avg,spotPositionCostNote(op)?"COMPRA MÉDIA EST.":"COMPRA MÉDIA","#35d394",2);
+  addLine(avg,Number(op.spotExecutionAverage)>0?"COMPRA EXECUTADA":spotPositionCostNote(op)?"COMPRA MÉDIA EST.":"COMPRA MÉDIA","#35d394",2);
   sellOrders.forEach((o,i)=>addLine(Number(o.price),`VENDA ${i+1}`,"#ffb84d",2));
   addLine(stopPrice,`STOP LOSS -${stopPct.toFixed(2)}%`,"#ea3943",2);
   addLine(current,`ATUAL ${avg?((current/avg-1)*100).toFixed(2):"0.00"}%`,"#f0b90b",0);

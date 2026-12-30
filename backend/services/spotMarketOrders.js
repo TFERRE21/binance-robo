@@ -67,17 +67,24 @@ function normalizeStatus(ex,d,id,symbol){
   const value=x=>x!==null&&x!==undefined&&x!==''&&Number.isFinite(Number(x))&&Number(x)>=0?String(x):null;
   return {orderId:String(oid),state,filled:value(filled),spent:value(spent)};
 }
+// The exchange-reported cumulative quote and gross executed quantity give
+// the actual weighted execution price, never the requested limit or the
+// fee-adjusted cost per net coin.
+function executionAverageFromTotals(filled,spent){
+  try{const qty=positive(filled,'Quantidade executada'),value=positive(spent,'Valor executado'),avg=value*SCALE/qty;return avg>0n?text(avg):null;}
+  catch(_){return null;}
+}
 // Shared read-only cost basis for Mercado Spot and Posições abertas.
 // Use real executions and exact decimal arithmetic. The legacy position view
 // allowed a difference of at most 1%; expose that estimate explicitly instead
 // of silently treating the discrepant quantity as a fully reconciled balance.
 function normalizeBinancePosition(m,balance,raw){
   const free=decimal(balance.free,'Saldo livre'),locked=decimal(balance.locked,'Saldo bloqueado'),total=free+locked;
-  const position={free:text(free),locked:text(locked),quantity:text(total),averageEntry:null,invested:null,thirdAssetFees:false,historyLimited:false,costStatus:total===0n?'EMPTY':'UNAVAILABLE'};
+  const position={free:text(free),locked:text(locked),quantity:text(total),averageEntry:null,executionAverage:null,invested:null,thirdAssetFees:false,historyLimited:false,costStatus:total===0n?'EMPTY':'UNAVAILABLE'};
   if(total===0n)return position;
   if(!Array.isArray(raw)||!raw.length)return position;
   position.historyLimited=raw.length>=1000;
-  let qty=0n,cost=0n,thirdAssetFees=false,priorCycleIncomplete=false;
+  let qty=0n,cost=0n,executionGross=0n,executionNotional=0n,thirdAssetFees=false,priorCycleIncomplete=false;
   try{
     const seen=new Set();
     const trades=raw.map(t=>{
@@ -86,13 +93,17 @@ function normalizeBinancePosition(m,balance,raw){
       const canonical=BigInt(id).toString();
       if(seen.has(canonical))throw Error('duplicate trade');seen.add(canonical);
       const orderId=typeof t.orderId==='string'?t.orderId:Number.isSafeInteger(t.orderId)?String(t.orderId):'';
-      return {id:BigInt(id),orderId:/^\d{1,30}$/.test(orderId)?orderId:null,time:t.time,buyer:t.isBuyer,qty:positive(t.qty,'Quantidade executada'),quote:positive(t.quoteQty,'Valor executado'),fee:decimal(t.commission,'Taxa'),feeAsset:t.commissionAsset};
+      const qty=positive(t.qty,'Quantidade executada'),quote=positive(t.quoteQty,'Valor executado');
+      // A reported fill price is exact, including when quoteQty is rounded.
+      // The actual quote/quantity ratio is a fallback for older trade records.
+      const executionNotional=t.price!=null?positive(t.price,'Preço executado')*qty:quote*SCALE;
+      return {id:BigInt(id),orderId:/^\d{1,30}$/.test(orderId)?orderId:null,time:t.time,buyer:t.isBuyer,qty,quote,executionNotional,fee:decimal(t.commission,'Taxa'),feeAsset:t.commissionAsset};
     }).sort((a,b)=>a.time-b.time||(a.id<b.id?-1:a.id>b.id?1:0));
     for(const t of trades){
       const baseFee=t.feeAsset===m.base?t.fee:0n,quoteFee=t.feeAsset===m.quote?t.fee:0n;
       if(t.buyer){
         if(t.qty<=baseFee)throw Error('invalid fee');
-        qty+=t.qty-baseFee;cost+=t.quote+quoteFee;
+        qty+=t.qty-baseFee;cost+=t.quote+quoteFee;executionGross+=t.qty;executionNotional+=t.executionNotional;
         if(t.fee>0n&&t.feeAsset!==m.base&&t.feeAsset!==m.quote)thirdAssetFees=true;
       }else{
         const sold=t.qty+baseFee;
@@ -102,8 +113,15 @@ function normalizeBinancePosition(m,balance,raw){
         // agree with the actual balance before displaying a cost estimate.
         if(sold>=qty){
           if(sold>qty)priorCycleIncomplete=true;
-          qty=0n;cost=0n;thirdAssetFees=false;
-        }else{cost-=cost*sold/qty;qty-=sold;}
+          qty=0n;cost=0n;executionGross=0n;executionNotional=0n;thirdAssetFees=false;
+        }else{
+          cost-=cost*sold/qty;
+          // Remove the same fraction of the gross acquisition inventory.
+          // Keep its actual weighted fill price separate from the net cost.
+          const remainingGross=executionGross*(qty-sold)/qty;
+          executionNotional=executionGross>0n?executionNotional*remainingGross/executionGross:0n;
+          executionGross=remainingGross;qty-=sold;
+        }
       }
     }
     const difference=qty>total?qty-total:total-qty;
@@ -115,19 +133,19 @@ function normalizeBinancePosition(m,balance,raw){
     let lastPurchase=null;
     if(latest){
       const fills=latest.orderId?trades.filter(t=>t.buyer&&t.orderId===latest.orderId):[latest];
-      let received=0n,spent=0n,otherFees=false;
+      let received=0n,spent=0n,gross=0n,executionValue=0n,otherFees=false;
       for(const t of fills){
         const baseFee=t.feeAsset===m.base?t.fee:0n,quoteFee=t.feeAsset===m.quote?t.fee:0n;
         if(t.qty<=baseFee)throw Error('invalid fee');
-        received+=t.qty-baseFee;spent+=t.quote+quoteFee;
+        received+=t.qty-baseFee;spent+=t.quote+quoteFee;gross+=t.qty;executionValue+=t.executionNotional;
         if(t.fee>0n&&t.feeAsset!==m.quote&&t.feeAsset!==m.base)otherFees=true;
       }
       if(received>0n&&spent>0n){
-        lastPurchase={quantity:text(received),averageEntry:text(spent*SCALE/received),invested:text(spent),time:Math.max(...fills.map(t=>t.time)),thirdAssetFees:otherFees};
+        lastPurchase={quantity:text(received),executedQuantity:text(gross),executionAverage:text(executionValue/gross),averageEntry:text(spent*SCALE/received),invested:text(spent),time:Math.max(...fills.map(t=>t.time)),thirdAssetFees:otherFees};
         // A real order ID is necessary; no interleaved or subsequent trade.
         const completeLatestBuy=!!latest.orderId&&trades.slice(-fills.length).every(t=>t.buyer&&t.orderId===latest.orderId);
         if(difference!==0n&&completeLatestBuy&&received===total&&spent*SCALE/received>0n){
-          return {...position,averageEntry:lastPurchase.averageEntry,invested:lastPurchase.invested,thirdAssetFees:otherFees,costStatus:'ESTIMATED',costMethod:'LATEST_BUY_MATCH',reconstructedQuantity:text(received),differencePct:'0',historyDifferencePct:text(difference*100n*SCALE/total),priorCycleIncomplete};
+          return {...position,averageEntry:lastPurchase.averageEntry,executionAverage:lastPurchase.executionAverage,invested:lastPurchase.invested,thirdAssetFees:otherFees,costStatus:'ESTIMATED',costMethod:'LATEST_BUY_MATCH',reconstructedQuantity:text(received),differencePct:'0',historyDifferencePct:text(difference*100n*SCALE/total),priorCycleIncomplete};
         }
       }
     }
@@ -137,7 +155,7 @@ function normalizeBinancePosition(m,balance,raw){
       // exactly as the existing position screen did for small differences.
       const invested=difference===0n?cost:cost*total/qty;
       if(average>0n&&invested>0n){
-        const result={...position,averageEntry:text(average),invested:text(invested),thirdAssetFees,costStatus:'ESTIMATED'};
+        const result={...position,averageEntry:text(average),executionAverage:executionGross>0n?text(executionNotional/executionGross):null,invested:text(invested),thirdAssetFees,costStatus:'ESTIMATED'};
         if(priorCycleIncomplete||difference!==0n){
           result.costMethod=difference===0n?'RECENT_CYCLE':'NEAR_MATCH';
           result.reconstructedQuantity=text(qty);
@@ -313,4 +331,4 @@ function createTrader(ex,creds,{fetcher=fetch,now=()=>Date.now()}={}){
   }
   return {balances,quoteFunding,place,placeOpportunity:(v,id)=>place(v,id,true),lookup,cancel,fills,position,openBuys,openLinkedBuys,eligibleLinkedBuys,lookupLinkedBuy,cancelLinkedBuy};
 }
-module.exports={decimal,text,validateBuy,orderPayload,normalizeStatus,normalizeBinancePosition,readBinancePositionCost,normalizeLinkedBuy,linkedRef,createTrader};
+module.exports={decimal,text,validateBuy,orderPayload,normalizeStatus,executionAverageFromTotals,normalizeBinancePosition,readBinancePositionCost,normalizeLinkedBuy,linkedRef,createTrader};

@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {normalizeMarkets,normalizeTicker,normalizeCandles,normalizeBook,createMarketData}=require('../backend/services/spotMarketData');
-const {validateBuy,orderPayload,normalizeStatus,normalizeBinancePosition,readBinancePositionCost,createTrader}=require('../backend/services/spotMarketOrders');
+const {validateBuy,orderPayload,normalizeStatus,executionAverageFromTotals,normalizeBinancePosition,readBinancePositionCost,createTrader}=require('../backend/services/spotMarketOrders');
 const exs=['binance','bybit','okx','kucoin','bitget'];
 const raw={
   binance:{symbols:[{symbol:'ETHBTC',baseAsset:'ETH',quoteAsset:'BTC',status:'TRADING',isSpotTradingAllowed:true,orderTypes:['LIMIT','MARKET'],quoteOrderQtyMarketAllowed:true,quoteAssetPrecision:8,filters:[{filterType:'LOT_SIZE',stepSize:'0.001',minQty:'0.001',maxQty:'1000'},{filterType:'PRICE_FILTER',tickSize:'0.000001',minPrice:'0.000001',maxPrice:'1000'},{filterType:'MIN_NOTIONAL',minNotional:'0.0001',applyToMarket:true}]}]},
@@ -98,7 +98,7 @@ test('position weighted cost includes acquisition fees, locked quantity and redu
  const trades=[posTrade(1,true,'100','50','1','XRP'),posTrade(2,true,'101','70','2','USDT'),posTrade(3,false,'50','40')];
  // 200 XRP acquired for 122 USDT, 50 sold: 150 remaining at 0.61 USDT.
  const d=normalizeBinancePosition(posMarket,{free:'100',locked:'50'},[...trades].reverse());
- assert.deepEqual(d,{free:'100',locked:'50',quantity:'150',averageEntry:'0.61',invested:'91.5',thirdAssetFees:false,historyLimited:false,costStatus:'ESTIMATED'});
+ assert.deepEqual(d,{free:'100',locked:'50',quantity:'150',averageEntry:'0.61',executionAverage:'0.597014925373134328',invested:'91.5',thirdAssetFees:false,historyLimited:false,costStatus:'ESTIMATED'});
  const next=normalizeBinancePosition(posMarket,{free:'5',locked:'0'},[...trades,posTrade(4,false,'150','100'),posTrade(5,true,'5','4','0.01','BNB')]);
  assert.equal(next.averageEntry,'0.8');assert.equal(next.invested,'4');assert.equal(next.thirdAssetFees,true);
 });
@@ -134,7 +134,7 @@ test('recent executed XRP buy reconciles 997.5015 net units after an earlier unm
  const trades=[posTrade(1,false,'2000','1500'),posTrade(2,true,'998.5','743.38325','0.9985','XRP')];
  const d=normalizeBinancePosition(posMarket,{free:'997.5015',locked:'0'},trades);
  assert.equal(d.costStatus,'ESTIMATED');assert.equal(d.costMethod,'RECENT_CYCLE');assert.equal(d.invested,'743.38325');assert.equal(d.reconstructedQuantity,'997.5015');assert.equal(d.differencePct,'0');
- assert.ok(Math.abs(Number(d.averageEntry)-743.38325/997.5015)<1e-12);
+ assert.ok(Math.abs(Number(d.averageEntry)-743.38325/997.5015)<1e-12);assert.equal(d.executionAverage,'0.7445');
 });
 test('shared display calculation preserves position screen 1% tolerance with explicit estimate and actual quantity',()=>{
  const tr=[posTrade(1,true,'100','70')];
@@ -168,9 +168,35 @@ test('a final actual order with net units exactly matching the balance recovers 
  const old={...posTrade(1,true,'250','200'),orderId:1};
  const fills=[{...posTrade(2,true,'498.5','371.13325','0.4985','XRP'),orderId:2},{...posTrade(3,true,'500','372.25','0.5','XRP'),orderId:2}];
  const d=normalizeBinancePosition(posMarket,{free:'997.5015',locked:'0'},[old,...fills]);
- assert.equal(d.costMethod,'LATEST_BUY_MATCH');assert.equal(d.costStatus,'ESTIMATED');assert.equal(d.invested,'743.38325');assert.equal(d.reconstructedQuantity,'997.5015');assert.equal(d.differencePct,'0');assert.ok(Number(d.historyDifferencePct)>1);
+ assert.equal(d.costMethod,'LATEST_BUY_MATCH');assert.equal(d.costStatus,'ESTIMATED');assert.equal(d.executionAverage,'0.7445');assert.equal(d.invested,'743.38325');assert.equal(d.reconstructedQuantity,'997.5015');assert.equal(d.differencePct,'0');assert.ok(Number(d.historyDifferencePct)>1);
  const later=normalizeBinancePosition(posMarket,{free:'997.5015',locked:'0'},[old,...fills,posTrade(4,false,'50','40')]);
  assert.equal(later.costStatus,'UNAVAILABLE');assert.equal(later.invested,null);assert.equal(later.lastPurchase.invested,'743.38325');
  const interleaved=normalizeBinancePosition(posMarket,{free:'997.5015',locked:'0'},[old,fills[0],{...posTrade(3,true,'20','14'),orderId:3},{...fills[1],id:4,time:fills[1].time+1}]);
  assert.equal(interleaved.costStatus,'UNAVAILABLE');
+});
+
+test('real XRP execution price is not raised by base or quote fees, including after partial sales',()=>{
+ const buy={...posTrade(1,true,'998.5','743.38325','0.9985','XRP'),price:'0.74450000'};
+ const d=normalizeBinancePosition(posMarket,{free:'997.5015',locked:'0'},[buy]);
+ assert.equal(d.executionAverage,'0.7445');assert.equal(d.averageEntry,'0.745245245245245245');assert.equal(d.invested,'743.38325');
+ const partial=normalizeBinancePosition(posMarket,{free:'497.5015',locked:'0'},[buy,{...posTrade(2,false,'500','375'),price:'0.75'}]);
+ assert.equal(partial.executionAverage,'0.7445');assert.ok(Number(partial.averageEntry)>Number(partial.executionAverage));
+ const quoteFee=normalizeBinancePosition(posMarket,{free:'100',locked:'0'},[{...posTrade(1,true,'100','74.45','0.07445','USDT'),price:'0.7445'}]);
+ assert.equal(quoteFee.executionAverage,'0.7445');assert.equal(quoteFee.averageEntry,'0.7452445');assert.equal(quoteFee.invested,'74.52445');
+});
+test('multiple execution prices are weighted by gross filled quantity, not commission or requested order limit',()=>{
+ const fills=[{...posTrade(1,true,'100','74.4','0.1','XRP'),price:'0.744',orderId:10},{...posTrade(2,true,'300','223.5','0.2235','USDT'),price:'0.745',orderId:10}];
+ const d=normalizeBinancePosition(posMarket,{free:'399.9',locked:'0'},fills);
+ assert.equal(d.executionAverage,'0.74475');assert.equal(d.invested,'298.1235');assert.ok(Number(d.averageEntry)>.74475);
+ const unknown=normalizeBinancePosition(posMarket,{free:'1000',locked:'0'},fills);
+ assert.equal(unknown.executionAverage,null);assert.equal(unknown.lastPurchase.executionAverage,'0.74475');assert.equal(unknown.lastPurchase.executedQuantity,'400');
+ const rounded=normalizeBinancePosition(posMarket,{free:'3',locked:'0'},[{...posTrade(1,true,'3','0.33333333'),price:'0.111111111'}]);
+ assert.equal(rounded.executionAverage,'0.111111111');assert.equal(rounded.invested,'0.33333333');
+});
+test('orders expose actual executed weighted price from confirmed totals, never requested amount or zero fills',()=>{
+ assert.equal(executionAverageFromTotals('998.5','743.38325'),'0.7445');
+ assert.equal(executionAverageFromTotals('400','297.9'),'0.74475');
+ for(const [qty,spent] of [['0','743.38'],['998.5',null],['998.5','0'],[null,'100'],['bad','1']])assert.equal(executionAverageFromTotals(qty,spent),null);
+ const source=require('node:fs').readFileSync(require.resolve('../backend/routes/spotMarket'),'utf8');
+ assert.match(source,/executionAverage:executionAverageFromTotals\(r\.filled,r\.spent\)/);
 });

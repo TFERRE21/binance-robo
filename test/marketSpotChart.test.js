@@ -176,7 +176,7 @@ test('history displays requested per-unit limit, total, quantity requested and e
  const x=setup(()=>({ok:true,json:async()=>({success:true,orders:[o]})}));
  await x.a.loadHistory();const row=x.node('smHistory').children[0],cells=row.children;
  assert.equal(cells.length,10);assert.equal(cells[3].textContent,'0.75 USDT');assert.equal(cells[4].textContent,'743.25 USDT');assert.equal(cells[5].textContent,'991 XRP');assert.equal(cells[6].textContent,'0 XRP');
- assert.equal(cells[9].children[0].textContent,'Ver gráfico');assert.match(html,/<th>Preço da ordem \/ unidade<\/th>/);
+ assert.equal(cells[9].children[0].textContent,'Ver gráfico');assert.match(html,/<th>Preço por unidade · executado \/ solicitado<\/th>/);
 });
 
 test('24h minimum uses exchange ticker rather than candle low; shows price and distance, updates one line and scales to it',()=>{
@@ -401,11 +401,11 @@ test('Market displays a clearly labeled estimated cost, P/L and chart entry for 
  const x=setup(()=>positionResponse('7','XRPUSDT','XRP',pos)),lines=mockOrderLines(x);
  x.s.pair={id:'XRPUSDT',base:'XRP',quote:'USDT'};x.s.chartKey='binance:XRPUSDT:15m';x.s.quote={last:'0.75'};x.s.lastSnapshot=Date.now();x.node('smShowPositionEntry').checked=true;
  await x.a.loadPosition(true);
- assert.match(x.node('smPositionEntryLabel').textContent,/estimada/);
+ assert.match(x.node('smPositionEntryLabel').textContent,/Custo médio estimado/);
  assert.match(x.node('smPositionCostLabel').textContent,/estimado/);
  assert.match(x.node('smPositionPnl').textContent,/50,00 USDT/);
  assert.match(x.node('smPositionStatus').textContent,/0,05% \(limite 1%\)/);
- assert.match(lines[0].options.title,/ENTRADA MÉDIA EST\./);
+ assert.match(lines[0].options.title,/CUSTO MÉDIO EST\./);
 });
 test('Market shows last confirmed purchase as a separate reference without inventing total cost or P/L',async()=>{
  const pos={quantity:'1000',free:'1000',locked:'0',averageEntry:null,invested:null,costStatus:'UNAVAILABLE',lastPurchase:{quantity:'100',averageEntry:'0.7445',invested:'74.45'}};
@@ -418,10 +418,30 @@ test('Market shows last confirmed purchase as a separate reference without inven
 });
 
 test('Market explains a latest-buy balance match is an estimate, with actual net quantity and chart reference',async()=>{
- const pos={quantity:'997.5015',free:'997.5015',locked:'0',averageEntry:'0.745245245245245245',invested:'743.38325',costStatus:'ESTIMATED',costMethod:'LATEST_BUY_MATCH',differencePct:'0',reconstructedQuantity:'997.5015',historyDifferencePct:'25'};
+ const pos={quantity:'997.5015',free:'997.5015',locked:'0',averageEntry:'0.745245245245245245',executionAverage:'0.7445',invested:'743.38325',costStatus:'ESTIMATED',costMethod:'LATEST_BUY_MATCH',differencePct:'0',reconstructedQuantity:'997.5015',historyDifferencePct:'25'};
  const x=setup(()=>positionResponse('7','XRPUSDT','XRP',pos)),lines=mockOrderLines(x);
  x.s.pair={id:'XRPUSDT',base:'XRP',quote:'USDT'};x.s.chartKey='binance:XRPUSDT:15m';x.s.quote={last:'0.7428'};x.s.lastSnapshot=Date.now();x.node('smShowPositionEntry').checked=true;
  await x.a.loadPosition(true);
  assert.match(x.node('smPositionStatus').textContent,/última compra executada/);assert.match(x.node('smPositionStatus').textContent,/histórico completo não concilia/);
- assert.match(x.node('smPositionPnlLabel').textContent,/estimado/);assert.match(x.node('smPositionPnl').textContent,/-2,44 USDT/);assert.match(lines[0].options.title,/ENTRADA MÉDIA EST/);
+ assert.match(x.node('smPositionPnlLabel').textContent,/estimado/);assert.match(x.node('smPositionPnl').textContent,/-2,44 USDT/);assert.match(lines[0].options.title,/COMPRA EXECUTADA/);assert.equal(lines[0].options.price,.7445);assert.equal(x.node('smPositionEntry').textContent,'0.7445 USDT');assert.match(x.node('smPositionUnitCost').textContent,/0\.745245/);
+});
+
+test('XRP screenshot: actual 0.7445 execution appears on card and chart; actual net P/L still includes acquisition fee',async()=>{
+ const pos={quantity:'997.5015',free:'997.5015',locked:'0',averageEntry:'0.745245245245245245',executionAverage:'0.7445',invested:'743.38325',costStatus:'ESTIMATED',costMethod:'LATEST_BUY_MATCH',differencePct:'0',reconstructedQuantity:'997.5015'};
+ const o={id:'order1',symbol:'XRPUSDT',state:'FILLED',createdAt:'2026-12-30T16:02:11Z',orderId:'16039133146',filled:'998.5',spent:'743.38325',executionAverage:'0.7445',preview:{base:'XRP',quote:'USDT',type:'LIMIT',price:'0.7445',budget:'743.38325',quantity:'998.5'}};
+ const x=setup(url=>url.includes('/orders?')?{ok:true,json:async()=>({success:true,orders:[o]})}:positionResponse('7','XRPUSDT','XRP',pos)),lines=mockOrderLines(x);
+ x.s.pair={id:'XRPUSDT',base:'XRP',quote:'USDT'};x.s.chartKey='binance:XRPUSDT:15m';x.s.quote={last:'0.7481'};x.s.lastSnapshot=Date.now();x.node('smShowPositionEntry').checked=true;
+ await x.a.loadPosition(true);await x.a.loadHistory();
+ assert.equal(x.node('smPositionEntry').textContent,'0.7445 USDT');
+ assert.match(x.node('smPositionUnitCost').textContent,/0\.745245/);
+ assert.match(x.node('smPositionPnl').textContent,/2,85 USDT · \+0.38%/);
+ assert.equal(lines[0].options.price,.7445);
+ assert.match(lines[0].options.title,/COMPRA EXECUTADA · P\/L/);
+ const cells=x.node('smHistory').children[0].children;
+ assert.equal(cells[3].textContent,'0.7445 USDT');assert.equal(cells[4].textContent,'743.38325 USDT');
+ // Price improvement must never silently show the requested limit as the fill.
+ o.preview.price='0.75';o.preview.budget='748.875';await x.a.loadHistory();
+ const changed=x.node('smHistory').children[0].children;
+ assert.equal(changed[3].textContent,'0.7445 USDT');assert.match(changed[3].children[1].textContent,/Limite 0.75 USDT/);
+ assert.equal(changed[4].textContent,'743.38325 USDT');assert.match(changed[4].children[1].textContent,/Solicitado 748.875 USDT/);
 });

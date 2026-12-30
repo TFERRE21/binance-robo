@@ -182,3 +182,15 @@ test("Open positions graph identifies the same estimated cost reference and uses
  assert.equal(f.cost,3800.01);
  assert.match(html,/data-live-cost-note/);
 });
+
+test("Open positions use real execution entry for display and fee-adjusted invested for live and target P/L",async()=>{
+ const {ctx,els,charts}=setup(typicalFetch);
+ vm.runInContext('Object.assign(operationPositionData.get("ETHUSDT"),{averageEntry:1901,spotExecutionAverage:"1900",spotCostInvested:"1901",spotCostMethod:"LATEST_BUY_MATCH"})',ctx);
+ await ctx.loadOpenOperationChart("ETHUSDT");
+ assert.ok(charts[0].lines.some(l=>l.opts.title==="COMPRA EXECUTADA"&&l.opts.price===1900));
+ assert.match(els.get("operationChartEstimateNote").textContent,/Custo unitário c\/ taxas/);
+ const f=ctx.operationChartFinancials({totalQuantity:1,averageEntry:1901,spotExecutionAverage:"1900",spotCostInvested:"1901"},2000);
+ assert.equal(f.entry,1900);assert.equal(f.cost,1901);assert.equal(f.pnl,99);
+ const sale=ctx.operationChartSale({sellOrders:[{price:2000,origQty:1,executedQty:0,type:"LIMIT",status:"NEW"}]},1900,f);
+ assert.equal(sale.pnl,99);
+});

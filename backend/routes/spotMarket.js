@@ -5,7 +5,7 @@ const externalAccounts=require('../services/exchangeAccounts'),externalRobots=re
 const {liveAllowed}=require('../services/externalRobotPolicy');
 const {getUserAccess,canOperate}=require('../services/accessPolicy');
 const {EXCHANGES,validExchange,validSymbol,createMarketData,safe}=require('../services/spotMarketData');
-const {validateBuy,createTrader}=require('../services/spotMarketOrders');
+const {validateBuy,createTrader,executionAverageFromTotals}=require('../services/spotMarketOrders');
 const marketData=createMarketData();
 const lowWindows=require('../services/marketLowWindows');
 const scanLowWindows=lowWindows.createLowWindows(marketData),scanLowSignals=lowWindows.createNearLowSignals(marketData);
@@ -73,7 +73,7 @@ async function locked(userId,ex,accountId,fn){
   finally{if(acquired)await q.query('SELECT pg_advisory_unlock(hashtext($1))',[key]).catch(()=>{});q.release();}
 }
 function publicOrder(r){
-  return {id:r.client_id,exchange:r.exchange,accountId:String(r.account_id),accountName:r.account_name,symbol:r.symbol,preview:r.preview,state:r.state==='SENDING'?'UNKNOWN':r.state,orderId:r.order_id,filled:r.filled,spent:r.spent,createdAt:r.created_at,updatedAt:r.updated_at};
+  return {id:r.client_id,exchange:r.exchange,accountId:String(r.account_id),accountName:r.account_name,symbol:r.symbol,preview:r.preview,state:r.state==='SENDING'?'UNKNOWN':r.state,orderId:r.order_id,filled:r.filled,spent:r.spent,executionAverage:executionAverageFromTotals(r.filled,r.spent),createdAt:r.created_at,updatedAt:r.updated_at};
 }
 async function find(userId,clientId){if(!orderId(clientId))throw safe('Identificador inválido.');await ensure();const r=(await db.query('SELECT * FROM market_spot_buys WHERE user_id=$1 AND client_id=$2',[userId,clientId])).rows[0];if(!r)throw safe('Ordem não encontrada.',404);return r;}
 async function update(q,userId,clientId,v){

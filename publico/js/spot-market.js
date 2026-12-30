@@ -587,13 +587,15 @@
   }
   function numeric(v){return v!==null&&v!==undefined&&v!==''&&typeof v!=='boolean'&&Number.isFinite(Number(v))?Number(v):null;}
   function positionFinancials(position,last){
-    const qty=numeric(position?.quantity),entry=numeric(position?.averageEntry),cost=numeric(position?.invested),mark=numeric(last);
-    const known=position?.costStatus==='ESTIMATED'&&qty>0&&entry>0&&cost>0;
+    const qty=numeric(position?.quantity),basis=numeric(position?.averageEntry),executed=numeric(position?.executionAverage),cost=numeric(position?.invested),mark=numeric(last);
+    const known=position?.costStatus==='ESTIMATED'&&qty>0&&basis>0&&cost>0;
     const value=qty>0&&mark>0?qty*mark:null;
     const pnl=known&&value!==null?value-cost:null;
     const roi=pnl!==null?100*pnl/cost:null;
     const clean=n=>Number.isFinite(n)?n:null;
-    return {qty:qty>0?qty:null,entry:known?entry:null,cost:known?cost:null,value:clean(value),pnl:clean(pnl),roi:clean(roi)};
+    // Plot the real acquisition price; profit still uses actual cost and net
+    // holdings (including acquisition commissions in the base/quote asset).
+    return {qty:qty>0?qty:null,entry:known?(executed>0?executed:basis):null,hasExecution:known&&executed>0,unitCost:known?cost/qty:null,cost:known?cost:null,value:clean(value),pnl:clean(pnl),roi:clean(roi)};
   }
   function currentPosition(){
     const d=state.positionData;
@@ -611,7 +613,7 @@
     const entry=currentPositionEntry(),old=state.positionLine;
     if(!entry||old&&old.series!==state.candles)clearPositionLine();
     if(!entry)return;
-    const f=currentPositionFinancials(),d=currentPosition(),title=(d?.costMethod?'ENTRADA MÉDIA EST.':'ENTRADA MÉDIA')+(f.roi!==null?' · '+pct(f.roi):'');
+    const f=currentPositionFinancials(),d=currentPosition(),title=(f.hasExecution?(d?.costMethod==='LATEST_BUY_MATCH'?'COMPRA EXECUTADA':'COMPRA MÉDIA EXEC.'):d?.costMethod?'CUSTO MÉDIO EST.':'CUSTO MÉDIO')+(f.roi!==null?' · P/L '+pct(f.roi):'');
     const options={price:entry,color:'#15966c',lineWidth:2,lineStyle:2,axisLabelVisible:true,title};
     try{if(!state.positionLine)state.positionLine={line:state.candles.createPriceLine(options),series:state.candles,price:entry,title};
       else if(state.positionLine.price!==entry||state.positionLine.title!==title){state.positionLine.line.applyOptions(options);state.positionLine.price=entry;state.positionLine.title=title;}
@@ -635,12 +637,16 @@
     $('smPositionRefresh').disabled=!key||!!state.positionRequest;
     $('smPositionMetrics').hidden=!has;$('smPositionQuantity').hidden=!has;$('smPositionLineControl').hidden=!known;
     const approximate=known&&!!d.costMethod;
-    show('smPositionEntryLabel',approximate?'Entrada média estimada':'Entrada média');
+    show('smPositionEntryLabel',f.hasExecution?(d.costMethod==='LATEST_BUY_MATCH'?'Preço de compra executado':'Preço médio executado'):(approximate?'Custo médio estimado':'Custo médio unitário'));
+    const unitCostDiff=f.hasExecution&&f.unitCost>0&&Math.abs(f.unitCost-f.entry)>Math.max(1e-18,Math.abs(f.entry)*1e-12);
+    $('smPositionUnitCost').hidden=!unitCostDiff;
+    const costDigits=unitCostDiff?Math.min(18,Math.max(6,Math.ceil(-Math.log10(f.unitCost))+5)):6;
+    show('smPositionUnitCost',unitCostDiff?'Custo unitário c/ taxas: ≈ '+f.unitCost.toLocaleString('en-US',{useGrouping:false,maximumFractionDigits:costDigits})+' '+quote:'');
     show('smPositionCostLabel',approximate?'Capital investido estimado':'Capital investido');
     show('smPositionPnlLabel',approximate?'Resultado estimado':'Resultado em aberto');
     if(has){
       show('smPositionQuantity',fmt(d.quantity)+' '+p.base+' · Livre: '+fmt(d.free)+' · Bloqueado: '+fmt(d.locked));
-      show('smPositionEntry',known?fmt(d.averageEntry)+' '+quote:'—');showBrl('smPositionEntryBrl',f.entry,quote);
+      show('smPositionEntry',known?fmt(f.hasExecution?d.executionAverage:d.averageEntry)+' '+quote:'—');showBrl('smPositionEntryBrl',f.entry,quote);
       positionMoney('smPositionCostBrl','smPositionCost',f.cost,quote);
       positionMoney('smPositionValueBrl','smPositionValue',f.value,quote);
       const tone=color(f.pnl);
@@ -662,10 +668,11 @@
     if(has&&!known&&d.lastPurchase){
       const buy=d.lastPurchase;
       if(numeric(buy.quantity)>0&&numeric(buy.averageEntry)>0&&numeric(buy.invested)>0){
-        message+=' Última compra executada: '+fmt(buy.averageEntry)+' '+quote+' por '+p.base+' · '+fmt(buy.quantity)+' '+p.base+' · '+positionQuote(Number(buy.invested),quote)+' ('+brl(buy.invested,quote)+'). Referência da compra, não custo de toda a posição.';
+        message+=' Última compra executada: '+fmt(numeric(buy.executionAverage)>0?buy.executionAverage:buy.averageEntry)+' '+quote+' por '+p.base+' · '+fmt(buy.quantity)+' '+p.base+' · '+positionQuote(Number(buy.invested),quote)+' ('+brl(buy.invested,quote)+'). Referência da compra, não custo de toda a posição.';
       }
     }
     if(has&&d.historyError)message+=' Não foi possível validar o histórico retornado.';
+    if(unitCostDiff)message+=' Preço executado sem taxas; P/L calculado pelo capital investido e quantidade líquida, após taxas de compra em '+p.base+'/'+quote+'.';
     if(has&&f.value===null)message+=' Cotação atual indisponível.';
     if(has&&d.historyLimited)message+=' Histórico limitado às últimas 1.000 execuções.';
     if(d)message+=' Saldo consultado '+time(d.updatedAt)+'.';
@@ -780,9 +787,21 @@
     if(!c.accountId){dst.replaceChildren();const r=el('tr'),td=el('td','','Selecione uma conta.');td.colSpan=10;r.append(td);dst.append(r);return;}
     try{const d=await api('/orders?'+qs({exchange:c.exchange,accountId:c.accountId}));if(epoch!==state.historyEpoch||state.exchange!==c.exchange||state.account!==c.accountId)return;
       dst.replaceChildren();for(const o of d.orders){const r=el('tr'),p=o.preview;const market=p.type==='MARKET',price=market?p.last:p.price;
-        const vals=[new Date(o.createdAt).toLocaleString('pt-BR'),p.base+'/'+p.quote,market?'Mercado':'Limite',price==null?'—':(market?'Ref. ':'')+fmt(price)+' '+p.quote,fmt(p.budget)+' '+p.quote,p.quantity==null?'—':fmt(p.quantity)+' '+p.base+(market?' (est.)':''),o.filled==null?'—':fmt(o.filled)+' '+p.base];
-        for(const [i,v] of vals.entries()){const td=el('td',i===3||i===5?'sm-order-requested':'',v);if(i===3&&price!=null)td.append(brlNode(price,p.quote));if(i===4)td.append(brlNode(p.budget,p.quote));r.append(td);}const status=el('td');const badge=el('span','sm-order-state',statusLabels[o.state]||o.state);badge.dataset.state=o.state;status.append(badge);r.append(status,el('td','sm-order-id',o.orderId||o.id));
-        const actions=el('td');const view=el('button','sm-btn','Ver gráfico');view.type='button';view.addEventListener('click',()=>viewHistoryChart(o,c));actions.append(view);if(!['FILLED','CANCELLED','REJECTED'].includes(o.state)){const b=el('button','sm-btn','Consultar');b.type='button';b.addEventListener('click',()=>historyAction(o,'refresh',b));actions.append(b);
+        const hasExecution=numeric(o.filled)>0&&numeric(o.spent)>0&&numeric(o.executionAverage)>0;
+        const shownPrice=hasExecution?o.executionAverage:price,shownTotal=hasExecution?o.spent:p.budget;
+        const vals=[new Date(o.createdAt).toLocaleString('pt-BR'),p.base+'/'+p.quote,market?'Mercado':'Limite',shownPrice==null?'—':(!hasExecution&&market?'Ref. ':'')+fmt(shownPrice)+' '+p.quote,fmt(shownTotal)+' '+p.quote,p.quantity==null?'—':fmt(p.quantity)+' '+p.base+(market?' (est.)':''),o.filled==null?'—':fmt(o.filled)+' '+p.base];
+        for(const [i,v] of vals.entries()){
+          const td=el('td',i===3||i===5?'sm-order-requested':'',v);
+          if(i===3&&shownPrice!=null){
+            td.append(brlNode(shownPrice,p.quote));
+            td.append(el('small','sm-brl',hasExecution?'Executado'+(price!=null?' · '+(market?'Ref. ':'Limite ')+fmt(price)+' '+p.quote:''):(market?'Referência solicitada':'Limite solicitado')));
+          }
+          if(i===4){td.append(brlNode(shownTotal,p.quote));if(hasExecution)td.append(el('small','sm-brl','Executado · Solicitado '+fmt(p.budget)+' '+p.quote));else td.append(el('small','sm-brl','Valor solicitado'));}
+          r.append(td);
+        }const status=el('td');const badge=el('span','sm-order-state',statusLabels[o.state]||o.state);badge.dataset.state=o.state;status.append(badge);r.append(status,el('td','sm-order-id',o.orderId||o.id));
+        const actions=el('td');const view=el('button','sm-btn','Ver gráfico');view.type='button';view.addEventListener('click',()=>viewHistoryChart(o,c));actions.append(view);
+        if(!hasExecution&&(o.state==='FILLED'||numeric(o.filled)>0)&&['FILLED','CANCELLED'].includes(o.state)){const b=el('button','sm-btn','Consultar execução');b.type='button';b.addEventListener('click',()=>historyAction(o,'refresh',b));actions.append(b);}
+        if(!['FILLED','CANCELLED','REJECTED'].includes(o.state)){const b=el('button','sm-btn','Consultar');b.type='button';b.addEventListener('click',()=>historyAction(o,'refresh',b));actions.append(b);
           if(p.type==='LIMIT'&&['OPEN','PARTIAL','ACCEPTED'].includes(o.state)){const cancel=el('button','sm-btn sm-red','Cancelar');cancel.type='button';cancel.addEventListener('click',()=>historyAction(o,'cancel',cancel));actions.append(cancel);}}
         r.append(actions);dst.append(r);
       }

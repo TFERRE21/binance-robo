@@ -58,3 +58,23 @@ test('public market data fetches only known hosts and valid catalog pairs, parti
  await assert.rejects(()=>service.snapshot('binance','BADPAIR','15m'),/não disponível/);await assert.rejects(()=>service.snapshot('binance','ETHBTC','1x'),/Período/);
 });
 test('unknown ticker values do not get zero or green percent',()=>{const t=normalizeTicker('binance',[{symbol:'ETHBTC',lastPrice:'0.05'}]).get('ETHBTC');assert.equal(t.change,null);assert.equal(t.volume,null);});
+
+test('Binance private execution history uses signed GET only with the exact symbol and returns actual fills, not orders',async()=>{
+ const requests=[],now=1700000000000;
+ const raw=[
+   {symbol:'ETHBTC',id:11,time:now-1000,isBuyer:false,price:'0.05',qty:'1.25'},
+   {symbol:'ETHBTC',id:10,time:now-2000,isBuyer:true,price:'0.04',qty:'2'},
+   {symbol:'ETHBTC',id:10,time:now-2000,isBuyer:true,price:'0.04',qty:'2'},
+   {symbol:'BTCUSDT',id:12,time:now-1500,isBuyer:true,price:'100',qty:'1'},
+   {symbol:'ETHBTC',id:13,time:now,isBuyer:true,price:'0.04',qty:'0'},
+   {symbol:'ETHBTC',id:14,time:now,side:'BUY',price:'0.04',qty:'2'}
+ ];
+ const trader=createTrader('binance',{key:'test-key',secret:'test-secret'},{now:()=>now,fetcher:async(url,opts)=>{requests.push({url:new URL(url),opts});return {ok:true,status:200,json:async()=>raw};}});
+ const d=await trader.fills('ETHBTC');
+ assert.equal(requests.length,1);const {url,opts}=requests[0];
+ assert.equal(url.pathname,'/api/v3/myTrades');assert.equal(url.searchParams.get('symbol'),'ETHBTC');assert.equal(url.searchParams.get('limit'),'1000');
+ assert.ok(url.searchParams.get('signature'));assert.equal(opts.method,'GET');assert.equal(opts.headers['X-MBX-APIKEY'],'test-key');
+ assert.deepEqual(d.fills,[{id:'10',time:now-2000,side:'BUY',price:'0.04',quantity:'2'},{id:'11',time:now-1000,side:'SELL',price:'0.05',quantity:'1.25'}]);
+ assert.equal(d.partial,true);assert.equal(d.limited,false);assert.equal(d.updatedAt,now);
+ await assert.rejects(()=>trader.fills('ETHBTC/INVALID'),/Binance Spot/);assert.equal(requests.length,1);
+});

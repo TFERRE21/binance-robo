@@ -67,6 +67,20 @@ function normalizeStatus(ex,d,id,symbol){
   const value=x=>x!==null&&x!==undefined&&x!==''&&Number.isFinite(Number(x))&&Number(x)>=0?String(x):null;
   return {orderId:String(oid),state,filled:value(filled),spent:value(spent)};
 }
+// Binance user trades are executions, not open/accepted order records.
+function normalizeBinanceFills(raw,symbol){
+  if(!Array.isArray(raw))throw safe('Histórico de execuções inválido.',503);
+  const byId=new Map();let partial=false;
+  for(const row of raw){
+    try{
+      const id=typeof row?.id==='string'?row.id:Number.isSafeInteger(row?.id)?String(row.id):'';
+      if(row?.symbol!==symbol||!/^\d{1,30}$/.test(id)||typeof row.isBuyer!=='boolean'||!Number.isSafeInteger(row.time)||row.time<=0)throw Error();
+      positive(row.price,'Preço executado');positive(row.qty,'Quantidade executada');
+      byId.set(id,{id,time:row.time,side:row.isBuyer?'BUY':'SELL',price:String(row.price),quantity:String(row.qty)});
+    }catch(_){partial=true;}
+  }
+  return {fills:[...byId.values()].sort((a,b)=>a.time-b.time||a.id.localeCompare(b.id)),limited:raw.length>=1000,partial};
+}
 function createTrader(ex,creds,{fetcher=fetch,now=()=>Date.now()}={}){
   if(!validExchange(ex))throw safe('Corretora inválida.');
   const ext=ex==='binance'?null:createSpot(ex,creds,{fetcher,now});
@@ -121,6 +135,11 @@ function createTrader(ex,creds,{fetcher=fetch,now=()=>Date.now()}={}){
     if(ex==='kucoin')return request('/api/v1/hf/orders/client-order/'+id,'DELETE',{symbol},true);
     return request('/api/v2/spot/trade/cancel-order','POST',{symbol,clientOid:id},true);
   }
-  return {balances,place,lookup,cancel};
+  async function fills(symbol){
+    if(ex!=='binance'||typeof symbol!=='string'||!/^[A-Z0-9]{2,30}$/.test(symbol))throw safe('Histórico de execuções disponível para pares Binance Spot.');
+    const raw=await request('/api/v3/myTrades','GET',{symbol,limit:1000});
+    return {...normalizeBinanceFills(raw,symbol),updatedAt:now()};
+  }
+  return {balances,place,lookup,cancel,fills};
 }
 module.exports={decimal,text,validateBuy,orderPayload,normalizeStatus,createTrader};

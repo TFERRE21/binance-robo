@@ -95,6 +95,15 @@ router.post('/analysis',route(async(req,res)=>{
 }));
 router.get('/radar',route(async(req,res)=>{res.json({success:true,...await scanRadar(req.query.exchange)});}));
 router.get('/snapshot',route(async(req,res)=>{const {exchange,symbol,interval}=req.query;checkPair(exchange,symbol);res.json({success:true,...await marketData.snapshot(exchange,symbol,interval)});}));
+// Read-only and scoped to the authenticated owner's active account and exact pair.
+router.get('/fills',route(async(req,res)=>{
+  const {exchange,symbol,accountId}=req.query;checkPair(exchange,symbol);checkAccount(exchange,accountId);
+  if(exchange!=='binance')throw safe('Histórico de execuções disponível para Binance Spot.',400);
+  const a=await account(u(req),exchange,accountId);
+  await marketData.market(exchange,symbol);
+  const data=await a.trader.fills(symbol);
+  res.json({success:true,exchange,symbol,accountId,...data});
+}));
 router.get('/balances',route(async(req,res)=>{
   const {exchange,symbol,accountId}=req.query;checkPair(exchange,symbol);
   const a=await account(u(req),exchange,accountId),m=await marketData.market(exchange,symbol);

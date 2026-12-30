@@ -2,17 +2,17 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const html=fs.readFileSync(path.join(__dirname,'../publico/mercado.html'),'utf8');
 const code=fs.readFileSync(path.join(__dirname,'../publico/js/spot-market.js'),'utf8');
-const setup=()=>{
+const setup=(fetchOverride)=>{
   const els=new Map(),store=new Map(),calls=[],requests=[],navigation=[];
   const node=id=>{
     if(!els.has(id))els.set(id,{value:'',checked:false,open:false,disabled:false,dataset:{},textContent:'',children:[],style:{},querySelectorAll:()=>[],replaceChildren(...a){this.children=a;},append(...a){this.children.push(...a);},events:{},addEventListener(name,fn){this.events[name]=fn;},setAttribute(){},scrollIntoView(){navigation.push(['scroll',id]);},focus(){}});
     return els.get(id);
   };
   const win={cpChartOrders:{attach(c){calls.push(['attach',c]);this.current=c;},detach(){calls.push(['detach']);this.current=null;},openAt(side,price){calls.push(['open',side,price]);return true;}}};
-  const context=vm.createContext({document:{getElementById:node,createElement:tag=>node('generated-'+Math.random()),createDocumentFragment:()=>node('frag-'+Math.random())},localStorage:{getItem:k=>k==='token'?'test':store.get(k),setItem:(k,v)=>store.set(k,v)},window:win,URLSearchParams,AbortSignal,console,fetch:async(url,opts)=>{requests.push({url,opts});return {ok:true,json:async()=>({success:true})};}});
+  const context=vm.createContext({document:{getElementById:node,createElement:tag=>node('generated-'+Math.random()),createDocumentFragment:()=>node('frag-'+Math.random())},localStorage:{getItem:k=>k==='token'?'test':store.get(k),setItem:(k,v)=>store.set(k,v)},window:win,URLSearchParams,AbortSignal,console,fetch:async(url,opts)=>{requests.push({url,opts});return fetchOverride?fetchOverride(url,opts):{ok:true,json:async()=>({success:true})};}});
   // Expose the actual closure internals without starting its background network timers.
   const cut=code.indexOf("  $('smExchange').addEventListener");
-  assert.ok(cut>0);vm.runInContext(code.slice(0,cut)+'\nwindow.testApi={state,tradeReady,bindChartOrders,quickOrder,setView,radarSignals,requestPanel,topNearLowPairs,nearLowRows,renderNearLows,openNearLow,stubNavigation(fn){selectPair=p=>fn(p.id);renderPairs=()=>{};renderTape=()=>{};}};\n})();',context);
+  assert.ok(cut>0);vm.runInContext(code.slice(0,cut)+'\nwindow.testApi={state,tradeReady,bindChartOrders,quickOrder,setView,radarSignals,requestPanel,topNearLowPairs,nearLowRows,renderNearLows,openNearLow,fillMarkers,renderChartFills,loadChartFills,stubNavigation(fn){selectPair=p=>fn(p.id);renderPairs=()=>{};renderTape=()=>{};}};\n})();',context);
   const a=win.testApi,s=a.state;
   Object.assign(s,{account:'7',accounts:[{id:'7',exchange:'binance'}],exchanges:[{id:'binance',tradeEnabled:true}],pair:{id:'PEPEUSDT',base:'PEPE',quote:'USDT',tick:'0.00000001',limit:true,stopMarket:true},chart:{},candles:{},chartKey:'binance:PEPEUSDT:15m',chartData:[{}],lastSnapshot:Date.now(),freshChart:true,quote:{last:'0.00000382'}});
   return {a,s,calls,win,store,node,requests,navigation};
@@ -101,4 +101,31 @@ test('ranking unavailable hides near-low list rather than silently using all coi
   assert.equal(x.node('smNearLowRows').children.length,0);assert.match(x.node('smNearLowStatus').textContent,/Ranking de capitalização indisponível/);
   x.s.assetStatus='stale';x.s.assetUpdatedAt=Date.now()-1800000;x.a.renderNearLows();
   assert.equal(x.node('smNearLowRows').children.length,1);assert.match(x.node('smNearLowStatus').textContent,/Ranking anterior/);
+});
+
+const fill=(id,time,side,price='2',quantity='1')=>({id,time,side,price,quantity});
+test('actual buy and sell markers use the containing candle only, group multiple fills by side, reject gaps and remap intervals',()=>{
+ const x=setup(),candles=[{time:1000},{time:1900},{time:3700}];
+ const fills=[fill('1',1000000,'BUY','2','1'),fill('2',1001000,'BUY','4','3'),fill('3',1899999,'SELL','3','1'),fill('4',1900000,'SELL','5','1'),fill('5',3000000,'BUY'),fill('6',4600000,'SELL'),fill('7',999999,'BUY'),fill('8',1002000,'SELL','2','0')];
+ const r=x.a.fillMarkers(fills,candles,'15m');
+ assert.equal(r.visible.length,4);assert.equal(r.markers.length,3);
+ assert.deepEqual(Array.from(r.markers,m=>[m.time,m.shape,m.position]),[[1000,'arrowUp','belowBar'],[1000,'arrowDown','aboveBar'],[1900,'arrowDown','aboveBar']]);
+ assert.match(r.markers[0].text,/Compra ≈ 3.5 \(2\)/);assert.equal(r.markers[1].text,'Venda 3');
+ const short=x.a.fillMarkers(fills,[{time:1000},{time:1060}],'1m');
+ assert.equal(short.visible.length,2);assert.equal(short.markers.length,1);
+});
+test('private fills are scoped to selected account/pair; delayed previous-account response cannot paint chart',async()=>{
+ const pending=[];const x=setup((url)=>new Promise(resolve=>pending.push({url,resolve})));
+ x.node('smShowFills').checked=true;x.s.chartData=[{time:1000}];const markers=[];
+ x.s.candles.setMarkers=m=>markers.push(Array.from(m));
+ const account7=x.a.loadChartFills(true);assert.match(pending[0].url,/accountId=7/);
+ x.s.accounts.push({id:'8',exchange:'binance'});x.s.account='8';
+ const account8=x.a.loadChartFills(true);assert.match(pending[1].url,/accountId=8/);
+ const response=(accountId,side)=>({ok:true,json:async()=>({success:true,exchange:'binance',symbol:'PEPEUSDT',accountId,updatedAt:Date.now(),fills:[fill('1',1001000,side)]})});
+ pending[1].resolve(response('8','SELL'));await account8;
+ assert.equal(markers.at(-1)[0].shape,'arrowDown');assert.match(x.node('smFillStatus').textContent,/1 vendas/);
+ pending[0].resolve(response('7','BUY'));await account7;assert.equal(markers.at(-1)[0].shape,'arrowDown');
+ x.s.pair={...x.s.pair,id:'BTCUSDT'};x.a.renderChartFills();assert.equal(markers.at(-1).length,0);
+ assert.equal(x.node('smFillDetails').hidden,true);
+ assert.equal(x.requests.every(r=>r.opts.method==='GET'),true);
 });

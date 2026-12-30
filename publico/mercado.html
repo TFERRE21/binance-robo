@@ -17,13 +17,13 @@
   }catch(_){location.replace('/login.html');}
 })();
 </script>
-<link rel="stylesheet" href="/css/spot-market.css?v=20261230-6">
+<link rel="stylesheet" href="/css/spot-market.css?v=20261230-7">
 <link rel="stylesheet" href="/css/position-chart-orders.css?v=20261230-6">
 <script defer src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="/js/market-page.js?v=20261224-1"></script>
 <script defer src="/js/position-chart-orders.js?v=20261230-6"></script>
 <script defer src="/js/price-alert-panel.js?v=20261230-6"></script>
-<script defer src="/js/spot-market.js?v=20261230-8"></script>
+<script defer src="/js/spot-market.js?v=20261230-9"></script>
 </head>
 <body class="market-page">
 <header class="sm-page-header">
@@ -90,6 +90,7 @@
         </div>
         <div class="sm-chart-tools"><div id="smPeriods" class="sm-periods" aria-label="Período do gráfico"><button type="button" data-period="1m">1m</button><button type="button" data-period="3m">3m</button><button type="button" data-period="5m">5m</button><button type="button" data-period="15m" aria-pressed="true">15m</button><button type="button" data-period="30m">30m</button><button type="button" data-period="1h">1h</button><button type="button" data-period="4h">4h</button><button type="button" data-period="1d">1D</button></div><div class="sm-view-tools"><select id="smView" aria-label="Visualização do gráfico"><option value="full">Completa</option><option value="wide">Gráfico + pares</option><option value="focus">Só gráfico</option></select><button type="button" class="sm-btn" id="smFit">Ajustar zoom</button></div></div>
         <div class="sm-indicator-bar"><label><input type="checkbox" id="smMaToggle" checked> Médias móveis</label><span id="smMa7">MA7 —</span><span id="smMa25">MA25 —</span><span id="smMa99">MA99 —</span><button type="button" id="smAnalyze" class="sm-btn sm-ai-btn" disabled>✦ Analisar com IA</button></div>
+        <div class="sm-fill-tools"><label><input type="checkbox" id="smShowFills" checked> Minhas execuções</label><span class="sm-green">▲ Compra</span><span class="sm-red">▼ Venda</span><button class="sm-btn" type="button" id="smFillRefresh">Atualizar histórico</button><span class="sm-muted" id="smFillStatus" role="status">Selecione uma conta Binance.</span></div>
         <div id="smOhlc" class="sm-ohlc">Abertura — · Máxima — · Mínima — · Fechamento —</div>
         <div id="smOhlcBrl" class="sm-muted sm-ohlc">—</div><div class="sm-chart-holder" id="operationChartOrderHost"><div id="smChart"></div><div id="smChartEmpty" class="sm-chart-empty">Selecione um par para exibir candles reais.</div>
         <div id="operationChartOrderLine" class="cp-chart-order-cursor" hidden></div>
@@ -113,6 +114,7 @@
         </div>
         <div id="smAnalysis" class="sm-analysis" hidden><div class="sm-card-head"><h3 id="smAnalysisTitle">Análise técnica</h3><button class="sm-btn" type="button" id="smClearAnalysis">Limpar</button></div><p id="smAnalysisStatus" class="sm-muted" role="status"></p><div id="smAnalysisMetrics" class="sm-analysis-grid"></div><p id="smAnalysisText"></p><p class="sm-risk">Cenário hipotético, sem garantia de execução ou lucro. Não é recomendação financeira; nenhuma ordem é enviada.</p></div>
         <div class="sm-chart-foot"><span id="smChartStatus" role="status">Sem cotação</span><span>Toque ou passe o cursor no preço e use + para negociar</span></div>
+        <details class="sm-fill-details" id="smFillDetails" hidden><summary id="smFillSummary">Execuções no período do gráfico</summary><div class="sm-fill-scroll"><table><thead><tr><th>Data / hora</th><th>Tipo</th><th>Preço executado</th><th>Quantidade</th></tr></thead><tbody id="smFillRows"></tbody></table></div><small class="sm-muted">Setas no candle da execução. Múltiplas execuções do mesmo lado no mesmo candle mostram o preço médio ponderado; confira os preços individuais aqui.</small></details>
       </article>
       <article class="sm-card sm-buy-card" id="smTradePanel">
         <div class="sm-card-head"><div><h3>Comprar <span id="smBuyAsset">Spot</span></h3><p id="smTradeAccount" class="sm-muted">Selecione uma conta cadastrada.</p></div><span class="sm-safe-label">Ordem real</span></div>

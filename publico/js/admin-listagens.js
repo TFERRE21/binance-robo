@@ -77,6 +77,41 @@ function render(){
 function setMode(m){if(action||m===mode)return;mode=m;selected=null;$('actionStatus').textContent='';render();}
 $('paperMode').onclick=()=>setMode('paper');$('realMode').onclick=()=>setMode('real');$('sessions').onchange=()=>{selected=$('sessions').value;render();};
 $('paperSettings').onclick=()=>{const p=(data?.paper||[]).find(s=>s.buys&&s.sells&&s.listing.observedMs>=1800000)||(data?.paper||[])[0];if(p){apply(p.config.listing.settings);$('actionStatus').textContent='Parâmetros do teste carregados.';}};
+// Schedule data is informational; it never triggers a purchase.
+let calendarData=null,calendarBusy=false;
+const calendarLabels={scheduled:'Prevista',postponed:'Adiada',cancelled:'Cancelada',unconfirmed:'Horário a confirmar',elapsed:'Horário alcançado'};
+const calendarDate=t=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',year:'numeric'}).format(t);
+const calendarTime=t=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(t);
+function countdown(t){const ms=t-Date.now();if(ms<=0)return 'Horário previsto alcançado';const minutes=Math.ceil(ms/60000),d=Math.floor(minutes/1440),h=Math.floor(minutes%1440/60),m=minutes%60;return 'Faltam '+(d?d+'d ':'')+(h?h+'h ':'')+m+'min';}
+function calendarCard(item,first=false,stale=false){
+ const reached=item.status==='scheduled'&&item.scheduledAt<=Date.now(),st=reached?'elapsed':item.status;
+ const card=el('article','','calendar-card'+(first&&st==='scheduled'&&!stale?' next':''));
+ const top=el('div','','calendar-card-top');top.append(el('strong',item.symbol),el('span',calendarLabels[st]||'A confirmar','pill '+(st==='scheduled'&&!stale?'good':st==='cancelled'?'bad':'caution')));card.append(top);
+ const datetime=el('div','','calendar-date');
+ if(Number.isFinite(item.scheduledAt)&&item.scheduledAt>0){datetime.append(el('strong',calendarDate(item.scheduledAt)),el('span',calendarTime(item.scheduledAt)+' BRT'));card.append(datetime);
+ if(st==='scheduled'){const c=el('div',countdown(item.scheduledAt),'calendar-countdown');c.dataset.time=item.scheduledAt;card.append(c);}else card.append(el('small','Horário previsto, abertura não confirmada.','muted'));
+ }else card.append(el('div',st==='postponed'?'Nova data ainda não divulgada':st==='cancelled'?'Listagem cancelada':'Sem horário verificado','muted'));
+ card.append(el('div',item.pairs?.length?item.pairs.join(' · '):'Pares a confirmar','calendar-pairs'));
+ if(item.pairs?.length&&!item.pairs.includes(item.symbol+'/USDT'))card.append(el('div','Sem par USDT identificado no anúncio.','muted'));
+ const a=el('a','Conferir anúncio oficial ↗');if(/^https:\/\/www\.binance\.com\/en\/support\/announcement\/detail\/[a-f0-9]{32}$/i.test(item.url)){a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';a.title=item.title;card.append(a);}return card;
+}
+function renderCalendar(){
+ if(!calendarData)return;
+ const d=calendarData,stale=d.status==='stale'||d.status==='partial'||d.status==='unavailable',rows=(d.upcoming||[]),future=rows.filter(x=>x.status!=='scheduled'||x.scheduledAt>Date.now()),past=[...(d.recent||[]),...rows.filter(x=>x.status==='scheduled'&&x.scheduledAt<=Date.now()).map(x=>({...x,status:'elapsed'}))].sort((a,b)=>b.scheduledAt-a.scheduledAt);
+ $('upcomingCards').replaceChildren(...future.map((x,i)=>calendarCard(x,i===0,stale)));
+ $('recentCards').replaceChildren(...past.map(x=>calendarCard(x,false,stale)));$('calendarHistory').hidden=!past.length;$('recentCount').textContent='('+past.length+')';
+ $('calendarStatus').textContent={ok:'Atualizado',partial:'Consulta parcial',stale:'Dados anteriores',unavailable:'Indisponível'}[d.status]||'A confirmar';$('calendarStatus').className='pill '+(stale?'caution':'good');
+ const message=d.status==='unavailable'?'Não foi possível consultar a Binance agora. Nenhuma previsão foi gerada.':d.status==='stale'?'A atualização falhou. Confira os dados anteriores no anúncio oficial.':d.status==='partial'?'Alguns anúncios não puderam ser verificados. Confira a fonte oficial.':future.length?'':'Nenhuma próxima listagem Spot com horário encontrado nos anúncios consultados.';
+ $('calendarEmpty').textContent=message;$('calendarEmpty').hidden=!message;
+ $('calendarUpdated').textContent=d.updatedAt?'Última consulta: '+date(d.updatedAt)+' · atualização automática a cada 5 min':'Aguardando nova consulta.';
+}
+async function loadCalendar(){
+ if(calendarBusy||!data)return;calendarBusy=true;$('refreshCalendar').disabled=true;
+ try{calendarData=await api('/upcoming');renderCalendar();}catch(e){if(calendarData){calendarData.status='stale';renderCalendar();}else{$('calendarStatus').textContent='Indisponível';$('calendarStatus').className='pill caution';$('calendarEmpty').hidden=false;$('calendarEmpty').textContent='Não foi possível consultar a agenda. Tente atualizar.';}}
+ finally{calendarBusy=false;$('refreshCalendar').disabled=false;}
+}
+$('refreshCalendar').onclick=loadCalendar;
+setInterval(()=>{if(!document.hidden&&calendarData){const elapsed=[...document.querySelectorAll('[data-time]')].some(n=>+n.dataset.time<=Date.now());if(elapsed)renderCalendar();else document.querySelectorAll('[data-time]').forEach(n=>{n.textContent=countdown(+n.dataset.time);});}},30000);
 function refreshAccounts(){const val=$('account').value,accounts=data.accounts||[],signature=accounts.map(a=>a.id+':'+a.name).join('|');if($('account').dataset.signature!==signature){$('account').dataset.signature=signature;$('account').replaceChildren(...(accounts.length?accounts.map(a=>new Option(a.name,a.id)):[new Option('Nenhuma API ativa','')]));if(accounts.some(a=>String(a.id)===val))$('account').value=val;else accountInfo=null;}}
 async function load(){if(loading)return;loading=true;try{data=await api();fx=data.fx>0?data.fx:null;$('fx').textContent=fx?'1 USDT ≈ '+money(fx):'Câmbio USDT/BRL indisponível';$('access').hidden=true;$('app').hidden=false;refreshAccounts();scan(data.scan);sync();render();}
  catch(e){if(!data||e.status===401||e.status===403){$('app').hidden=true;$('access').hidden=false;$('access').textContent=e.message;}else $('sessionNote').textContent='Atualização indisponível. Dados anteriores mantidos.';}
@@ -96,5 +131,5 @@ $('form').onsubmit=async e=>{e.preventDefault();if(action||!$('form').reportVali
  action=true;render();$('actionStatus').textContent='Registrando monitor…';try{const d=await api('/'+m,c);selected=d.session.id;$('actionStatus').textContent='Monitor iniciado. A entrada depende de uma correção e recuperação confirmadas.';await load();}catch(e){$('actionStatus').textContent=e.message;}finally{action=false;render();}};
 $('stopSession').onclick=async()=>{const s=selectedSession(),m=mode;if(action||!active(s))return;if(m==='real'){if(prompt('Cancelar as ordens do robô? Eventuais moedas adquiridas ficarão na Binance sem a proteção cancelada. Digite ENCERRAR LISTAGENS REAL.')!=='ENCERRAR LISTAGENS REAL')return;}else if(!confirm('Encerrar este teste virtual?'))return;
  action=true;render();try{await api('/'+encodeURIComponent(s.id)+'/stop',{mode:m,confirmation:m==='real'?'ENCERRAR LISTAGENS REAL':''});await load();}catch(e){$('sessionNote').textContent=e.message;}finally{action=false;render();}};
-if(!token){$('access').textContent='Entre na sua conta administrativa para acessar o laboratório.';const a=el('a',' Acessar painel','btn');a.href='/index.html';$('access').append(a);}else{load().then(radar);setInterval(()=>{if(!document.hidden)load();},15000);setInterval(()=>{if(!document.hidden)radar();},60000);}
+if(!token){$('access').textContent='Entre na sua conta administrativa para acessar o laboratório.';const a=el('a',' Acessar painel','btn');a.href='/index.html';$('access').append(a);}else{load().then(()=>{radar();loadCalendar();});setInterval(()=>{if(!document.hidden)loadCalendar();},300000);setInterval(()=>{if(!document.hidden)load();},15000);setInterval(()=>{if(!document.hidden)radar();},60000);}
 })();

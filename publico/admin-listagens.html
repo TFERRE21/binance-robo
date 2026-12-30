@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Robô de novas listagens · CriptoPro Admin</title>
 <link rel="stylesheet" href="/css/admin-pepe.css?v=9">
-<link rel="stylesheet" href="/css/admin-listagens.css?v=1">
+<link rel="stylesheet" href="/css/admin-listagens.css?v=2">
 <link rel="icon" href="/icons/criptopro-192.png">
 </head>
 <body>
@@ -17,7 +17,14 @@
 <button class="overview-card active" id="paperMode" type="button" aria-pressed="true"><span class="overview-label"><span class="mode-dot"></span> Simulação</span><strong id="paperPnl">—</strong><small id="paperSummary">Nenhuma sessão</small></button>
 <button class="overview-card" id="realMode" type="button" aria-pressed="false"><span class="overview-label"><span class="mode-dot"></span> Operação real</span><strong id="realPnl">—</strong><small id="realSummary">Nenhuma sessão</small></button>
 </div>
-<nav class="workspace-nav listing-nav" aria-label="Atalhos"><a href="#results">Resultado</a><a href="#radar">Radar</a><a href="#configure">Configurar</a><a href="#executions">Ordens</a></nav>
+<nav class="workspace-nav listing-nav" aria-label="Atalhos"><a href="#results">Resultado</a><a href="#upcoming">Listagens</a><a href="#radar">Radar</a><a href="#configure">Configurar</a><a href="#executions">Ordens</a></nav>
+<section id="upcoming" class="panel listing-calendar">
+<div class="section-head"><div><h2>Próximas listagens Spot</h2><p>Agenda oficial Binance · horário de Brasília (UTC−3)</p></div><div class="calendar-actions"><span class="pill neutral" id="calendarStatus">Consultando</span><button type="button" class="btn compact" id="refreshCalendar">Atualizar</button></div></div>
+<div id="upcomingCards" class="calendar-grid"></div>
+<p id="calendarEmpty" class="muted calendar-empty" role="status">Consultando os anúncios oficiais…</p>
+<details id="calendarHistory" hidden><summary>Listagens com horário já alcançado <span id="recentCount"></span></summary><div id="recentCards" class="calendar-grid"></div></details>
+<div class="calendar-footer"><span id="calendarUpdated" class="muted">Aguardando consulta.</span><a href="https://www.binance.com/en/support/announcement/list/48" target="_blank" rel="noopener noreferrer">Ver anúncios oficiais ↗</a></div>
+</section>
 <div class="listing-layout">
 <div class="listing-content">
 <section id="results" class="panel"><div class="section-head"><div><h2>Minha estratégia</h2><p id="sessionState">Nenhuma sessão selecionada</p></div><button id="stopSession" class="danger compact" type="button" hidden>Encerrar</button></div>
@@ -67,5 +74,5 @@
 </div>
 <p class="warning bottom">Novas listagens podem apresentar oscilações acentuadas. O lucro protegido é um gatilho estimado; a execução pode ocorrer a um preço inferior devido à volatilidade, liquidez, taxas ou falhas de comunicação.</p>
 </div></main>
-<script src="/js/admin-listagens.js?v=1"></script>
+<script src="/js/admin-listagens.js?v=2"></script>
 </body></html>

@@ -5,6 +5,7 @@ router.use(auth,(req,res,next)=>{if(!owner.owner(user(req)))return res.status(40
 const limit=(name,count)=>security.limit('listing-lab-'+name,count,60,100);
 const wrap=fn=>async(req,res)=>{try{res.json({success:true,...await fn(req)});}catch(e){res.status(e.safe?e.status||400:503).json({success:false,message:e.safe?e.message:'Laboratório indisponível. Confira a situação antes de repetir.'});}};
 router.get('/',limit('list',30),wrap(req=>lab.list(user(req))));
+router.get('/upcoming',limit('upcoming',8),wrap(()=>require('../services/listingAnnouncements').get()));
 router.post('/radar',limit('radar',8),wrap(req=>lab.radar(user(req),req.body)));
 router.post('/paper',limit('paper',4),wrap(async req=>({session:await lab.startPaper(user(req),req.body)})));
 router.post('/real',limit('real',3),wrap(async req=>({session:await lab.startReal(user(req),req.body)})));

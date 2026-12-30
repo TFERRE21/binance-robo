@@ -159,8 +159,12 @@
     if(side==='BUY')return type==='LIMIT'&&state.pair.limit===true;
     return state.exchange==='binance'&&(type==='STOP_MARKET'?state.pair.stopMarket===true:state.pair.limit===true);
   }
+  function simulationReady(){
+    return !!(state.freshChart&&state.chartData.length&&state.pair&&Number(state.quote?.last)>0&&Date.now()-state.lastSnapshot<=20000&&!state.submitting&&!state.previewBusy&&!$('smConfirmDialog').open);
+  }
   function updateChartActions(){
     $('smQuickBuy').disabled=!tradeReady('BUY');$('smQuickSell').disabled=!tradeReady('SELL');
+    $('smSimBuy').disabled=$('smSimSell').disabled=!simulationReady();
     const message=!selectedAccount()?'Selecione uma API de negociação acima para criar ordens.':!exchangeEnabled()?'Negociação real ainda não liberada para esta corretora.':state.exchange!=='binance'?'Compras disponíveis nesta corretora. Venda pelo gráfico está habilitada na Binance.':'Compra e venda limite: escolha um preço no gráfico ou use os botões.';
     if(!state.pendingChartBuy)show('smChartTradeNotice',message);
   }
@@ -172,7 +176,7 @@
     const p=state.pair,tick=Number(p.tick),precision=Math.max(0,Math.min(18,fmt(tick).split('.')[1]?.length||0));
     if(!(tick>0))return;
     state.chartOrderKey=key;
-    window.cpChartOrders.attach({chart:state.chart,series:state.candles,accountId:c.accountId,symbol:c.symbol,base:p.base,quote:p.quote,exchange:c.exchange,exchangeName:labels[c.exchange],priceFormat:{precision,minMove:tick},
+    window.cpChartOrders.attach({chart:state.chart,series:state.candles,accountId:c.accountId,symbol:c.symbol,base:p.base,quote:p.quote,exchange:c.exchange,exchangeName:labels[c.exchange],priceFormat:{precision,minMove:tick},quantityStep:p.step,
       isCurrent:()=>same(c)&&epoch===state.selectionEpoch&&state.chartKey!==''&&state.chartData.length>0,
       canTrade:(side,type)=>same(c)&&tradeReady(side,type),
       allowAlert:c.exchange==='binance'&&p.quote==='USDT',
@@ -185,6 +189,13 @@
     bindChartOrders();
     if(!tradeReady(side)||!window.cpChartOrders?.openAt(side,state.quote?.last)){
       show('smChartTradeNotice','Não foi possível abrir a ordem. Confira a API, a cotação e se há outra ordem em revisão.');return false;
+    }
+    return true;
+  }
+  function quickSimulation(side){
+    bindChartOrders();
+    if(!simulationReady()||!window.cpChartOrders?.openSimulation?.(side,state.quote?.last)){
+      show('smChartTradeNotice','Aguarde a atualização da cotação ou feche a ordem em revisão.');return false;
     }
     return true;
   }
@@ -531,6 +542,8 @@
   $('smNearLowNext').addEventListener('click',()=>{state.lowPage++;renderNearLows();});
   $('smQuickBuy').addEventListener('click',()=>quickOrder('BUY'));
   $('smQuickSell').addEventListener('click',()=>quickOrder('SELL'));
+  $('smSimBuy').addEventListener('click',()=>quickSimulation('BUY'));
+  $('smSimSell').addEventListener('click',()=>quickSimulation('SELL'));
   $('smView').addEventListener('change',()=>setView($('smView').value));
   setView(localStorage.getItem('cp_spot_view')||'full');
   $('smFit').addEventListener('click',()=>state.chart?.timeScale().fitContent());

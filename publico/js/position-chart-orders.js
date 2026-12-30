@@ -31,10 +31,20 @@
     const [whole,fraction]=sizeText(n).split('.');
     return whole.replace(/\B(?=(\d{3})+(?!\d))/g,'.')+(fraction?','+fraction:'');
   }
+  function quantityStep(c){
+    try{const step=sizeUnits(c?.sizing?.step||c?.chart?.quantityStep);if(step>0n)return step;}catch(_){}
+    return 1n;
+  }
+  function activeSizing(c){
+    if(!c)return null;
+    if(c.mode!=='simulation')return c.sizing;
+    if(!positive(c.virtualBalance))return null;
+    return {free:decimal(c.virtualBalance),step:sizeText(quantityStep(c))};
+  }
   function sizeRules(c,price){
-    if(!c?.sizing)return null;
+    const sizing=activeSizing(c);if(!sizing)return null;
     try{
-      const r=c.sizing,step=sizeUnits(r.step),free=sizeUnits(r.free),p=sizeUnits(price);
+      const r=sizing,step=sizeUnits(r.step),free=sizeUnits(r.free),p=sizeUnits(price);
       if(step<=0n||p<=0n)return null;
       const maxQty=optionalUnits(r.maxQty),maxCost=optionalUnits(r.maxCost);
       let max=c.side==='BUY'?free*QTY_SCALE/p:free;
@@ -224,7 +234,7 @@
   }
   function showLine(c,price){
     if(!valid(c)||!positive(price))return clearLine();
-    const options={price:Number(decimal(price)),title:'PRÉVIA '+orderName(c).toUpperCase(),color:c.side==='BUY'?'#087c61':'#ad344e',lineStyle:2,lineWidth:2,axisLabelVisible:true};
+    const options={price:Number(decimal(price)),title:(c.mode==='simulation'?'SIMULAÇÃO ':'PRÉVIA ')+orderName(c).toUpperCase(),color:c.side==='BUY'?'#087c61':'#ad344e',lineStyle:2,lineWidth:2,axisLabelVisible:true};
     try{
       if(draft?.series===c.chart.series)draft.line.applyOptions(options);
       else{clearLine();draft={series:c.chart.series,line:c.chart.series.createPriceLine(options)};}
@@ -235,9 +245,11 @@
   }
   function setBusy(value){
     busy=value;updateTrigger();
-    for(const id of ['cpChartOrderReview','cpChartOrderEdit','cpChartOrderPrice','cpChartOrderQty','cpChartOrderConsent'])$(id).disabled=value;
+    for(const id of ['cpChartOrderEdit','cpChartOrderPrice','cpChartOrderQty','cpChartOrderTotal','cpChartOrderSimBalance','cpChartOrderEntry','cpChartOrderConsent','cpChartOrderSimMode'])$(id).disabled=value;
+    $('cpChartOrderRealMode').disabled=value||!context?.realReady;
+    $('cpChartOrderReview').disabled=value||context?.mode!=='real'||!context?.realReady;
     $('cpChartOrderClose').disabled=submitting;
-    $('cpChartOrderConfirm').disabled=value||!$('cpChartOrderConsent').checked;
+    $('cpChartOrderConfirm').disabled=value||context?.mode!=='real'||!context?.realReady||!$('cpChartOrderConsent').checked;
     syncQuantityControl();
   }
   function clearPreview(){
@@ -254,12 +266,19 @@
     dialog=document.createElement('dialog');dialog.id='cp-chart-order-dialog';dialog.setAttribute('aria-labelledby','cpChartOrderTitle');
     dialog.innerHTML=`<header><h2 id="cpChartOrderTitle"></h2><button type="button" id="cpChartOrderClose">Fechar</button></header>
       <div class="cp-chart-order-body">
+        <div class="cp-chart-order-mode" role="group" aria-label="Modo de negociação">
+          <button type="button" id="cpChartOrderRealMode" aria-pressed="true">Ordem real</button>
+          <button type="button" id="cpChartOrderSimMode" aria-pressed="false">Simular valores</button>
+        </div>
         <div id="cpChartOrderBalance" class="cp-chart-order-box" aria-live="polite"></div>
         <form id="cpChartOrderForm" hidden>
           <label><span id="cpChartOrderPriceLabel">Preço limite (USDT)</span><input id="cpChartOrderPrice" inputmode="decimal" autocomplete="off" required></label>
           <label><span>Quantidade (<span id="cpChartOrderAsset"></span>)</span><input id="cpChartOrderQty" inputmode="decimal" autocomplete="off" required placeholder="0"></label>
+          <label><span>Total (<span id="cpChartOrderTotalAsset"></span>)</span><input id="cpChartOrderTotal" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
+          <label id="cpChartOrderSimBalanceRow" hidden><span>Saldo virtual (<span id="cpChartOrderSimAsset"></span>) · opcional</span><input id="cpChartOrderSimBalance" inputmode="decimal" autocomplete="off" placeholder="Informe para usar os percentuais"></label>
+          <label id="cpChartOrderEntryRow" hidden><span>Preço de entrada simulado (<span id="cpChartOrderEntryAsset"></span>) · opcional</span><input id="cpChartOrderEntry" inputmode="decimal" autocomplete="off" placeholder="Para estimar ganho ou perda"></label>
           <div id="cpChartOrderSizing" class="cp-chart-order-sizing" hidden>
-            <div class="cp-chart-order-percent-head"><label for="cpChartOrderRange">Percentual do máximo negociável</label><output id="cpChartOrderPercent" for="cpChartOrderRange">0%</output></div>
+            <div class="cp-chart-order-percent-head"><label for="cpChartOrderRange"><span id="cpChartOrderPercentLabel">Percentual do máximo negociável</span></label><output id="cpChartOrderPercent" for="cpChartOrderRange">0%</output></div>
             <input id="cpChartOrderRange" class="cp-chart-order-range" type="range" min="0" max="100" step="1" value="0" aria-label="Percentual da quantidade negociável" disabled>
             <div class="cp-chart-order-portions" role="group" aria-label="Selecionar percentual">
               <button type="button" id="cpChartOrderPct0" aria-pressed="false" disabled>0%</button>
@@ -272,6 +291,7 @@
             <p id="cpChartOrderSizingNote" class="cp-chart-order-sizing-note" role="status" hidden></p>
           </div>
           <div id="cpChartOrderEstimate" class="cp-chart-order-box"></div>
+          <div id="cpChartOrderProfit" class="cp-chart-order-box" hidden></div>
           <p class="cp-chart-order-muted" id="cpChartOrderHelp"></p>
           <button type="submit" id="cpChartOrderReview" class="cp-chart-order-primary">Revisar ordem</button>
         </form>
@@ -291,13 +311,18 @@
       const id=event.target?.id;
       if(id==='cpChartOrderRange'){selectPercent(event.target.value);return;}
       if(!valid(context)||busy)return;
-      if(id==='cpChartOrderQty')context.percentSelection=null;
-      clearPreview();syncQuantityControl(id==='cpChartOrderPrice');updateEstimate();
+      if(id==='cpChartOrderQty'||id==='cpChartOrderTotal'){context.percentSelection=null;context.lastSizingInput=id==='cpChartOrderTotal'?'total':'quantity';}
+      if(id==='cpChartOrderSimBalance')context.virtualBalance=$('cpChartOrderSimBalance').value;
+      clearPreview();
+      if(context.lastSizingInput==='total'&&(id==='cpChartOrderTotal'||id==='cpChartOrderPrice'))quantityFromTotal(context);
+      syncQuantityControl(id==='cpChartOrderPrice'||id==='cpChartOrderSimBalance');updateEstimate();
       if(id==='cpChartOrderPrice')showLine(context,$('cpChartOrderPrice').value);
       message('');
     };
     for(const n of PORTIONS)$('cpChartOrderPct'+n).onclick=()=>selectPercent(n);
-    $('cpChartOrderConsent').onchange=()=>{$('cpChartOrderConfirm').disabled=busy||!$('cpChartOrderConsent').checked;};
+    $('cpChartOrderRealMode').onclick=()=>{if(valid(context)&&!busy&&!submitting&&context.realReady&&context.mode!=='real'&&permitted(context.chart,context.side,context.type))setMode(context,'real',true);};
+    $('cpChartOrderSimMode').onclick=()=>{if(valid(context)&&!busy&&!submitting&&context.mode!=='simulation')setMode(context,'simulation');};
+    $('cpChartOrderConsent').onchange=()=>{$('cpChartOrderConfirm').disabled=busy||context?.mode!=='real'||!context?.realReady||!$('cpChartOrderConsent').checked;};
     $('cpChartOrderEdit').onclick=()=>{clearPreview();$('cpChartOrderForm').hidden=false;message('');};
     $('cpChartOrderConfirm').onclick=submit;
   }
@@ -308,7 +333,8 @@
   }
   function syncQuantityControl(applyPercent=false){
     const c=context,wrap=$('cpChartOrderSizing'),range=$('cpChartOrderRange');
-    wrap.hidden=!c?.sizing;
+    const sizing=activeSizing(c);wrap.hidden=!sizing;
+    const simulated=c?.mode==='simulation';
     const rule=valid(c)?sizeRules(c,$('cpChartOrderPrice').value):null;
     const available=!!rule&&rule.max>0n;
     const enabled=available&&!busy&&!submitting;
@@ -322,12 +348,12 @@
     const input=$('cpChartOrderQty').value;
     try{amount=input?sizeUnits(input):0n;}catch(_){invalidQuantity=true;}
     if(!rule){
-      $('cpChartOrderMaximum').textContent=c?.sizing?'Informe um preço válido para calcular o máximo.':'';
+      $('cpChartOrderMaximum').textContent=sizing?'Informe um preço válido para calcular o máximo.':'';
     }else{
-      $('cpChartOrderMaximum').textContent='Máximo por ordem: '+displayQuantity(rule.max)+' '+base(c.chart);
-      if(rule.max<=0n)note='Saldo livre insuficiente para o incremento de quantidade do par.';
+      $('cpChartOrderMaximum').textContent=(simulated?'Quantidade de referência: ':'Máximo por ordem: ')+displayQuantity(rule.max)+' '+base(c.chart);
+      if(rule.max<=0n)note=simulated?'Saldo virtual abaixo do incremento de quantidade.':'Saldo livre insuficiente para o incremento de quantidade do par.';
       else if(invalidQuantity)note='Informe uma quantidade decimal válida.';
-      else if(amount>rule.max)note='Quantidade acima do máximo calculado com o saldo livre.';
+      else if(amount>rule.max)note=simulated?'Quantidade acima do saldo virtual informado.':'Quantidade acima do máximo calculado com o saldo livre.';
       else if(amount>0n&&amount%rule.step!==0n)note='A quantidade precisa respeitar o incremento de '+sizeText(rule.step)+'.';
       else if(amount>0n&&rule.minQty>0n&&amount<rule.minQty)note='Quantidade abaixo do mínimo de '+sizeText(rule.minQty)+'.';
       else if(amount>0n&&rule.minCost>0n&&amount*rule.price/QTY_SCALE<rule.minCost)note='Total estimado abaixo do mínimo de '+sizeText(rule.minCost)+' '+quote(c.chart)+'.';
@@ -346,11 +372,43 @@
     if(!valid(c)||busy||submitting||!Number.isInteger(n)||n<0||n>100)return;
     const rule=sizeRules(c,$('cpChartOrderPrice').value);
     if(!rule||rule.max<=0n)return;
-    c.percentSelection=n;clearPreview();syncQuantityControl(true);updateEstimate();message('');
+    c.percentSelection=n;c.lastSizingInput='quantity';clearPreview();syncQuantityControl(true);updateEstimate();message('');
+  }
+  function quantityFromTotal(c){
+    const total=$('cpChartOrderTotal').value,price=$('cpChartOrderPrice').value;
+    try{
+      if(!positive(price)||!positive(total)){ $('cpChartOrderQty').value='';return;}
+      const raw=sizeUnits(total)*QTY_SCALE/sizeUnits(price),step=quantityStep(c);
+      $('cpChartOrderQty').value=sizeText(raw-raw%step);
+    }catch(_){$('cpChartOrderQty').value='';}
   }
   function updateEstimate(){
-    const c=context,p=$('cpChartOrderPrice').value,q=$('cpChartOrderQty').value;
-    $('cpChartOrderEstimate').textContent=(c?.type==='STOP_MARKET'?'Total teórico no disparo: ':'Total bruto estimado: ')+(c&&positive(p)&&positive(q)?quoteAmount(Number(decimal(p))*Number(decimal(q)),c):'—');
+    const c=context,p=$('cpChartOrderPrice').value,q=$('cpChartOrderQty').value,profit=$('cpChartOrderProfit');
+    const validValues=!!c&&positive(p)&&positive(q),simulated=c?.mode==='simulation';
+    let total=null;
+    if(validValues)try{total=sizeText(sizeUnits(p)*sizeUnits(q)/QTY_SCALE);}catch(_){}
+    if(c?.lastSizingInput!=='total')$('cpChartOrderTotal').value=total??(q==='0'?'0':'');
+    $('cpChartOrderEstimate').textContent=(simulated?'Total simulado: ':c?.type==='STOP_MARKET'?'Total teórico no disparo: ':'Total bruto estimado: ')+(total!==null?quoteAmount(total,c):'—');
+    const entry=$('cpChartOrderEntry').value;
+    profit.hidden=!(simulated&&c.side==='SELL'&&validValues&&positive(entry));
+    if(!profit.hidden){
+      const entryUnits=sizeUnits(entry),delta=sizeUnits(p)-entryUnits,gain=delta*sizeUnits(q)/QTY_SCALE,pct=Number(delta)/Number(entryUnits)*100;
+      profit.textContent='Resultado bruto simulado: '+(gain<0n?'−':gain>0n?'+':'')+quoteAmount(sizeText(gain<0n?-gain:gain),c)+' · '+(pct>0?'+':'')+pct.toFixed(2).replace('.',',')+'% (sem taxas)';
+      profit.dataset.direction=gain<0n?'negative':gain>0n?'positive':'flat';
+    }else profit.textContent='';
+  }
+  function setMode(c,mode,reset=false){
+    if(!valid(c)||mode==='real'&&!c.realReady)return;
+    clearPreview();c.mode=mode;dialog.dataset.mode=mode;
+    const sim=mode==='simulation';c.percentSelection=null;
+    if(reset){c.lastSizingInput='quantity';$('cpChartOrderQty').value='';$('cpChartOrderTotal').value='';}
+    $('cpChartOrderRealMode').setAttribute('aria-pressed',String(!sim));$('cpChartOrderSimMode').setAttribute('aria-pressed',String(sim));
+    $('cpChartOrderTitle').textContent=(sim?'Simulação de '+sideName(c.side).toLowerCase():orderName(c))+' · '+pair(c.chart);
+    $('cpChartOrderSimBalanceRow').hidden=!sim;$('cpChartOrderEntryRow').hidden=!sim||c.side!=='SELL';
+    $('cpChartOrderPercentLabel').textContent=sim?'Percentual do saldo virtual':'Percentual do máximo negociável';
+    $('cpChartOrderBalance').textContent=(c.balanceText||'Dados reais de saldo não consultados.')+(sim?'\nSIMULAÇÃO · nenhuma ordem será enviada.'+(c.realReason?'\n'+c.realReason:''):'');
+    $('cpChartOrderHelp').textContent=sim?'Valores hipotéticos, sem envio de ordem. Os resultados não incluem taxas nem garantem execução.':c.type==='STOP_MARKET'?'Quando o mercado atingir o gatilho abaixo do preço atual, a Binance enviará uma venda a mercado. O preço da execução pode diferir do disparo.':'Ordem Spot limite. Se o preço for negociável agora, pode executar imediatamente. Caso contrário, permanece aberta até executar ou ser cancelada.';
+    $('cpChartOrderReview').hidden=sim;$('cpChartOrderForm').hidden=false;message('');setBusy(false);updateEstimate();showLine(c,$('cpChartOrderPrice').value);
   }
   async function call(c,action,body){
     const path=endpoint(c.side,action);
@@ -361,39 +419,49 @@
     if(!result?.success)throw new Error(result?.message||'Resposta não confirmada pela '+venue(c.chart)+'.');
     return result;
   }
-  async function open(c,price){
-    make();context=c;c.sizing=null;c.percentSelection=null;preview=null;dialog.dataset.side=c.side;
+  async function open(c,price,simulationOnly=false){
+    make();context=c;c.sizing=null;c.percentSelection=null;c.realReady=false;c.realReason='';c.balanceText='';c.virtualBalance='';c.lastSizingInput='quantity';c.mode=simulationOnly?'simulation':'real';preview=null;dialog.dataset.side=c.side;dialog.dataset.mode=c.mode;
     $('cpChartOrderTitle').textContent=orderName(c)+' · '+pair(c.chart);
     $('cpChartOrderConfirm').textContent='Confirmar '+sideName(c.side).toLowerCase()+' real';
     $('cpChartOrderAsset').textContent=base(c.chart);$('cpChartOrderVenue').textContent=venue(c.chart);
+    $('cpChartOrderTotalAsset').textContent=quote(c.chart);$('cpChartOrderSimAsset').textContent=c.side==='BUY'?quote(c.chart):base(c.chart);$('cpChartOrderEntryAsset').textContent=quote(c.chart);
     $('cpChartOrderPriceLabel').textContent=(c.type==='STOP_MARKET'?'Preço de disparo':'Preço limite')+' ('+quote(c.chart)+')';
-    $('cpChartOrderHelp').textContent=c.type==='STOP_MARKET'?'Quando o mercado atingir o gatilho abaixo do preço atual, a Binance enviará uma venda a mercado. O preço da execução pode diferir do disparo.':'Ordem Spot limite. Se o preço for negociável agora, pode executar imediatamente. Caso contrário, permanece aberta até executar ou ser cancelada.';
     $('cpChartOrderForm').hidden=true;$('cpChartOrderBalance').textContent='Consultando saldo da API selecionada…';
-    $('cpChartOrderPrice').value=price;$('cpChartOrderQty').value='';
+    $('cpChartOrderPrice').value=price;$('cpChartOrderQty').value='';$('cpChartOrderTotal').value='';$('cpChartOrderSimBalance').value='';$('cpChartOrderEntry').value='';
     clearPreview();updateEstimate();message('');setBusy(true);
     if(!dialog.open)dialog.showModal();showLine(c,price);
+    if(simulationOnly){
+      c.realReason='Abra Comprar/Vender limite para consultar o saldo e preparar uma ordem real.';
+      setMode(c,'simulation');return;
+    }
     try{
       const d=await call(c,'options');if(!valid(c))return;
       if(c.side==='BUY'){
-        if(!d.tradeEnabled)throw new Error('Negociação real indisponível para esta API.');
-        if(!d.balances||!(Number(d.balances.quote)>0))throw new Error('Saldo livre de '+quote(c.chart)+' insuficiente.');
+        if(!d.balances)throw new Error('Saldo da API indisponível.');
         c.accountName=d.accountName;
         setSizing(c,{free:d.balances.quote,step:d.rules?.step,maxQty:d.rules?.maxQty,minQty:d.rules?.minQty,maxCost:d.rules?.maxCost,minCost:d.rules?.minCost});
-        $('cpChartOrderBalance').textContent=c.accountName+' · '+venue(c.chart)+' Spot\nSaldo livre: '+quoteAmount(d.balances.quote,c);
+        c.balanceText=c.accountName+' · '+venue(c.chart)+' Spot\nSaldo livre: '+quoteAmount(d.balances.quote,c);
+        if(!d.tradeEnabled)c.realReason='Negociação real indisponível para esta API.';
+        else if(!(Number(d.balances.quote)>0))c.realReason='Saldo livre de '+quote(c.chart)+' insuficiente para compra real.';
+        else c.realReady=true;
       }else{
-        const o=d.options;if(!o?.available?.includes(c.type))throw new Error('Tipo de ordem indisponível neste par.');
-        if(o.robotRunning)throw new Error('Pare o robô antes de criar uma ordem manual.');
-        if(!(Number(o.free)>0))throw new Error('Sem saldo livre para vender; as ordens existentes não serão canceladas.');
+        const o=d.options;if(!o)throw new Error('Saldo da API indisponível.');
         c.accountName=o.accountName;
         setSizing(c,{free:o.free,step:o.step,maxQty:o.maxQty,minQty:o.minQty,maxCost:c.type==='STOP_MARKET'?o.maxMarketNotional:o.maxNotional,minCost:c.type==='STOP_MARKET'?null:o.minNotional});
-        $('cpChartOrderBalance').textContent=c.accountName+' · Binance Spot\nSaldo livre: '+o.free+' '+o.baseAsset+'\nSaldo bloqueado: '+o.locked+' '+o.baseAsset+'\nIncremento de quantidade: '+o.step;
+        c.balanceText=c.accountName+' · Binance Spot\nSaldo livre: '+o.free+' '+o.baseAsset+'\nSaldo bloqueado: '+o.locked+' '+o.baseAsset+'\nIncremento de quantidade: '+o.step;
+        if(!(Number(o.free)>0))c.realReason='Sem saldo livre para vender; as ordens existentes não serão canceladas.';
+        else if(o.robotRunning)c.realReason='Pare o robô antes de criar uma ordem real manual.';
+        else if(!o.available?.includes(c.type))c.realReason='Tipo de ordem real indisponível neste par.';
+        else c.realReady=true;
       }
-      $('cpChartOrderForm').hidden=false;
-    }catch(e){if(valid(c)){$('cpChartOrderBalance').textContent='Não foi possível preparar a ordem.';message(e.message,true);}}
+      if(c.realReady&&!permitted(c.chart,c.side,c.type)){c.realReady=false;c.realReason='Negociação real indisponível neste momento.';}
+      setMode(c,c.realReady?'real':'simulation');
+    }catch(e){if(valid(c)){c.realReady=false;c.realReason=e.message;c.balanceText='Não foi possível consultar o saldo real.';setMode(c,'simulation');}}
     finally{if(valid(c))setBusy(false);}
   }
   async function review(e){
     e.preventDefault();const c=context;if(!valid(c)||busy)return;
+    if(c.mode!=='real'||!c.realReady||!permitted(c.chart,c.side,c.type)){message('Somente simulação. Nenhuma ordem será enviada.');return;}
     const price=decimal($('cpChartOrderPrice').value),quantity=decimal($('cpChartOrderQty').value);
     if(!positive(price)||!positive(quantity)){message('Informe preço e quantidade válidos.',true);return;}
     clearPreview();message('Validando saldo e regras da '+venue(c.chart)+'…');setBusy(true);
@@ -419,7 +487,7 @@
   }
   async function submit(){
     const c=context,p=preview;
-    if(!valid(c)||busy||!p||p.context!==c||!$('cpChartOrderConsent').checked)return;
+    if(!valid(c)||busy||c.mode!=='real'||!c.realReady||!permitted(c.chart,c.side,c.type)||!p||p.context!==c||!$('cpChartOrderConsent').checked)return;
     if(Date.now()>=p.expires){clearPreview();$('cpChartOrderForm').hidden=false;message('Prévia expirada. Revise novamente.',true);return;}
     clearPreview();submitting=true;setBusy(true);updateTrigger();message('Enviando uma única ordem real. Aguarde a confirmação…');
     try{
@@ -444,6 +512,12 @@
     if(side==='SELL'&&exchange(attachment)!=='binance')return false;
     const c={chart:attachment,side,type,accountId:attachment.accountId,symbol:attachment.symbol};
     closeMenu();void open(c,price);return true;
+  }
+  // Explicit local calculation; never calls a private account or order endpoint.
+  function openSimulation(side,raw){
+    if(!live()||busy||submitting||dialog?.open||!['BUY','SELL'].includes(side))return false;
+    const price=chartPrice(Number(raw),attachment.priceFormat);if(!price)return false;
+    closeMenu();void open({chart:attachment,side,type:'LIMIT',accountId:attachment.accountId,symbol:attachment.symbol},price,true);return true;
   }
   function detach(){
     if(attachment){
@@ -482,7 +556,7 @@
     if(event.key==='Escape'&&menuOpen()){event.preventDefault();closeMenu(true);}
   });
   ($('operationChartTV')||$('smChart')).addEventListener('wheel',()=>{if(menuOpen())closeMenu();},{passive:true});
-  window.cpChartOrders={attach,detach,openAt,refreshPrice,setPriceAlerts};
+  window.cpChartOrders={attach,detach,openAt,openSimulation,refreshPrice,setPriceAlerts};
   // If the initial chart finished while deferred scripts loaded, bind it now.
   if(typeof bindOperationChartOrders==='function'&&typeof operationChartState!=='undefined'&&operationChartState&&typeof operationTVChart!=='undefined'&&operationTVChart)bindOperationChartOrders(operationChartState);
 })();

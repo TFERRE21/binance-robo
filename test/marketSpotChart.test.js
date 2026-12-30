@@ -8,11 +8,11 @@ const setup=(fetchOverride)=>{
     if(!els.has(id))els.set(id,{value:'',checked:false,open:false,disabled:false,dataset:{},textContent:'',children:[],style:{},querySelectorAll:()=>[],replaceChildren(...a){this.children=a;},append(...a){this.children.push(...a);},events:{},addEventListener(name,fn){this.events[name]=fn;},setAttribute(){},scrollIntoView(){navigation.push(['scroll',id]);},focus(){}});
     return els.get(id);
   };
-  const win={cpChartOrders:{attach(c){calls.push(['attach',c]);this.current=c;},detach(){calls.push(['detach']);this.current=null;},openAt(side,price){calls.push(['open',side,price]);return true;}}};
+  const win={cpChartOrders:{attach(c){calls.push(['attach',c]);this.current=c;},detach(){calls.push(['detach']);this.current=null;},openAt(side,price){calls.push(['open',side,price]);return true;},openSimulation(side,price){calls.push(['simulation',side,price]);return true;}}};
   const context=vm.createContext({document:{getElementById:node,createElement:tag=>node('generated-'+Math.random()),createDocumentFragment:()=>node('frag-'+Math.random())},localStorage:{getItem:k=>k==='token'?'test':store.get(k),setItem:(k,v)=>store.set(k,v)},window:win,URLSearchParams,AbortSignal,console,fetch:async(url,opts)=>{requests.push({url,opts});return fetchOverride?fetchOverride(url,opts):{ok:true,json:async()=>({success:true})};}});
   // Expose the actual closure internals without starting its background network timers.
   const cut=code.indexOf("  $('smExchange').addEventListener");
-  assert.ok(cut>0);vm.runInContext(code.slice(0,cut)+'\nwindow.testApi={state,tradeReady,bindChartOrders,quickOrder,setView,radarSignals,requestPanel,topNearLowPairs,nearLowRows,renderNearLows,openNearLow,fillMarkers,renderChartFills,loadChartFills,stubNavigation(fn){selectPair=p=>fn(p.id);renderPairs=()=>{};renderTape=()=>{};}};\n})();',context);
+  assert.ok(cut>0);vm.runInContext(code.slice(0,cut)+'\nwindow.testApi={state,tradeReady,simulationReady,bindChartOrders,quickOrder,quickSimulation,setView,radarSignals,requestPanel,topNearLowPairs,nearLowRows,renderNearLows,openNearLow,fillMarkers,renderChartFills,loadChartFills,stubNavigation(fn){selectPair=p=>fn(p.id);renderPairs=()=>{};renderTape=()=>{};}};\n})();',context);
   const a=win.testApi,s=a.state;
   Object.assign(s,{account:'7',accounts:[{id:'7',exchange:'binance'}],exchanges:[{id:'binance',tradeEnabled:true}],pair:{id:'PEPEUSDT',base:'PEPE',quote:'USDT',tick:'0.00000001',limit:true,stopMarket:true},chart:{},candles:{},chartKey:'binance:PEPEUSDT:15m',chartData:[{}],lastSnapshot:Date.now(),freshChart:true,quote:{last:'0.00000382'}});
   return {a,s,calls,win,store,node,requests,navigation};
@@ -128,4 +128,13 @@ test('private fills are scoped to selected account/pair; delayed previous-accoun
  x.s.pair={...x.s.pair,id:'BTCUSDT'};x.a.renderChartFills();assert.equal(markers.at(-1).length,0);
  assert.equal(x.node('smFillDetails').hidden,true);
  assert.equal(x.requests.every(r=>r.opts.method==='GET'),true);
+});
+
+test('market simulation is available without a trading API, but rejects stale quotes and does not open a real order',()=>{
+  const x=setup();x.s.account='';
+  assert.equal(x.a.tradeReady('SELL'),false);assert.equal(x.a.simulationReady(),true);
+  assert.equal(x.a.quickSimulation('SELL'),true);assert.deepEqual(x.calls.at(-1),['simulation','SELL','0.00000382']);
+  assert.equal(x.requests.length,0);assert.equal(x.a.quickOrder('SELL'),false);
+  x.s.lastSnapshot=Date.now()-21000;assert.equal(x.a.quickSimulation('BUY'),false);
+  assert.match(html,/id="smSimBuy"/);assert.match(html,/id="smSimSell"/);
 });

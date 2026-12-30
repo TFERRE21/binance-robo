@@ -18,12 +18,12 @@
 })();
 </script>
 <link rel="stylesheet" href="/css/spot-market.css?v=20261230-7">
-<link rel="stylesheet" href="/css/position-chart-orders.css?v=20261230-6">
+<link rel="stylesheet" href="/css/position-chart-orders.css?v=20261230-7">
 <script defer src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="/js/market-page.js?v=20261224-1"></script>
-<script defer src="/js/position-chart-orders.js?v=20261230-6"></script>
+<script defer src="/js/position-chart-orders.js?v=20261230-7"></script>
 <script defer src="/js/price-alert-panel.js?v=20261230-6"></script>
-<script defer src="/js/spot-market.js?v=20261230-9"></script>
+<script defer src="/js/spot-market.js?v=20261230-10"></script>
 </head>
 <body class="market-page">
 <header class="sm-page-header">
@@ -118,7 +118,7 @@
       </article>
       <article class="sm-card sm-buy-card" id="smTradePanel">
         <div class="sm-card-head"><div><h3>Comprar <span id="smBuyAsset">Spot</span></h3><p id="smTradeAccount" class="sm-muted">Selecione uma conta cadastrada.</p></div><span class="sm-safe-label">Ordem real</span></div>
-        <div class="sm-quick-actions"><button type="button" id="smQuickBuy" class="sm-quick-buy" disabled>Comprar limite</button><button type="button" id="smQuickSell" class="sm-quick-sell" disabled>Vender limite</button></div><p id="smChartTradeNotice" class="sm-muted" role="status"></p>
+        <div class="sm-quick-actions"><button type="button" id="smQuickBuy" class="sm-quick-buy" disabled>Comprar limite</button><button type="button" id="smQuickSell" class="sm-quick-sell" disabled>Vender limite</button></div><div class="sm-quick-actions"><button type="button" id="smSimBuy" class="sm-btn" disabled>Simular compra</button><button type="button" id="smSimSell" class="sm-btn" disabled>Simular venda</button></div><p id="smChartTradeNotice" class="sm-muted" role="status"></p>
         <div class="sm-balance"><div><span>Disponível para comprar</span><strong id="smQuoteBalance">—</strong><small id="smQuoteBalanceBrl" class="sm-brl">—</small></div><div><span>Saldo do ativo</span><strong id="smBaseBalance">—</strong><small id="smBaseBalanceBrl" class="sm-brl">—</small></div><button type="button" class="sm-btn" id="smBalanceRefresh">Atualizar saldo</button></div>
         <div class="sm-types" role="group" aria-label="Tipo de compra"><button type="button" data-type="MARKET" aria-pressed="true">A mercado</button><button type="button" data-type="LIMIT" aria-pressed="false">Preço limite</button></div>
         <form id="smBuyForm" autocomplete="off">

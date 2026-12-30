@@ -178,10 +178,15 @@ test('Account/chart changes invalidate a preview and prevent submission',async()
   assert.equal(x.requests.length,2);
   x.ctx.window.cpChartOrders.detach();assert.equal(x.lines.length,0);assert.equal(x.el('operationChartOrderPlus').disabled,true);assert.equal(x.el('operationChartOrderPlus').hidden,true);
 });
-test('Sell with locked balance blocks the form without touching other orders',async()=>{
-  const x=setup({request:async url=>url.includes('order-options?')?{success:true,options:{available:['LIMIT'],free:'0',locked:'100',baseAsset:'PEPE'}}:null});
-  x.start('SELL');await settle();assert.equal(x.el('cpChartOrderForm').hidden,true);
-  assert.match(x.el('cpChartOrderMessage').textContent,/Sem saldo livre/);assert.equal(x.requests.length,1);
+test('Sell with locked balance opens calculation only without touching other orders',async()=>{
+  const x=setup({request:async url=>url.includes('order-options?')?{success:true,options:{available:['LIMIT'],free:'0',locked:'100',step:'1',baseAsset:'PEPE'}}:null});
+  x.start('SELL');await settle();assert.equal(x.el('cpChartOrderForm').hidden,false);
+  assert.match(x.el('cpChartOrderBalance').textContent,/Sem saldo livre/);assert.match(x.el('cpChartOrderBalance').textContent,/SIMULAÇÃO/);
+  assert.equal(x.el('cpChartOrderReview').hidden,true);assert.equal(x.el('cpChartOrderRealMode').disabled,true);
+  x.el('cpChartOrderQty').value='10000000';x.el('cpChartOrderForm').oninput({target:{id:'cpChartOrderQty'}});
+  assert.equal(x.el('cpChartOrderTotal').value,'39.5');assert.match(x.el('cpChartOrderEstimate').textContent,/Total simulado/);
+  await x.review();x.el('cpChartOrderConsent').checked=true;await x.el('cpChartOrderConfirm').onclick();
+  assert.equal(x.requests.length,1);assert.match(x.el('cpChartOrderMessage').textContent,/Somente simulação/);
 });
 test('Ambiguous submission response is not retried',async()=>{
   const x=setup({request:async url=>{if(url.endsWith('/confirm'))throw Error('Conexão interrompida');}});
@@ -274,4 +279,40 @@ test('Creating an alert immediately displays its saved mark and refreshes the bo
   assert.equal(reload,1);assert.equal(x.lines.length,1);assert.equal(x.lines[0].options.price,.00000371);
   assert.equal(x.lines[0].options.title,'ALERTA ↓');assert.equal(x.requests.length,1);
   assert.equal(x.requests[0].body.target,'0.00000371');
+});
+
+test('simulation uses editable hypothetical quantity or total, optional virtual balance percentages and gross entry result without any API calls',async()=>{
+  const x=setup();x.attachment.canTrade=()=>false;x.attachment.quantityStep='1';
+  assert.equal(x.ctx.window.cpChartOrders.openSimulation('SELL',.000004),true);
+  assert.equal(x.requests.length,0);assert.equal(x.el('cpChartOrderForm').hidden,false);assert.equal(x.el('cpChartOrderReview').hidden,true);
+  x.el('cpChartOrderTotal').value='40';x.el('cpChartOrderForm').oninput({target:{id:'cpChartOrderTotal'}});
+  assert.equal(x.el('cpChartOrderQty').value,'10000000');
+  x.el('cpChartOrderPrice').value='0.000005';x.el('cpChartOrderForm').oninput({target:{id:'cpChartOrderPrice'}});
+  assert.equal(x.el('cpChartOrderQty').value,'8000000');assert.equal(x.el('cpChartOrderTotal').value,'40');
+  x.el('cpChartOrderSimBalance').value='10000000';x.el('cpChartOrderForm').oninput({target:{id:'cpChartOrderSimBalance'}});
+  x.el('cpChartOrderPct50').onclick();assert.equal(x.el('cpChartOrderQty').value,'5000000');assert.equal(x.el('cpChartOrderTotal').value,'25');
+  x.el('cpChartOrderEntry').value='0.000004';x.el('cpChartOrderForm').oninput({target:{id:'cpChartOrderEntry'}});
+  assert.equal(x.el('cpChartOrderProfit').hidden,false);assert.match(x.el('cpChartOrderProfit').textContent,/25,00%/);
+  assert.match(x.el('cpChartOrderProfit').textContent,/5 USDT/);
+  x.el('cpChartOrderPrice').value='0.000003';x.el('cpChartOrderForm').oninput({target:{id:'cpChartOrderPrice'}});
+  assert.equal(x.el('cpChartOrderProfit').dataset.direction,'negative');assert.match(x.el('cpChartOrderProfit').textContent,/-25,00%/);
+  await x.review();await x.el('cpChartOrderConfirm').onclick();assert.equal(x.requests.length,0);
+  assert.match(x.lines[0].options.title,/SIMULAÇÃO/);x.el('cpChartOrderClose').onclick();assert.equal(x.lines.length,0);
+});
+test('buy with zero quote balance or an options failure falls back to local calculations, never real review',async()=>{
+  const x=setup({request:async url=>url.includes('balances?')?{success:true,tradeEnabled:true,balances:{quote:'0'},rules:{step:'1'}}:null});
+  x.start('BUY');await settle();assert.equal(x.el('cpChartOrderForm').hidden,false);assert.equal(x.el('cpChartOrderRealMode').disabled,true);
+  x.el('cpChartOrderQty').value='10000000';await x.review();assert.equal(x.requests.length,1);
+  const y=setup({request:async url=>{if(url.includes('order-options?'))throw Error('API indisponível');}});
+  y.start('SELL');await settle();assert.equal(y.el('cpChartOrderForm').hidden,false);assert.match(y.el('cpChartOrderBalance').textContent,/API indisponível/);
+  await y.review();assert.equal(y.requests.length,1);
+});
+test('switching from real preview to simulation invalidates authorization; switching back requires fresh input and review',async()=>{
+  const x=setup();x.start('SELL');await settle();x.el('cpChartOrderQty').value='10000000';await x.review();
+  assert.equal(x.requests.length,2);assert.equal(x.el('cpChartOrderConfirmRow').hidden,false);
+  x.el('cpChartOrderSimMode').onclick();assert.equal(x.el('cpChartOrderConfirmRow').hidden,true);assert.equal(x.el('cpChartOrderReview').hidden,true);
+  x.el('cpChartOrderConsent').checked=true;await x.el('cpChartOrderConfirm').onclick();await x.review();assert.equal(x.requests.length,2);
+  x.el('cpChartOrderRealMode').onclick();assert.equal(x.el('cpChartOrderQty').value,'');assert.equal(x.el('cpChartOrderTotal').value,'');
+  assert.equal(x.el('cpChartOrderConsent').checked,false);assert.equal(x.el('cpChartOrderReview').hidden,false);
+  await x.el('cpChartOrderConfirm').onclick();assert.equal(x.requests.length,2);
 });

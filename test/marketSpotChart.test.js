@@ -74,3 +74,10 @@ test('near-low actions select the exact current pair and open only the chart or 
   x.s.pairs[0].ticker.last='102';buttons[1].events.click();assert.equal(x.navigation.length,4);
   x.s.pairs[0].ticker.last='100';x.s.catalogEpoch++;buttons[0].events.click();assert.equal(x.navigation.length,4);
 });
+
+test('market ticker scrolls three times slower while retaining pause and reduced motion',()=>{
+  const css=fs.readFileSync(path.join(__dirname,'../publico/css/spot-market.css'),'utf8');
+  assert.match(css,/animation:sm-tape-scroll 195s linear infinite/);
+  assert.match(css,/\.sm-tape-track\.sm-tape-paused\{animation-play-state:paused\}/);
+  assert.match(css,/prefers-reduced-motion:reduce\)\{\.sm-tape-track\.sm-tape-moving\{animation:none\}/);
+});

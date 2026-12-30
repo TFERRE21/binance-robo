@@ -58,3 +58,83 @@ test('worker durably claims and records history before sending; unknown group on
   resolve=true;await engine.runGroup(row,quotes);assert.equal(row.state,'FILLED');assert.equal(sends,1);assert.equal(lookups,2);
   await engine.runGroup(row,quotes);assert.equal(sends,1);
 });
+
+const source={symbol:'XRPUSDT',orderId:'12345',clientId:'cpb'+'b'.repeat(28),price:'0.74',quantity:'1000',filled:'0',spent:'0',status:'NEW',reserved:'740'};
+test('linked order allows one alternate, but requires exact order snapshot and distinct cancellation consent',()=>{
+ const d={...input,budget:'740',targets:[targets[0]],linkedOrder:source,cancelConfirmation:'AUTORIZAR CANCELAMENTO DA ORDEM VINCULADA'};
+ assert.equal(parseDraft(d).linked.orderId,source.orderId);
+ assert.throws(()=>parseDraft({...d,cancelConfirmation:''}),/cancelamento/);
+ assert.throws(()=>parseDraft({...d,targets:[targets[1]]}),/repetidos/);
+ assert.throws(()=>parseDraft({...d,linkedOrder:{symbol:'XRPUSDT',orderId:'12345'}}));
+});
+test('only unfilled standalone ordinary BUY limits listed; cancellation uses immutable order ID and ONLY_NEW',async()=>{
+ const raw={symbol:'XRPUSDT',orderId:12345,clientOrderId:source.clientId,side:'BUY',type:'LIMIT',timeInForce:'GTC',orderListId:-1,price:'0.74',origQty:'1000',executedQty:'0',cummulativeQuoteQty:'0',status:'NEW',icebergQty:'0'};
+ const calls=[];
+ const trader=createTrader('binance',{key:'test',secret:'test'},{fetcher:async(url,opts)=>{
+   const u=new URL(url);calls.push([opts.method,u]);
+   return {ok:true,status:200,json:async()=>u.pathname.endsWith('openOrders')?[raw,{...raw,orderId:12346,side:'SELL'},{...raw,orderId:12347,orderListId:10},{...raw,orderId:12348,executedQty:'1',status:'PARTIALLY_FILLED'},{...raw,orderId:12349,icebergQty:'1'}]:raw};
+ }});
+ const eligible=await trader.eligibleLinkedBuys();assert.equal(eligible.length,1);assert.equal(eligible[0].reserved,'740');
+ await trader.lookupLinkedBuy(source);await trader.cancelLinkedBuy(source);
+ assert.equal(calls[1][1].searchParams.get('orderId'),'12345');
+ assert.equal(calls[2][0],'DELETE');assert.equal(calls[2][1].searchParams.get('orderId'),'12345');assert.equal(calls[2][1].searchParams.get('cancelRestrictions'),'ONLY_NEW');
+ assert.equal(calls[2][1].searchParams.get('symbol'),'XRPUSDT');
+});
+function switchingFixture(mode){
+ let row={id:'linked-group',user_id:1,account_id:2,account_fingerprint:'fp',budget:'740',targets:[targets[0]],linked_order:source,state:mode==='recover'?'SWITCHING':'ARMED',winner:mode==='recover'?targets[0]:null,expires_at:new Date(Date.now()+1e5)};
+ let linked={...source},cancelled=false,committed=false,history=false,cancelCalls=0,buyCalls=0;
+ if(mode==='source-filled'){linked={...source,status:'FILLED',filled:'1000',spent:'740',reserved:'0'};}
+ if(mode==='recover'){linked={...source,status:'CANCELED',clientId:'cancel-id',reserved:'0'};cancelled=true;}
+ const q={query:async(sql,args=[])=>{
+   if(sql==='BEGIN'||sql==='ROLLBACK')return {rows:[]};
+   if(sql==='COMMIT'){committed=true;return {rows:[]};}
+   if(sql.startsWith('SELECT * FROM market_spot_opportunities'))return {rows:[{...row}]};
+   if(sql.startsWith('SELECT 1 FROM market_spot_buys'))return {rowCount:0,rows:[]};
+   if(sql.includes("SET state='SWITCHING'")){assert.equal(row.state,'ARMED');row={...row,state:'SWITCHING',winner:JSON.parse(args[1])};return {rows:[{...row}]};}
+   if(sql.includes("SET state='SENDING'")){assert.equal(row.state,'SWITCHING');assert.ok(cancelled);row={...row,state:'SENDING',winner:JSON.parse(args[1]),client_id:args[2]};return {rows:[{...row}]};}
+   if(sql.startsWith('INSERT INTO market_spot_buys')){history=true;return {rows:[]};}
+   if(sql.startsWith('UPDATE market_spot_buys'))return {rows:[]};
+   if(sql.includes('SET state=$2,winner=$3')){row={...row,state:args[1],winner:args[2]?JSON.parse(args[2]):null,filled:args[3],spent:args[4],reason:args[5]};return {rows:[{...row}]};}
+   if(sql.includes('SET state=$2,filled=')){row={...row,state:args[1],filled:args[2],spent:args[3]};return {rows:[{...row}]};}
+   throw Error('unexpected SQL '+sql);
+ }};
+ const trader={
+   balances:async()=>({quote:cancelled?(mode==='no-balance'?'0':'740'):'0'}),
+   lookupLinkedBuy:async()=>({...linked}),
+   cancelLinkedBuy:async()=>{cancelCalls++;assert.equal(row.state,'SWITCHING');
+     if(mode==='partial-race'){linked={...source,status:'PARTIALLY_FILLED',filled:'1',spent:'0.74',reserved:'739.26'};throw Error('ONLY_NEW rejected');}
+     linked={...source,status:'CANCELED',clientId:'cancel-id',reserved:'0'};cancelled=true;
+     if(mode==='cancel-timeout')throw Error('timeout');
+   },
+   placeOpportunity:async(v)=>{assert.ok(cancelled&&history&&committed);assert.equal(row.state,'SENDING');assert.equal(v.price,'48000');buyCalls++;return {state:'ACCEPTED',orderId:'42'};},
+   lookup:async()=>({state:'FILLED',filled:'0.01541',spent:'739.68'})
+ };
+ const engine=createOpportunityEngine({db:{},marketData:{market:async()=>market,ticker:async()=>({last:cancelled&&mode==='price-moved'?'48001':'47999'})},account:async()=>({name:'Test',fingerprint:'fp',trader}),verifyAccess:async()=>{},guard:async()=>{},locked:async(_u,_e,_a,fn)=>fn(q),ensureOrders:async()=>{},updateOrder:async()=>{}});
+ return {run:()=>engine.runGroup(row,new Map([['BTCUSDT','47999']])),state:()=>row,calls:()=>({cancelCalls,buyCalls})};
+}
+test('linked reserved capital can fund alternate only after verified zero-execution cancellation and durable buy claim',async()=>{
+ const f=switchingFixture('success');await f.run();assert.equal(f.state().state,'FILLED');assert.equal(f.state().winner.symbol,'BTCUSDT');assert.deepEqual(f.calls(),{cancelCalls:1,buyCalls:1});
+ await f.run();assert.deepEqual(f.calls(),{cancelCalls:1,buyCalls:1});
+});
+test('original execution or partial fill during cancellation wins without second buy',async()=>{
+ const f=switchingFixture('source-filled');await f.run();assert.equal(f.state().state,'FILLED');assert.equal(f.state().winner.source,true);assert.deepEqual(f.calls(),{cancelCalls:0,buyCalls:0});
+ const g=switchingFixture('partial-race');await g.run();assert.equal(g.state().state,'PARTIAL');assert.equal(g.state().winner.source,true);assert.deepEqual(g.calls(),{cancelCalls:1,buyCalls:0});
+});
+test('ambiguous cancel, crash recovery, changed price or unavailable balance never submits alternate',async()=>{
+ for(const mode of ['cancel-timeout','recover','price-moved','no-balance']){const f=switchingFixture(mode);await f.run();assert.equal(f.state().state,'NO_FILL',mode);assert.equal(f.calls().buyCalls,0,mode);await f.run();assert.equal(f.calls().buyCalls,0,mode);assert.equal(f.calls().cancelCalls,mode==='recover'?0:1,mode);}
+});
+test('arming permits one alternate with zero free balance and specifically linked locked notional, rejects changed order',async()=>{
+ let current={...source},inserted,access=0;
+ const q={query:async(sql,args=[])=>{
+   if(sql.startsWith("SELECT 1 FROM"))return {rowCount:0,rows:[]};
+   if(sql.startsWith("UPDATE market_spot_opportunities"))return {rows:[]};
+   if(sql.startsWith("INSERT INTO market_spot_opportunities")){inserted=args;return {rows:[{id:args[0],account_id:args[2],budget:args[4],targets:JSON.parse(args[5]),linked_order:JSON.parse(args[7]),state:'ARMED'}]};}
+   throw Error('unexpected '+sql);
+ }};
+ const trader={balances:async()=>({quote:'0'}),lookupLinkedBuy:async()=>current};
+ const engine=createOpportunityEngine({db:{query:async()=>{}},marketData:{catalog:async()=>[{...market,ticker:{last:'47999'}},{id:'XRPUSDT',quote:'USDT',limit:true}]},account:async()=>({name:'Test',fingerprint:'fp',trader}),verifyAccess:async()=>{access++;},guard:async()=>{},locked:async(_u,_e,_a,fn)=>fn(q),ensureOrders:async()=>{},updateOrder:async()=>{}});
+ const draft={...input,budget:'740',targets:[targets[0]],linkedOrder:source,cancelConfirmation:'AUTORIZAR CANCELAMENTO DA ORDEM VINCULADA'};
+ const g=await engine.arm('1','2',draft);assert.equal(g.linkedOrder.orderId,source.orderId);assert.equal(inserted[4],'740');assert.ok(access>=2);
+ await assert.rejects(()=>engine.arm('1','2',{...draft,budget:'741'}),/Saldo/);
+ current={...source,quantity:'999'};await assert.rejects(()=>engine.arm('1','2',draft),/mudou/);
+});

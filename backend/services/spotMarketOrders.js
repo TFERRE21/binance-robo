@@ -98,6 +98,24 @@ function normalizeBinanceOpenBuys(raw,symbol){
   }
   return {orders:[...byId.values()],partial};
 }
+// Only ordinary standalone, unfilled GTC Spot buy limits can fund a switch.
+// The immutable Binance orderId is used for lookup after cancellation, because
+// canceling can replace the client order ID.
+function normalizeLinkedBuy(row){
+  if(row?.side!=='BUY'||row.type!=='LIMIT'||row.timeInForce!=='GTC'||String(row.orderListId)!=='-1'||row.pegPriceType||! /^[A-Z0-9]{2,25}USDT$/.test(row.symbol||''))return null;
+  const id=typeof row.orderId==='string'?row.orderId:Number.isSafeInteger(row.orderId)?String(row.orderId):'';
+  if(!/^\d{1,30}$/.test(id)||typeof row.clientOrderId!=='string'||!row.clientOrderId||!['NEW','PARTIALLY_FILLED','FILLED','CANCELED','EXPIRED','EXPIRED_IN_MATCH','REJECTED'].includes(row.status))return null;
+  try{
+    if(row.icebergQty&&decimal(row.icebergQty)>0n)return null;
+    const price=positive(row.price,'Preço limite'),qty=positive(row.origQty,'Quantidade'),filled=decimal(row.executedQty,'Quantidade executada'),spent=decimal(row.cummulativeQuoteQty,'Valor executado');
+    if(filled>qty||row.status==='NEW'&&filled!==0n||row.status==='PARTIALLY_FILLED'&&!(filled>0n&&filled<qty)||row.status==='FILLED'&&filled!==qty)return null;
+    return {symbol:row.symbol,orderId:id,clientId:row.clientOrderId,price:text(price),quantity:text(qty),filled:text(filled),spent:text(spent),status:row.status,reserved:text(price*(qty-filled)/SCALE)};
+  }catch(_){return null;}
+}
+function linkedRef(ref){
+  if(!ref||typeof ref.symbol!=='string'||!/^[A-Z0-9]{2,25}USDT$/.test(ref.symbol)||typeof ref.orderId!=='string'||!/^\d{1,30}$/.test(ref.orderId))throw safe('Identificador de ordem vinculada inválido.');
+  return {symbol:ref.symbol,orderId:ref.orderId};
+}
 function createTrader(ex,creds,{fetcher=fetch,now=()=>Date.now()}={}){
   if(!validExchange(ex))throw safe('Corretora inválida.');
   const ext=ex==='binance'?null:createSpot(ex,creds,{fetcher,now});
@@ -163,6 +181,23 @@ function createTrader(ex,creds,{fetcher=fetch,now=()=>Date.now()}={}){
     const raw=await request('/api/v3/openOrders','GET',{symbol});
     return {...normalizeBinanceOpenBuys(raw,symbol),updatedAt:now()};
   }
-  return {balances,place,placeOpportunity:(v,id)=>place(v,id,true),lookup,cancel,fills,openBuys};
+  async function eligibleLinkedBuys(){
+    if(ex!=='binance')throw safe('Ordens vinculadas disponíveis na Binance Spot.');
+    const raw=await request('/api/v3/openOrders','GET');
+    if(!Array.isArray(raw))throw safe('Ordens abertas indisponíveis.',503);
+    return raw.map(normalizeLinkedBuy).filter(o=>o?.status==='NEW'&&o.filled==='0'&&o.spent==='0');
+  }
+  async function lookupLinkedBuy(ref){
+    if(ex!=='binance')throw safe('Ordem vinculada inválida.');
+    const args=linkedRef(ref),o=normalizeLinkedBuy(await request('/api/v3/order','GET',args));
+    if(!o||o.symbol!==args.symbol||o.orderId!==args.orderId)throw safe('Não foi possível verificar a ordem limite vinculada.',409);
+    return o;
+  }
+  async function cancelLinkedBuy(ref){
+    if(ex!=='binance')throw safe('Ordem vinculada inválida.');
+    // The exchange itself will reject cancellation if any fill has occurred.
+    return request('/api/v3/order','DELETE',{...linkedRef(ref),cancelRestrictions:'ONLY_NEW'},true);
+  }
+  return {balances,place,placeOpportunity:(v,id)=>place(v,id,true),lookup,cancel,fills,openBuys,eligibleLinkedBuys,lookupLinkedBuy,cancelLinkedBuy};
 }
-module.exports={decimal,text,validateBuy,orderPayload,normalizeStatus,createTrader};
+module.exports={decimal,text,validateBuy,orderPayload,normalizeStatus,normalizeLinkedBuy,linkedRef,createTrader};

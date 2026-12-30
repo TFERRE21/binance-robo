@@ -12,7 +12,7 @@ const setup=(fetchOverride)=>{
   const context=vm.createContext({document:{getElementById:node,createElement:tag=>node('generated-'+Math.random()),createDocumentFragment:()=>node('frag-'+Math.random())},localStorage:{getItem:k=>k==='token'?'test':store.get(k),setItem:(k,v)=>store.set(k,v)},window:win,URLSearchParams,AbortSignal,console,fetch:async(url,opts)=>{requests.push({url,opts});return fetchOverride?fetchOverride(url,opts):{ok:true,json:async()=>({success:true})};}});
   // Expose the actual closure internals without starting its background network timers.
   const cut=code.indexOf("  $('smExchange').addEventListener");
-  assert.ok(cut>0);vm.runInContext(code.slice(0,cut)+'\nwindow.testApi={state,tradeReady,simulationReady,bindChartOrders,quickOrder,quickSimulation,setView,radarSignals,requestPanel,topNearLowPairs,nearLowRows,renderNearLows,openNearLow,fillMarkers,renderChartFills,loadChartFills,loadChartOpenBuys,renderOpenBuys,openBuyAutoscale,renderLow24h,clearLow24hLine,low24hLevel,loadHistory,stubNavigation(fn){selectPair=p=>fn(p.id);renderPairs=()=>{};renderTape=()=>{};}};\n})();',context);
+  assert.ok(cut>0);vm.runInContext(code.slice(0,cut)+'\nwindow.testApi={state,tradeReady,simulationReady,bindChartOrders,quickOrder,quickSimulation,setView,radarSignals,requestPanel,topNearLowPairs,nearLowRows,renderNearLows,openNearLow,fillMarkers,renderChartFills,loadChartFills,loadChartOpenBuys,renderOpenBuys,openBuyAutoscale,renderLow24h,clearLow24hLine,low24hLevel,loadHistory,opp,addOpportunityTarget,chooseLinkedOrder,armOpportunity,loadEligibleOrders,loadOpportunities,syncOpportunityAccount,stubNavigation(fn){selectPair=p=>fn(p.id);renderPairs=()=>{};renderTape=()=>{};}};\n})();',context);
   const a=win.testApi,s=a.state;
   Object.assign(s,{account:'7',accounts:[{id:'7',exchange:'binance'}],exchanges:[{id:'binance',tradeEnabled:true}],pair:{id:'PEPEUSDT',base:'PEPE',quote:'USDT',tick:'0.00000001',limit:true,stopMarket:true},chart:{},candles:{},chartKey:'binance:PEPEUSDT:15m',chartData:[{}],lastSnapshot:Date.now(),freshChart:true,quote:{last:'0.00000382'}});
   return {a,s,calls,win,store,node,requests,navigation};
@@ -200,4 +200,24 @@ test('24h minimum does not require an account and clears on unavailable data or 
  x.s.quote={last:'49000',low:'47700'};x.a.renderLow24h();assert.equal(lines.length,0);
  x.s.chartKey='binance:BTCUSDT:15m';x.a.renderLow24h();assert.equal(lines[0].options.price,47700);
  x.a.clearLow24hLine();assert.equal(lines.length,0);
+});
+
+test('chart opportunity action keeps the exact clicked price, lets user select reserved capital and requires cancellation consent',async()=>{
+ const linked={symbol:'XRPUSDT',orderId:'123',clientId:'cpb'+'a'.repeat(28),price:'0.74',quantity:'1000',reserved:'740',filled:'0',spent:'0',status:'NEW'};
+ const x=setup((url,opt)=>({ok:true,json:async()=>url.includes('eligible-orders')?{success:true,orders:[linked]}:opt.method==='POST'?{success:true,group:{id:'g',state:'ARMED',targets:[{symbol:'PEPEUSDT',price:'0.00000370'}],linkedOrder:linked,budget:'740',expiresAt:Date.now()+3600000}}:{success:true,groups:[]}}));
+ x.a.bindChartOrders();const attachment=x.win.cpChartOrders.current;
+ assert.ok(typeof attachment.addOpportunityTarget==='function');assert.match(html,/Compra por primeiro alvo<small>Adicionar este preço ao grupo/);
+ attachment.addOpportunityTarget('0.00000370');
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(x.a.opp.draft[0].price,'0.00000370');assert.ok(x.requests.every(r=>r.opts.method==='GET'));
+ x.node('smOpportunityLinked').value='XRPUSDT:123';x.a.chooseLinkedOrder();
+ assert.equal(x.node('smOpportunityBudget').value,'740');assert.equal(x.a.opp.linked.orderId,'123');
+ await x.a.loadOpportunities();
+ x.node('smOpportunityConsent').checked=true;
+ await x.a.armOpportunity({preventDefault(){}});assert.ok(x.requests.every(r=>r.opts.method==='GET'));
+ x.node('smOpportunityCancelConsent').checked=true;
+ await x.a.armOpportunity({preventDefault(){}});
+ const posts=x.requests.filter(r=>r.opts.method==='POST');assert.equal(posts.length,1);
+ const payload=JSON.parse(posts[0].opts.body);
+ assert.equal(payload.linkedOrder.orderId,'123');assert.equal(payload.linkedOrder.price,'0.74');assert.equal(payload.cancelConfirmation,'AUTORIZAR CANCELAMENTO DA ORDEM VINCULADA');assert.equal(payload.targets[0].price,'0.00000370');assert.equal(payload.budget,'740');
 });

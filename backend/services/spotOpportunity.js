@@ -1,19 +1,22 @@
 'use strict';
 const crypto=require('node:crypto');
-const {decimal,text,validateBuy}=require('./spotMarketOrders');
+const {decimal,text,validateBuy,linkedRef}=require('./spotMarketOrders');
 const {safe}=require('./spotMarketData');
-const SCALE=10n**18n, ACTIVE=['ARMED','SENDING','UNKNOWN'];
+const SCALE=10n**18n, ACTIVE=['ARMED','SWITCHING','SENDING','UNKNOWN'];
 function parseDraft(input){
   if(input?.confirmation!=='ATIVAR COMPRA AUTOMATICA')throw safe('Confirme a compra automática real.');
   const budget=decimal(input.budget,'Capital USDT'),hours=Number(input.hours);
   if(budget<=0n||!Number.isFinite(hours)||![1,6,24,72].includes(hours))throw safe('Informe capital positivo e validade de 1, 6, 24 ou 72 horas.');
-  if(!Array.isArray(input.targets)||input.targets.length<2||input.targets.length>10)throw safe('Escolha entre 2 e 10 pares diferentes.');
-  const seen=new Set(),targets=input.targets.map(t=>{
+  const linked=input.linkedOrder?{...linkedRef(input.linkedOrder),price:text(decimal(input.linkedOrder.price,'Preço da ordem vinculada')),quantity:text(decimal(input.linkedOrder.quantity,'Quantidade da ordem vinculada')),clientId:input.linkedOrder.clientId}:null;
+  if(linked&&(!linked.clientId||typeof linked.clientId!=='string'||linked.clientId.length>64||decimal(linked.price)<=0n||decimal(linked.quantity)<=0n))throw safe('Dados da ordem vinculada incompletos. Atualize a lista.');
+  if(linked&&input.cancelConfirmation!=='AUTORIZAR CANCELAMENTO DA ORDEM VINCULADA')throw safe('Confirme o cancelamento da ordem vinculada se outro alvo vencer.');
+  if(!Array.isArray(input.targets)||input.targets.length<(linked?1:2)||input.targets.length>(linked?9:10))throw safe(linked?'Escolha de 1 a 9 alvos alternativos.':'Escolha entre 2 e 10 pares diferentes.');
+  const seen=new Set(linked?[linked.symbol]:[]),targets=input.targets.map(t=>{
     const symbol=t?.symbol,price=decimal(t?.price,'Preço-alvo');
     if(typeof symbol!=='string'||!/^[A-Z0-9]{2,25}USDT$/.test(symbol)||seen.has(symbol)||price<=0n)throw safe('Alvos inválidos ou repetidos. Use pares USDT diferentes e preços positivos.');
     seen.add(symbol);return {symbol,price:text(price)};
   });
-  return {budget:text(budget),hours,targets};
+  return {budget:text(budget),hours,targets,linked};
 }
 function reached(last,price){try{return decimal(last)>0n&&decimal(last)<=decimal(price);}catch(_){return false;}}
 function candidate(targets,quotes){return targets.find(t=>reached(quotes.get(t.symbol),t.price));}
@@ -27,6 +30,13 @@ function preview(m,target,budget,free,last){
   if(decimal(v.budget)>cap)throw safe('Ordem excede o capital do grupo.');
   return {...v,timeInForce:'IOC'};
 }
+function unchangedLinked(saved,current){
+  return !!current&&saved.symbol===current.symbol&&saved.orderId===current.orderId&&saved.price===current.price&&saved.quantity===current.quantity&&(current.status!=='NEW'||saved.clientId===current.clientId);
+}
+function unfilledLinked(o){return o?.status==='NEW'&&o.filled==='0'&&o.spent==='0';}
+function cancelledLinked(saved,o){return unchangedLinked(saved,o)&&o.status==='CANCELED'&&o.filled==='0'&&o.spent==='0';}
+function linkedExecution(o){try{return decimal(o.filled)>0n?(o.status==='FILLED'?'FILLED':'PARTIAL'):null;}catch(_){return null;}}
+function availableWithLinked(free,linked){return text(decimal(free)+decimal(linked.reserved));}
 function finalState(v){
   if(v?.state==='FILLED')return 'FILLED';
   if(v?.state==='REJECTED')return 'FAILED';
@@ -43,7 +53,7 @@ async function submitOnce(trader,v,id){
   }
   try{return await trader.lookup(v.symbol,id);}catch(_){return {...response,state:'UNKNOWN'};}
 }
-function publicGroup(r){return {id:r.id,accountId:String(r.account_id),budget:r.budget,targets:r.targets,state:r.state==='SENDING'?'UNKNOWN':r.state,winner:r.winner,clientId:r.client_id,filled:r.filled,spent:r.spent,reason:r.reason,createdAt:r.created_at,expiresAt:r.expires_at,updatedAt:r.updated_at};}
+function publicGroup(r){return {id:r.id,accountId:String(r.account_id),budget:r.budget,targets:r.targets,linkedOrder:r.linked_order||null,state:r.state==='SENDING'?'UNKNOWN':r.state,winner:r.winner,clientId:r.client_id,filled:r.filled,spent:r.spent,reason:r.reason,createdAt:r.created_at,expiresAt:r.expires_at,updatedAt:r.updated_at};}
 function createOpportunityEngine({db,marketData,account,verifyAccess,guard,locked,ensureOrders,updateOrder,notify,log=console}){
   let schema,busy=false,timer;
   function ensure(){
@@ -54,27 +64,39 @@ function createOpportunityEngine({db,marketData,account,verifyAccess,guard,locke
         filled TEXT,spent TEXT,reason TEXT,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),checked_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),expires_at TIMESTAMPTZ NOT NULL
       );
-      CREATE UNIQUE INDEX IF NOT EXISTS market_spot_opportunities_active ON market_spot_opportunities(user_id,account_id) WHERE state IN ('ARMED','SENDING','UNKNOWN');
+      ALTER TABLE market_spot_opportunities ADD COLUMN IF NOT EXISTS linked_order JSONB;
+      CREATE UNIQUE INDEX IF NOT EXISTS market_spot_opportunities_active_v2 ON market_spot_opportunities(user_id,account_id) WHERE state IN ('ARMED','SWITCHING','SENDING','UNKNOWN');
       CREATE INDEX IF NOT EXISTS market_spot_opportunities_scan ON market_spot_opportunities(state,checked_at);
       CREATE INDEX IF NOT EXISTS market_spot_opportunities_owner ON market_spot_opportunities(user_id,account_id,created_at DESC);
     `);})().catch(e=>{schema=null;throw e;});
     return schema;
   }
   const pending=async(q,u,a)=>(await q.query("SELECT 1 FROM market_spot_buys WHERE user_id=$1 AND exchange='binance' AND account_id=$2 AND state IN ('SENDING','UNKNOWN') LIMIT 1",[u,a])).rowCount;
-  async function list(u,a){await ensure();return (await db.query("SELECT * FROM market_spot_opportunities WHERE user_id=$1 AND account_id=$2 ORDER BY (state IN ('ARMED','SENDING','UNKNOWN')) DESC,created_at DESC LIMIT 30",[u,a])).rows.map(publicGroup);}
+  async function list(u,a){await ensure();return (await db.query("SELECT * FROM market_spot_opportunities WHERE user_id=$1 AND account_id=$2 ORDER BY (state IN ('ARMED','SWITCHING','SENDING','UNKNOWN')) DESC,created_at DESC LIMIT 30",[u,a])).rows.map(publicGroup);}
+  async function eligible(u,a){
+    const acc=await account(u,'binance',a);
+    return (await acc.trader.eligibleLinkedBuys()).filter(o=>unfilledLinked(o)).slice(0,100);
+  }
   async function arm(u,a,input){
     const d=parseDraft(input);await ensure();await verifyAccess(u,'binance');
     return locked(u,'binance',a,async q=>{
       await guard(q,u,'binance',a);
       if(await pending(q,u,a))throw safe('Existe uma compra sem confirmação. Consulte o histórico.',409);
       await q.query("UPDATE market_spot_opportunities SET state='EXPIRED',updated_at=NOW() WHERE user_id=$1 AND account_id=$2 AND state='ARMED' AND expires_at<=NOW()",[u,a]);
-      if((await q.query("SELECT 1 FROM market_spot_opportunities WHERE user_id=$1 AND account_id=$2 AND state IN ('ARMED','SENDING','UNKNOWN')",[u,a])).rowCount)throw safe('Já existe um grupo ativo ou aguardando conciliação nesta conta.',409);
+      if((await q.query("SELECT 1 FROM market_spot_opportunities WHERE user_id=$1 AND account_id=$2 AND state IN ('ARMED','SWITCHING','SENDING','UNKNOWN')",[u,a])).rowCount)throw safe('Já existe um grupo ativo ou aguardando conciliação nesta conta.',409);
       const acc=await account(u,'binance',a),markets=await marketData.catalog('binance'),byId=new Map(markets.map(m=>[m.id,m]));
       const m=byId.get(d.targets[0].symbol);if(!m||m.quote!=='USDT')throw safe('Par Spot USDT indisponível.');
       const balances=await acc.trader.balances(m);
-      for(const t of d.targets){const pair=byId.get(t.symbol);if(!pair?.ticker?.last)throw safe('Cotação indisponível para '+t.symbol+'.');preview(pair,t,d.budget,balances.quote,pair.ticker.last);}
+      let linked=null,available=balances.quote;
+      if(d.linked){
+        const source=byId.get(d.linked.symbol);if(!source||source.quote!=='USDT'||!source.limit)throw safe('Par da ordem vinculada indisponível.');
+        linked=await acc.trader.lookupLinkedBuy(d.linked);
+        if(!unfilledLinked(linked)||!unchangedLinked(d.linked,linked))throw safe('A ordem vinculada mudou ou executou. Atualize a lista.',409);
+        available=availableWithLinked(balances.quote,linked);
+      }
+      for(const t of d.targets){const pair=byId.get(t.symbol);if(!pair?.ticker?.last)throw safe('Cotação indisponível para '+t.symbol+'.');preview(pair,t,d.budget,available,pair.ticker.last);}
       await verifyAccess(u,'binance');
-      const r=(await q.query("INSERT INTO market_spot_opportunities(id,user_id,account_id,account_fingerprint,budget,targets,state,expires_at) VALUES($1,$2,$3,$4,$5,$6,'ARMED',NOW()+$7::integer*INTERVAL '1 hour') RETURNING *",[crypto.randomUUID(),u,a,acc.fingerprint,d.budget,JSON.stringify(d.targets),d.hours])).rows[0];
+      const r=(await q.query("INSERT INTO market_spot_opportunities(id,user_id,account_id,account_fingerprint,budget,targets,state,expires_at,linked_order) VALUES($1,$2,$3,$4,$5,$6,'ARMED',NOW()+$7::integer*INTERVAL '1 hour',$8) RETURNING *",[crypto.randomUUID(),u,a,acc.fingerprint,d.budget,JSON.stringify(d.targets),d.hours,linked?JSON.stringify(linked):null])).rows[0];
       return publicGroup(r);
     });
   }
@@ -90,10 +112,36 @@ function createOpportunityEngine({db,marketData,account,verifyAccess,guard,locke
       return (await q.query("UPDATE market_spot_opportunities SET state=$2,filled=COALESCE($3,filled),spent=COALESCE($4,spent),reason=$5,updated_at=NOW(),checked_at=NOW() WHERE id=$1 AND state IN ('SENDING','UNKNOWN') RETURNING *",[r.id,state,v.filled??null,v.spent??null,state==='UNKNOWN'?'Aguardando confirmação da corretora; sem reenvio.':state==='NO_FILL'?'Preço limite não executado; grupo encerrado.':state==='FAILED'?'Corretora recusou a compra.':null])).rows[0];
     });
   }
+  async function syncLinkedHistory(q,r,o){
+    if(!o||!unchangedLinked(r.linked_order,o))return;
+    const state=({NEW:'OPEN',PARTIALLY_FILLED:'PARTIAL',FILLED:'FILLED',CANCELED:'CANCELLED',EXPIRED:'CANCELLED',EXPIRED_IN_MATCH:'CANCELLED',REJECTED:'REJECTED'})[o.status];
+    if(!state)return;
+    // Only update history rows already belonging to this exact account/order.
+    await q.query("UPDATE market_spot_buys SET state=$6,order_id=$4,filled=$7,spent=$8,updated_at=NOW() WHERE user_id=$1 AND exchange='binance' AND account_id=$2 AND symbol=$3 AND (order_id=$4 OR client_id=$5)",[r.user_id,r.account_id,o.symbol,o.orderId,r.linked_order.clientId,state,o.filled,o.spent]);
+  }
+  async function endLinked(q,r,o,state,reason,sourceWins=false){
+    return transaction(q,async()=>{
+      if(o)await syncLinkedHistory(q,r,o);
+      const winner=sourceWins?{symbol:r.linked_order.symbol,price:r.linked_order.price,source:true}:r.winner;
+      return (await q.query("UPDATE market_spot_opportunities SET state=$2,winner=$3,filled=$4,spent=$5,reason=$6,updated_at=NOW(),checked_at=NOW() WHERE id=$1 AND state IN ('ARMED','SWITCHING') RETURNING *",[r.id,state,winner?JSON.stringify(winner):null,sourceWins?o.filled:null,sourceWins?o.spent:null,reason])).rows[0];
+    });
+  }
+  async function reconcileLinked(q,r,acc){
+    let o;try{o=await acc.trader.lookupLinkedBuy(r.linked_order);}catch(_){return null;}
+    if(!unchangedLinked(r.linked_order,o))return endLinked(q,r,null,'FAILED','Ordem vinculada alterada. Nenhuma nova compra enviada.');
+    const execution=linkedExecution(o);
+    if(execution)return endLinked(q,r,o,execution,'A ordem vinculada executou primeiro. Demais alvos encerrados.',true);
+    if(r.state==='SWITCHING'){
+      // Recovery never repeats a cancellation or sends a delayed replacement.
+      return endLinked(q,r,o,cancelledLinked(r.linked_order,o)?'NO_FILL':'FAILED',cancelledLinked(r.linked_order,o)?'Cancelamento confirmado após interrupção. Nenhuma nova compra enviada.':'Substituição interrompida; consulte a situação da ordem vinculada. Nenhuma nova compra enviada.');
+    }
+    if(!unfilledLinked(o))return endLinked(q,r,o,'CANCELLED','A ordem vinculada deixou de estar aberta. Nenhuma nova compra enviada.');
+    return null;
+  }
   async function announce(r,stage){
     if(!r||!notify)return;
     const title=stage==='trigger'?'Alvo de compra atingido':'Compra por oportunidade · '+({FILLED:'executada',PARTIAL:'parcial',NO_FILL:'não executada',FAILED:'recusada',UNKNOWN:'aguardando confirmação'}[r.state]||r.state);
-    const body=r.winner.symbol+' · limite '+r.winner.price+' USDT. '+(stage==='trigger'?'Demais alvos desativados; tentativa única.':r.spent?'Valor executado: '+r.spent+' USDT.':r.reason||'Consulte o histórico.');
+    const marked=r.winner||r.linked_order;const body=(marked?marked.symbol+' · limite '+marked.price+' USDT. ':'')+(stage==='trigger'?'Demais alvos desativados; tentativa única.':r.spent?'Valor executado: '+r.spent+' USDT.':r.reason||'Consulte o histórico.');
     try{await notify(r.user_id,'opportunity',title,body,{url:'/mercado.html#smOpportunityPanel',eventKey:'opportunity:'+r.id+':'+stage,tag:'opportunity-'+r.id,priceAlert:true});}catch(e){log.warn('[opportunity] notificação indisponível');}
   }
   async function runGroup(row,quotes){
@@ -101,6 +149,10 @@ function createOpportunityEngine({db,marketData,account,verifyAccess,guard,locke
     const result=await locked(u,'binance',a,async q=>{
       let r=(await q.query('SELECT * FROM market_spot_opportunities WHERE id=$1',[row.id])).rows[0];
       if(!r||!ACTIVE.includes(r.state))return;
+      if(r.state==='SWITCHING'){
+        const acc=await account(u,'binance',a);if(acc.fingerprint!==r.account_fingerprint)return;
+        const finished=await reconcileLinked(q,r,acc);return finished?{result:finished}:null;
+      }
       if(r.state!=='ARMED'){
         if(!r.client_id||!r.winner)return;
         const acc=await account(u,'binance',a);if(acc.fingerprint!==r.account_fingerprint)return;
@@ -108,19 +160,66 @@ function createOpportunityEngine({db,marketData,account,verifyAccess,guard,locke
         const updated=await finish(q,r,v);return updated&&updated.state!==r.state?{result:updated}:null;
       }
       if(Date.parse(r.expires_at)<=Date.now()){await q.query("UPDATE market_spot_opportunities SET state='EXPIRED',updated_at=NOW() WHERE id=$1 AND state='ARMED'",[r.id]);return;}
-      const t=candidate(r.targets,quotes);if(!t)return;
-      let acc,v;
+      const t=candidate(r.targets,quotes);
+      if(!t&&!r.linked_order)return;
+      let acc,v,current,m;
       try{
-        await verifyAccess(u,'binance');await guard(q,u,'binance',a);if(await pending(q,u,a))return;
         acc=await account(u,'binance',a);
         if(acc.fingerprint!==r.account_fingerprint){await q.query("UPDATE market_spot_opportunities SET state='CANCELLED',reason='API alterada; crie outro grupo.',updated_at=NOW() WHERE id=$1 AND state='ARMED'",[r.id]);return;}
-        const m=await marketData.market('binance',t.symbol),b=await acc.trader.balances(m),fresh=await marketData.ticker('binance',t.symbol,{fresh:true});
+        if(r.linked_order){
+          current=await acc.trader.lookupLinkedBuy(r.linked_order);
+          if(!unchangedLinked(r.linked_order,current))return {result:await endLinked(q,r,null,'FAILED','Ordem vinculada alterada. Nenhuma nova compra enviada.')};
+          const execution=linkedExecution(current);
+          if(execution)return {result:await endLinked(q,r,current,execution,'A ordem vinculada executou primeiro. Demais alvos encerrados.',true)};
+          if(!unfilledLinked(current))return {result:await endLinked(q,r,current,'CANCELLED','Ordem vinculada não está mais aberta. Nenhuma nova compra enviada.')};
+        }
+        if(!t)return;
+        await verifyAccess(u,'binance');await guard(q,u,'binance',a);if(await pending(q,u,a))return;
+        m=await marketData.market('binance',t.symbol);
+        const b=await acc.trader.balances(m),fresh=await marketData.ticker('binance',t.symbol,{fresh:true});
         if(!reached(fresh.last,t.price))return;
-        v=preview(m,t,r.budget,b.quote,fresh.last);await verifyAccess(u,'binance');
+        v=preview(m,t,r.budget,current?availableWithLinked(b.quote,current):b.quote,fresh.last);
+        await verifyAccess(u,'binance');
       }catch(e){if(e.safe)await q.query("UPDATE market_spot_opportunities SET reason=$2,updated_at=NOW() WHERE id=$1 AND state='ARMED'",[r.id,e.message]);return;}
-      const clientId='cpb'+crypto.randomBytes(14).toString('hex');
+      if(r.linked_order){
+        // Commit a distinct one-time cancellation claim before the external DELETE.
+        // A process restart at this stage can only reconcile; it cannot place a buy.
+        r=(await q.query("UPDATE market_spot_opportunities SET state='SWITCHING',winner=$2,reason='Confirmando cancelamento da ordem vinculada.',updated_at=NOW() WHERE id=$1 AND state='ARMED' AND expires_at>NOW() RETURNING *",[r.id,JSON.stringify(t)])).rows[0];
+        if(!r)return;
+        let o;
+        try{
+          // Refresh the exact source once more and rely on exchange ONLY_NEW
+          // to close the race between lookup and cancellation.
+          o=await acc.trader.lookupLinkedBuy(r.linked_order);
+          if(!unchangedLinked(r.linked_order,o)||!unfilledLinked(o)){
+            const execution=unchangedLinked(r.linked_order,o)&&linkedExecution(o);
+            return {result:await endLinked(q,r,unchangedLinked(r.linked_order,o)?o:null,execution||'FAILED',execution?'Ordem vinculada executou primeiro. Nenhuma nova compra.':'Ordem vinculada alterada ou encerrada. Nenhuma nova compra.',!!execution)};
+          }
+          await verifyAccess(u,'binance');await guard(q,u,'binance',a);
+          if(Date.parse(r.expires_at)<=Date.now()||await pending(q,u,a))throw safe('Grupo expirado ou outra compra aguardando confirmação.');
+          await acc.trader.cancelLinkedBuy(r.linked_order);
+        }catch(_){
+          // Ambiguous or refused cancellation: no new purchase, even if a later
+          // read shows the original was canceled. Reconcile the original only.
+          return {result:await reconcileLinked(q,r,acc)};
+        }
+        try{o=await acc.trader.lookupLinkedBuy(r.linked_order);}catch(_){return;}
+        if(!cancelledLinked(r.linked_order,o)){
+          const execution=unchangedLinked(r.linked_order,o)&&linkedExecution(o);
+          return {result:await endLinked(q,r,unchangedLinked(r.linked_order,o)?o:null,execution||'FAILED',execution?'Ordem vinculada executou primeiro. Nenhuma nova compra.':'Cancelamento sem confirmação de execução zero. Nenhuma nova compra.',!!execution)};
+        }
+        await syncLinkedHistory(q,r,o);
+        try{
+          await verifyAccess(u,'binance');await guard(q,u,'binance',a);
+          if(await pending(q,u,a))throw safe('Outra compra aguardando confirmação.');
+          const b=await acc.trader.balances(m),fresh=await marketData.ticker('binance',t.symbol,{fresh:true});
+          if(!reached(fresh.last,t.price)||Date.parse(r.expires_at)<=Date.now())throw safe('Preço-alvo deixou de estar disponível ou grupo expirou.');
+          v=preview(m,t,r.budget,b.quote,fresh.last);
+        }catch(e){return {result:await endLinked(q,r,o,'NO_FILL','Ordem vinculada cancelada. Nova compra não enviada: '+(e.safe?e.message:'não foi possível confirmar saldo e preço.'))};}
+      }
+      const clientId='cpb'+crypto.randomBytes(14).toString('hex'),expected=r.linked_order?'SWITCHING':'ARMED';
       r=await transaction(q,async()=>{
-        const claimed=(await q.query("UPDATE market_spot_opportunities SET state='SENDING',winner=$2,client_id=$3,reason=NULL,updated_at=NOW() WHERE id=$1 AND state='ARMED' AND expires_at>NOW() RETURNING *",[r.id,JSON.stringify(t),clientId])).rows[0];
+        const claimed=(await q.query("UPDATE market_spot_opportunities SET state='SENDING',winner=$2,client_id=$3,reason=NULL,updated_at=NOW() WHERE id=$1 AND state=$4 AND expires_at>NOW() RETURNING *",[r.id,JSON.stringify(t),clientId,expected])).rows[0];
         if(!claimed)return null;
         await q.query("INSERT INTO market_spot_buys(client_id,user_id,exchange,account_id,account_name,account_fingerprint,symbol,preview,state,expires_at) VALUES($1,$2,'binance',$3,$4,$5,$6,$7,'SENDING',NOW())",[clientId,u,a,acc.name,acc.fingerprint,t.symbol,JSON.stringify(v)]);
         return claimed;
@@ -138,13 +237,13 @@ function createOpportunityEngine({db,marketData,account,verifyAccess,guard,locke
     try{
       await ensure();
       await db.query("UPDATE market_spot_opportunities SET state='EXPIRED',updated_at=NOW() WHERE state='ARMED' AND expires_at<=NOW()");
-      const rows=(await db.query("SELECT * FROM market_spot_opportunities WHERE state='ARMED' OR (state IN ('SENDING','UNKNOWN') AND updated_at<NOW()-INTERVAL '45 seconds') ORDER BY checked_at LIMIT 40")).rows;
+      const rows=(await db.query("SELECT * FROM market_spot_opportunities WHERE state='ARMED' OR (state IN ('SWITCHING','SENDING','UNKNOWN') AND updated_at<NOW()-INTERVAL '45 seconds') ORDER BY checked_at LIMIT 40")).rows;
       if(!rows.length)return;
       let quotes=new Map();if(rows.some(r=>r.state==='ARMED'))try{quotes=new Map((await marketData.catalog('binance')).map(m=>[m.id,m.ticker?.last]));}catch(_){}
       for(const r of rows){await db.query('UPDATE market_spot_opportunities SET checked_at=NOW() WHERE id=$1',[r.id]);try{await runGroup(r,quotes);}catch(_){log.warn('[opportunity] grupo não processado; permanece seguro para consulta');}}
     }catch(_){log.warn('[opportunity] ciclo indisponível');}finally{busy=false;}
   }
   function start(){if(!timer){timer=setInterval(()=>void tick(),15000);timer.unref?.();}return timer;}
-  return {arm,list,cancel,tick,start,runGroup};
+  return {arm,list,eligible,cancel,tick,start,runGroup};
 }
-module.exports={parseDraft,reached,candidate,preview,finalState,submitOnce,createOpportunityEngine};
+module.exports={parseDraft,reached,candidate,preview,finalState,submitOnce,unchangedLinked,unfilledLinked,cancelledLinked,availableWithLinked,createOpportunityEngine};

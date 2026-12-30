@@ -9,10 +9,10 @@ function assess(catalog,info,c,time){
  for(const p of catalog){
   const a=assets.get(p.base),cap=a?.marketCap;
   const quality=pairs.screen({price:p.ticker?.last,high:p.ticker?.high,low:p.ticker?.low,change:p.ticker?.change,volume:p.ticker?.volume,limit:p.limit},{...c,rangeMode:'percent'},true);
-  const known=Number.isFinite(cap)&&cap>0,eligible=valid&&known&&cap>=c.rotationMinCap&&!EXCLUDED.has(p.base)&&p.quote==='USDT'&&p.marketSell===true&&quality.kind==='favorable';
-  result.set(p.id,{symbol:p.id,cap:known?cap:null,quality,eligible,known,reason:!valid||!known?'Capitalização sem confirmação':cap<c.rotationMinCap?'Capitalização abaixo do mínimo':EXCLUDED.has(p.base)?'Ativo excluído':quality.reason});
+  const known=Number.isFinite(cap)&&cap>0,eligible=valid&&known&&cap>c.rotationMinCap&&!EXCLUDED.has(p.base)&&p.quote==='USDT'&&p.marketSell===true&&quality.kind==='favorable';
+  result.set(p.id,{symbol:p.id,cap:known?cap:null,quality,eligible,known,reason:!valid||!known?'Capitalização sem confirmação':cap<=c.rotationMinCap?'Capitalização abaixo do mínimo':EXCLUDED.has(p.base)?'Ativo excluído':quality.reason});
  }
- return {valid,result,candidates:[...result.values()].filter(x=>x.eligible).sort((a,b)=>b.cap-a.cap||a.symbol.localeCompare(b.symbol))};
+ return {valid,result,candidates:[...result.values()].filter(x=>x.eligible).sort((a,b)=>Math.min(b.quality.covered,6)-Math.min(a.quality.covered,6)||a.quality.drift-b.quality.drift||b.quality.volume-a.quality.volume||b.cap-a.cap||a.symbol.localeCompare(b.symbol))};
 }
 function init(s,time,selected){
  s.rotation={initialSymbol:selected,cycleStartedAt:time,cycleCapital:s.config.capital,cycleFees:0,cycleRealized:0,lastCheckedAt:0,bad:0,candidate:null,confirmations:0,day:dayKey(time),daily:0,total:0,pauseBuys:false,status:'monitoring',reason:'Monitorando a triagem de mercado',history:[],equityPoints:[]};

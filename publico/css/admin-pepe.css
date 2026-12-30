@@ -184,3 +184,36 @@ header{padding-block:9px}
  .chart-map .metric{min-height:64px}
  .panel[id],.main-stack [id]{scroll-margin-top:10px}
 }
+
+.opportunity-button{width:100%;min-height:42px}
+.opportunity-status{font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+.stop-switch{padding:8px;background:var(--surface);border-radius:8px;border:1px solid var(--border)}
+.stop-switch small{display:block;color:var(--muted);font-size:11px;line-height:1.4}
+.fx-rate{font-size:11px;color:var(--muted)}
+#resetStatus:empty{display:none}
+.reset-paper{color:var(--muted)}
+@media(max-width:600px){
+ .lab-heading{margin-bottom:8px;gap:4px}
+ .lab-heading .market-caption{gap:3px 7px}
+ .lab-heading .market-caption .fx-rate{flex-basis:100%}
+ .overview{gap:6px;margin-bottom:8px}
+ .overview-card{padding:8px}
+ .lab-robots{padding:10px;margin-bottom:8px}
+ .robots-toolbar{gap:6px;margin-bottom:6px}
+ .robots-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;width:100%}
+ #sessionPicker{width:100%;max-width:none}
+ #resetPaper{grid-column:1/-1;justify-self:end;min-height:32px;font-size:11px;padding:5px 9px}
+ #labPortfolio .gp-cards{display:flex;overflow-x:auto;scroll-snap-type:x proximity;gap:6px;padding-bottom:4px}
+ #labPortfolio .gp-card{flex:0 0 min(47%,190px);min-width:145px;scroll-snap-align:start;padding:8px}
+ #labPortfolio .gp-card small{line-height:1.25}
+ .workspace-nav{position:sticky;top:0;z-index:8;background:var(--surface);padding:6px 0;overscroll-behavior-x:contain}
+ .workspace-nav a{padding:9px 10px;min-height:36px}
+ .panel[id],.main-stack [id]{scroll-margin-top:54px}
+ .chart-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}
+ .chart-controls button{min-width:0;font-size:11px;padding:9px 3px}
+ .chart-stage{height:280px}
+ .session-panel .head-actions{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto}
+ .config input:not([type=checkbox]),.config select{font-size:16px;min-height:44px}
+ .config .check{min-height:40px}
+ .config-action{position:sticky;bottom:0;background:var(--panel);padding:8px 0 max(8px,env(safe-area-inset-bottom));z-index:5}
+}

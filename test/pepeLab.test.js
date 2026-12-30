@@ -172,3 +172,20 @@ test('real regrid journals cancellation, reconciles a racing partial buy, and ne
  await assert.rejects(real.poll(null,row,deps));assert.equal(x.buyPrice,oldPrice);assert.equal(x.sellPrice,target);assert.equal(posts.length,0);
  }finally{if(old===undefined)delete process.env.ADMIN_USER_ID;else process.env.ADMIN_USER_ID=old;}
 });
+
+test('optional stop loss does not trigger at zero or during a drawdown; daily goal stays active',()=>{
+ const noStop={...input,stop:0};
+ let s=paper.initialize(plan(noStop),t);
+ assert.equal(s.config.stop,0);
+ const x=s.slots[0];x.qty=10000000;x.cost=40;x.cash-=40;x.phase='WAIT_SELL';
+ s=paper.step(s,px*.5,t+15000,good(t+15000));
+ assert.ok(s.roi<0);assert.equal(s.status,'RUNNING');
+ assert.throws(()=>rules.settings({...input,stop:-1}));
+ s.equity=s.lab.dayStart*1.04;
+ assert.equal(rules.update(s,good(t+30000),t+30000),'DAILY_TARGET');
+});
+test('archived paper sessions cannot qualify for real trading',()=>{
+ const s=paper.initialize(plan(),t);
+ s.observedMs=1800000;s.observations=120;s.buys=1;s.archivedAt=t;
+ assert.equal(rules.qualification(s,rules.settings(input),t),false);
+});

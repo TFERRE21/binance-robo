@@ -86,7 +86,7 @@ function plan(c,p,price,time){
     slots,...(split?{lab:{trigger:split.trigger,released:false,day:require('./walletCalendarRules').dayKey(time),dayStart:c.capital,dayStartedAt:time,dayReturn:0,lotStep:p.step,tick:p.tick,minCost:p.minCost,rangeFilters:range.filters(p),actions:[],buyBlocked:'Aguardando análise',study:null}}:{}),events:[],points:[],buys:0,sells:0,tradeCount:0,cycles:0,completedGridCycles:0,realized:0,gridProfit:0,
     fees:0,otherFees:{},...(split?{realizedBreakdown:{gain:0,loss:0},dustCost:0}:{}),cash:c.capital,base:0,equity:c.capital,roi:0,pnl:0,peak:c.capital,drawdown:0,reserve:c.capital-slots.reduce((n,x)=>n+x.budget,0),dust:0};
 }
-const protectedGrid=c=>c.stop>0||c.target>0;
+const protectedGrid=c=>c.stop>0||c.target>0||c.lab?.settings?.target>0;
 function mark(s,price,time){
   s.price=price;s.lastTime=time;
   s.cash=s.reserve+s.slots.reduce((a,x)=>a+x.cash,0)+(s.exit?.cash||0);s.base=s.dust+s.slots.reduce((a,x)=>a+x.qty,0)+(s.exit?.qty||0);

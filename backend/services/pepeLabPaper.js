@@ -38,7 +38,7 @@ function step(state,price,time,analysis){
    s.dust+=x.qty-qty;s.dustCost+=x.cost-basis;x.cash+=qty*p-fee;x.qty=0;x.cost=0;x.phase='WAIT_BUY';s.fees+=fee;s.realized+=pnl;if(!o.protection){s.gridProfit+=pnl;s.cycles++;s.completedGridCycles++;}event(s,x,'SELL',p,qty,fee,time,pnl,o.protection?'ADAPTIVE_EXIT':'GRID');x.order=null;if(x.originalSellPrice)x.sellPrice=x.originalSellPrice;x.lastRepriceAt=null;
   }
  }
- mark(s,price,time);const target=rules.update(s,analysis,time),reason=s.roi<=-s.config.stop?'STOP_LOSS':target;if(reason)return close(s,reason,price,time,true);
+ mark(s,price,time);const target=rules.update(s,analysis,time),reason=s.config.stop>0&&s.roi<=-s.config.stop?'STOP_LOSS':target;if(reason)return close(s,reason,price,time,true);
  if(adaptive.enabled(s)){
   let changed=false;
   for(const x of s.slots.filter(x=>x.order)){

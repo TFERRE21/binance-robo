@@ -32,3 +32,11 @@ test('loss on inventory blocks rotation even after completed cycle profits; posi
  const next=rotation.transition(s,exit,real.plan(c,pair('BTC'),100,now+1800000),now+1800000,{symbol:'BTCUSDT',cap:4e9});
  assert.equal(next.config.symbol,'BTCUSDT');assert.equal(next.config.capital,1000);assert.equal(next.equity,exit.closed.equity);assert.ok(next.pnl>0);assert.equal(next.lab.dayStart,s.lab.dayStart);assert.equal(next.buys,1);assert.equal(next.sells,1);assert.equal(next.events.length,0);assert.equal(next.rotation.history[0].from,'ETHUSDT');assert.equal(next.rotation.total,1);assert.equal(next.base,0);assert.equal(rules.qualification({...next,observations:100,observedMs:2000000},next.config.lab.settings,now+1800000),false);
 });
+
+test('opportunity ranking favors grid conditions and excludes capitalization at the minimum',()=>{
+ const candidates=[pair('BTC'),{...pair('SOL'),ticker:{last:100,high:106,low:94,change:0,volume:2e6}},pair('LOW')];
+ const info={status:'ok',updatedAt:now,assets:[cap('BTC',4e9),cap('SOL',3e9),cap('LOW',1e9)]};
+ const screen=rotation.assess(candidates,info,input,now);
+ assert.equal(screen.candidates[0].symbol,'SOLUSDT');
+ assert.equal(screen.result.get('LOWUSDT').eligible,false);
+});

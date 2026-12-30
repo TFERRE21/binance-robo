@@ -58,7 +58,7 @@ async function submitOnce(trader,v,id){
   }
   try{return await trader.lookup(v.symbol,id);}catch(_){return {...response,state:'UNKNOWN'};}
 }
-function publicGroup(r){return {id:r.id,accountId:String(r.account_id),budget:r.budget,targets:r.targets,linkedOrder:r.linked_order||null,state:r.state==='SENDING'?'UNKNOWN':r.state,winner:r.winner,clientId:r.client_id,filled:r.filled,spent:r.spent,reason:r.reason,createdAt:r.created_at,expiresAt:r.expires_at,updatedAt:r.updated_at};}
+function publicGroup(r){return {id:r.id,accountId:String(r.account_id),budget:r.budget,targets:r.targets,cancelledTargets:r.cancelled_targets||[],linkedOrder:r.linked_order||null,state:r.state==='SENDING'?'UNKNOWN':r.state,winner:r.winner,clientId:r.client_id,filled:r.filled,spent:r.spent,reason:r.reason,createdAt:r.created_at,expiresAt:r.expires_at,updatedAt:r.updated_at};}
 function createOpportunityEngine({db,marketData,account,verifyAccess,guard,locked,ensureOrders,updateOrder,notify,log=console}){
   let schema,busy=false,timer;
   function ensure(){
@@ -70,6 +70,7 @@ function createOpportunityEngine({db,marketData,account,verifyAccess,guard,locke
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),checked_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),expires_at TIMESTAMPTZ NOT NULL
       );
       ALTER TABLE market_spot_opportunities ADD COLUMN IF NOT EXISTS linked_order JSONB;
+      ALTER TABLE market_spot_opportunities ADD COLUMN IF NOT EXISTS cancelled_targets JSONB NOT NULL DEFAULT '[]'::jsonb;
       CREATE UNIQUE INDEX IF NOT EXISTS market_spot_opportunities_active_v2 ON market_spot_opportunities(user_id,account_id) WHERE state IN ('ARMED','SWITCHING','SENDING','UNKNOWN');
       CREATE INDEX IF NOT EXISTS market_spot_opportunities_scan ON market_spot_opportunities(state,checked_at);
       CREATE INDEX IF NOT EXISTS market_spot_opportunities_owner ON market_spot_opportunities(user_id,account_id,created_at DESC);
@@ -80,7 +81,10 @@ function createOpportunityEngine({db,marketData,account,verifyAccess,guard,locke
   async function list(u,a){await ensure();return (await db.query("SELECT * FROM market_spot_opportunities WHERE user_id=$1 AND account_id=$2 ORDER BY (state IN ('ARMED','SWITCHING','SENDING','UNKNOWN')) DESC,created_at DESC LIMIT 30",[u,a])).rows.map(publicGroup);}
   async function eligible(u,a){
     const acc=await account(u,'binance',a);
-    return (await acc.trader.eligibleLinkedBuys()).filter(o=>unfilledLinked(o)).slice(0,100);
+    const [orders,funding]=await Promise.allSettled([acc.trader.eligibleLinkedBuys(),acc.trader.quoteFunding()]);
+    if(orders.status==='rejected'&&funding.status==='rejected')throw safe('Não foi possível consultar o saldo e as compras abertas.',503);
+    return {orders:orders.status==='fulfilled'?orders.value.filter(unfilledLinked):[],funding:funding.status==='fulfilled'?funding.value:null,ordersAvailable:orders.status==='fulfilled'};
+
   }
   async function arm(u,a,input){
     const d=parseDraft(input);await ensure();await verifyAccess(u,'binance');
@@ -138,6 +142,24 @@ function createOpportunityEngine({db,marketData,account,verifyAccess,guard,locke
       await verifyAccess(u,'binance');
       const updated=(await q.query("UPDATE market_spot_opportunities SET targets=$4,updated_at=NOW(),reason=NULL WHERE user_id=$1 AND account_id=$2 AND id=$3 AND state='ARMED' AND expires_at>NOW() RETURNING *",[u,a,id,JSON.stringify([...r.targets,...targets])])).rows[0];
       if(!updated)throw safe('O grupo expirou ou começou a executar. Nenhum alvo adicionado.',409);
+      return publicGroup(updated);
+    });
+  }
+  // Cancel only the selected internal target; never send a cancellation
+  // to Binance. The last remaining alternate closes the group, leaving the
+  // real linked purchase untouched.
+  async function cancelTarget(u,a,id,symbol){
+    if(typeof symbol!=='string'||!/^[A-Z0-9]{2,25}USDT$/.test(symbol))throw safe('Par USDT inválido.');
+    await ensure();
+    return locked(u,'binance',a,async q=>{
+      const r=(await q.query("SELECT * FROM market_spot_opportunities WHERE user_id=$1 AND account_id=$2 AND id=$3 AND state='ARMED' AND expires_at>NOW()",[u,a,id])).rows[0];
+      if(!r)throw safe('O grupo não está mais aguardando. Uma compra enviada não pode ser desfeita por aqui.',409);
+      const selected=r.targets.find(t=>t.symbol===symbol);
+      if(!selected)throw safe('Este alvo não está mais ativo no grupo. Atualize o painel.',409);
+      const rest=r.targets.filter(t=>t.symbol!==symbol);
+      const cancelled=[...(r.cancelled_targets||[]),{...selected,cancelledAt:new Date().toISOString()}];
+      const updated=(await q.query("UPDATE market_spot_opportunities SET targets=$4,cancelled_targets=$5,state=$6,updated_at=NOW(),reason=$7 WHERE user_id=$1 AND account_id=$2 AND id=$3 AND state='ARMED' AND expires_at>NOW() RETURNING *",[u,a,id,JSON.stringify(rest),JSON.stringify(cancelled),rest.length?'ARMED':'CANCELLED',rest.length?r.reason:'Último alvo cancelado. A ordem de compra vinculada, se houver, foi mantida.'])).rows[0];
+      if(!updated)throw safe('O grupo expirou ou começou a executar. Consulte o painel.',409);
       return publicGroup(updated);
     });
   }
@@ -285,6 +307,6 @@ function createOpportunityEngine({db,marketData,account,verifyAccess,guard,locke
     }catch(_){log.warn('[opportunity] ciclo indisponível');}finally{busy=false;}
   }
   function start(){if(!timer){timer=setInterval(()=>void tick(),15000);timer.unref?.();}return timer;}
-  return {arm,addTargets,list,eligible,cancel,tick,start,runGroup};
+  return {arm,addTargets,cancelTarget,list,eligible,cancel,tick,start,runGroup};
 }
 module.exports={parseDraft,parseTargets,reached,candidate,preview,finalState,submitOnce,unchangedLinked,unfilledLinked,cancelledLinked,availableWithLinked,createOpportunityEngine};

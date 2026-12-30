@@ -83,13 +83,16 @@ router.get('/opportunities',route(async(req,res)=>{
   const {accountId}=req.query;checkAccount('binance',accountId);res.json({success:true,groups:await opportunities.list(u(req),accountId)});
 }));
 router.get('/opportunities/eligible-orders',route(async(req,res)=>{
-  const {accountId}=req.query;checkAccount('binance',accountId);res.json({success:true,orders:await opportunities.eligible(u(req),accountId)});
+  const {accountId}=req.query;checkAccount('binance',accountId);res.json({success:true,...await opportunities.eligible(u(req),accountId)});
 }));
 router.post('/opportunities',route(async(req,res)=>{
   const {accountId}=req.body||{};checkAccount('binance',accountId);res.json({success:true,group:await opportunities.arm(u(req),accountId,req.body)});
 }));
 router.post('/opportunities/:id/targets',route(async(req,res)=>{
   const {accountId}=req.body||{};checkAccount('binance',accountId);res.json({success:true,group:await opportunities.addTargets(u(req),accountId,req.params.id,req.body)});
+}));
+router.post('/opportunities/:id/targets/:symbol/cancel',route(async(req,res)=>{
+  const {accountId}=req.body||{};checkAccount('binance',accountId);res.json({success:true,group:await opportunities.cancelTarget(u(req),accountId,req.params.id,req.params.symbol)});
 }));
 router.post('/opportunities/:id/cancel',route(async(req,res)=>{
   const {accountId}=req.body||{};checkAccount('binance',accountId);res.json({success:true,group:await opportunities.cancel(u(req),accountId,req.params.id)});

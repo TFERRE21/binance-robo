@@ -12,7 +12,7 @@ const setup=(fetchOverride)=>{
   const context=vm.createContext({document:{getElementById:node,createElement:tag=>node('generated-'+Math.random()),createDocumentFragment:()=>node('frag-'+Math.random())},localStorage:{getItem:k=>k==='token'?'test':store.get(k),setItem:(k,v)=>store.set(k,v)},window:win,URLSearchParams,AbortSignal,console,fetch:async(url,opts)=>{requests.push({url,opts});return fetchOverride?fetchOverride(url,opts):{ok:true,json:async()=>({success:true})};}});
   // Expose the actual closure internals without starting its background network timers.
   const cut=code.indexOf("  $('smExchange').addEventListener");
-  assert.ok(cut>0);vm.runInContext(code.slice(0,cut)+'\nwindow.testApi={state,tradeReady,simulationReady,bindChartOrders,quickOrder,quickSimulation,setView,radarSignals,requestPanel,topNearLowPairs,nearLowRows,renderNearLows,openNearLow,fillMarkers,renderChartFills,loadChartFills,loadChartOpenBuys,renderOpenBuys,openBuyAutoscale,renderLow24h,clearLow24hLine,low24hLevel,loadHistory,opp,addOpportunityTarget,chooseLinkedOrder,armOpportunity,loadEligibleOrders,loadOpportunities,syncOpportunityAccount,stubNavigation(fn){selectPair=p=>fn(p.id);renderPairs=()=>{};renderTape=()=>{};}};\n})();',context);
+  assert.ok(cut>0);vm.runInContext(code.slice(0,cut)+'\nwindow.testApi={state,tradeReady,simulationReady,bindChartOrders,quickOrder,quickSimulation,setView,radarSignals,requestPanel,topNearLowPairs,nearLowRows,renderNearLows,openNearLow,fillMarkers,renderChartFills,loadChartFills,loadChartOpenBuys,renderOpenBuys,openBuyAutoscale,renderLow24h,clearLow24hLine,low24hLevel,loadHistory,opp,addOpportunityTarget,chooseLinkedOrder,armOpportunity,loadEligibleOrders,loadOpportunities,syncOpportunityAccount,cancelOpportunityTarget,usableFunding,stubNavigation(fn){selectPair=p=>fn(p.id);renderPairs=()=>{};renderTape=()=>{};}};\n})();',context);
   const a=win.testApi,s=a.state;
   Object.assign(s,{account:'7',accounts:[{id:'7',exchange:'binance'}],exchanges:[{id:'binance',tradeEnabled:true}],pair:{id:'PEPEUSDT',base:'PEPE',quote:'USDT',tick:'0.00000001',limit:true,stopMarket:true},chart:{},candles:{},chartKey:'binance:PEPEUSDT:15m',chartData:[{}],lastSnapshot:Date.now(),freshChart:true,quote:{last:'0.00000382'}});
   return {a,s,calls,win,store,node,requests,navigation};
@@ -246,4 +246,32 @@ test('pending addition cannot turn into a new group when existing group finishes
  await x.a.loadOpportunities();x.a.addOpportunityTarget({id:'PEPEUSDT',quote:'USDT'},'0.0000037');assert.equal(x.a.opp.draft.length,1);
  g={...g,state:'FILLED'};await x.a.loadOpportunities();assert.equal(x.a.opp.draft.length,0);assert.equal(x.a.opp.draftGroup,null);assert.equal(x.node('smOpportunityConsent').checked,false);
  await x.a.armOpportunity({preventDefault(){}});assert.ok(x.requests.every(r=>r.opts.method==='GET'));
+});
+
+test('zero free balance shows reserved USDT and auto-selects the single eligible buy without authorizing cancellation',async()=>{
+ const linked={symbol:'XRPUSDT',orderId:'123',clientId:'cpb'+'a'.repeat(28),price:'0.74',quantity:'1000',reserved:'740',filled:'0',spent:'0',status:'NEW'};
+ const x=setup((url,opt)=>({ok:true,json:async()=>url.includes('eligible-orders')?{success:true,orders:[linked],funding:{free:'0',locked:'740',total:'740'},ordersAvailable:true}:{success:true,groups:[]}}));
+ await x.a.loadOpportunities();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(x.a.opp.linked.orderId,'123');assert.equal(x.node('smFundingFree').textContent,'0 USDT');assert.equal(x.node('smFundingLocked').textContent,'740 USDT');assert.equal(x.node('smFundingUsable').textContent,'740 USDT');assert.equal(x.node('smOpportunityBudget').value,'740');
+ assert.equal(x.node('smOpportunityCancelConsent').checked,false);assert.equal(x.node('smOpportunityConsent').checked,false);
+ x.a.addOpportunityTarget({id:'BTCUSDT',quote:'USDT'},'48000');
+ x.node('smOpportunityConsent').checked=true;await x.a.armOpportunity({preventDefault(){}});assert.ok(x.requests.every(r=>r.opts.method==='GET'));
+ x.node('smOpportunityLinked').value='';x.a.chooseLinkedOrder();assert.equal(x.a.opp.linked,null);assert.equal(x.node('smFundingUsable').textContent,'0 USDT');assert.equal(x.node('smOpportunityBudget').value,'0');
+});
+test('only selected reserved amount is usable with multiple open purchases; unrelated reserves remain unavailable',async()=>{
+ const orders=[{symbol:'XRPUSDT',orderId:'123',clientId:'a',price:'0.74',quantity:'1000',reserved:'740',filled:'0',spent:'0',status:'NEW'},{symbol:'ETHUSDT',orderId:'124',clientId:'b',price:'100',quantity:'2',reserved:'200',filled:'0',spent:'0',status:'NEW'}];
+ const x=setup(url=>({ok:true,json:async()=>url.includes('eligible-orders')?{success:true,orders,funding:{free:'10.005',locked:'940',total:'950.005'}}:{success:true,groups:[]}}));
+ await x.a.loadOpportunities();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(x.a.opp.linked,null);assert.equal(x.a.usableFunding(),'10.005');
+ x.node('smOpportunityLinked').value='XRPUSDT:123';x.a.chooseLinkedOrder();assert.equal(x.a.usableFunding(),'750.005');assert.equal(x.node('smOpportunityBudget').value,'750.005');assert.equal(x.node('smFundingTotal').textContent,'950.005 USDT');
+});
+test('individual target cancel calls only symbol-specific route and leaves linked order and other targets active',async()=>{
+ let g={id:'g',state:'ARMED',budget:'740',targets:[{symbol:'BTCUSDT',price:'48000'},{symbol:'ETHUSDT',price:'1550'}],linkedOrder:{symbol:'XRPUSDT',orderId:'123',price:'0.74'},expiresAt:new Date(Date.now()+3600000).toISOString()};
+ const x=setup((url,opt)=>({ok:true,json:async()=>{
+   if(opt.method==='POST'){assert.match(url,/opportunities\/g\/targets\/ETHUSDT\/cancel$/);g={...g,targets:[g.targets[0]],cancelledTargets:[{symbol:'ETHUSDT',price:'1550',cancelledAt:new Date().toISOString()}]};return {success:true,group:g};}
+   return {success:true,groups:[g]};
+ }}));
+ await x.a.loadOpportunities();await x.a.cancelOpportunityTarget('g','ETHUSDT');
+ assert.equal(x.a.opp.groups[0].state,'ARMED');assert.equal(x.a.opp.groups[0].targets.length,1);assert.equal(x.a.opp.groups[0].targets[0].symbol,'BTCUSDT');assert.equal(x.a.opp.groups[0].linkedOrder.orderId,'123');assert.equal(x.a.opp.groups[0].cancelledTargets[0].symbol,'ETHUSDT');
+ assert.equal(x.requests.filter(r=>r.opts.method==='POST').length,1);
 });

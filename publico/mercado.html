@@ -17,13 +17,13 @@
   }catch(_){location.replace('/login.html');}
 })();
 </script>
-<link rel="stylesheet" href="/css/spot-market.css?v=20261230-12">
+<link rel="stylesheet" href="/css/spot-market.css?v=20261230-13">
 <link rel="stylesheet" href="/css/position-chart-orders.css?v=20261230-7">
 <script defer src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="/js/market-page.js?v=20261224-1"></script>
 <script defer src="/js/position-chart-orders.js?v=20261230-8"></script>
 <script defer src="/js/price-alert-panel.js?v=20261230-6"></script>
-<script defer src="/js/spot-market.js?v=20261230-16"></script>
+<script defer src="/js/spot-market.js?v=20261230-17"></script>
 </head>
 <body class="market-page">
 <header class="sm-page-header">
@@ -141,10 +141,17 @@
         <p id="smOpportunityAccount" class="sm-muted">Selecione uma API Binance Spot.</p>
         <form id="smOpportunityForm" autocomplete="off">
           <div id="smOpportunityCreateFields">
+          <div class="sm-opportunity-funding" aria-label="Saldo Binance Spot em USDT">
+            <div><span>Saldo total USDT</span><strong id="smFundingTotal">—</strong><small id="smFundingTotalBrl" class="sm-brl">—</small></div>
+            <div><span>Saldo livre</span><strong id="smFundingFree">—</strong><small id="smFundingFreeBrl" class="sm-brl">—</small></div>
+            <div><span>Reservado na corretora</span><strong id="smFundingLocked">—</strong><small id="smFundingLockedBrl" class="sm-brl">—</small></div>
+            <div class="sm-opportunity-usable"><span>Capital utilizável no grupo</span><strong id="smFundingUsable">—</strong><small id="smFundingUsableBrl" class="sm-brl">—</small><button type="button" class="sm-btn" id="smFundingMax" disabled>Usar máximo</button></div>
+          </div>
+          <p class="sm-muted" id="smFundingStatus" role="status">Consultando saldo Spot e ordens abertas...</p>
           <div class="sm-opportunity-fields"><label>Capital total (USDT)<input id="smOpportunityBudget" inputmode="decimal" maxlength="40" placeholder="0,00"><small id="smOpportunityBrl" class="sm-brl">—</small></label><label>Validade<select id="smOpportunityHours"><option value="1">1 hora</option><option value="6">6 horas</option><option value="24" selected>24 horas</option><option value="72">72 horas</option></select></label></div>
           <div class="sm-opportunity-link">
-            <div class="sm-card-head"><div><h3>Usar saldo de compra aberta</h3><p>Opcional. Vincule uma única ordem limite de compra Binance que ainda não executou. Outras ordens e proteções não serão canceladas.</p></div><button type="button" class="sm-btn" id="smOpportunityFindOrders" disabled>Buscar ordens abertas</button></div>
-            <label>Ordem a substituir<select id="smOpportunityLinked" disabled><option value="">Nenhuma · usar saldo livre</option></select></label>
+            <div class="sm-card-head"><div><h3>Usar saldo de compra aberta</h3><p>Escolha uma compra limite Binance sem execução para reaproveitar seu capital reservado. Uma única ordem elegível é pré-selecionada, sem autorizar cancelamento. Outras ordens e proteções permanecem intactas.</p></div><button type="button" class="sm-btn" id="smOpportunityFindOrders" disabled>Buscar ordens abertas</button></div>
+            <label>Ordem a substituir<select id="smOpportunityLinked" disabled><option value="">Nenhuma · usar apenas saldo livre</option></select></label>
             <p class="sm-muted" id="smOpportunityLinkedStatus">Sem ordem vinculada.</p>
             <label class="sm-opportunity-consent" id="smOpportunityCancelLabel" hidden><input type="checkbox" id="smOpportunityCancelConsent"> Autorizo cancelar somente esta ordem se outro alvo vencer, antes de comprar a nova moeda.</label>
           </div>

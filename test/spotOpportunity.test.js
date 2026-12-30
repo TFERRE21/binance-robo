@@ -166,3 +166,35 @@ test('extends exact ARMED group with many targets preserving priority, budget, e
  await assert.rejects(()=>engine.addTargets('1','2','g',{...body,targets:[{symbol:source.symbol,price:'0.7'}]}),/já pertence/);
  row.state='SWITCHING';await assert.rejects(()=>engine.addTargets('1','2','g',{...body,targets:[{symbol:'NEWUSDT',price:'1'}]}),/não está mais/);assert.equal(writes,1);
 });
+
+test('Binance funding reads actual free, locked and total USDT exactly via signed GET',async()=>{
+ const calls=[];
+ const trader=createTrader('binance',{key:'test',secret:'test'},{fetcher:async(url,opts)=>{
+   calls.push({url:new URL(url),method:opts.method});
+   return {ok:true,status:200,json:async()=>({accountType:'SPOT',balances:[{asset:'USDT',free:'0.01675',locked:'743.38325'},{asset:'BTC',free:'9',locked:'1'}]})};
+ }});
+ assert.deepEqual(await trader.quoteFunding(),{free:'0.01675',locked:'743.38325',total:'743.4'});
+ assert.equal(calls.length,1);assert.equal(calls[0].method,'GET');assert.equal(calls[0].url.pathname,'/api/v3/account');
+});
+test('eligible funding lists reserved balances separately and never reclassifies them as free or places/cancels orders',async()=>{
+ const trader={eligibleLinkedBuys:async()=>[source,{...source,status:'PARTIALLY_FILLED',filled:'1'}],quoteFunding:async()=>({free:'0',locked:'740',total:'740'}),placeOpportunity:()=>assert.fail('no buy'),cancelLinkedBuy:()=>assert.fail('no cancel')};
+ const engine=createOpportunityEngine({account:async(u,e,a)=>{assert.deepEqual([u,e,a],['1','binance','2']);return {trader};}});
+ const f=await engine.eligible('1','2');assert.equal(f.orders.length,1);assert.equal(f.orders[0].orderId,source.orderId);assert.deepEqual(f.funding,{free:'0',locked:'740',total:'740'});
+ trader.eligibleLinkedBuys=async()=>{throw Error('unavailable');};
+ const partial=await engine.eligible('1','2');assert.equal(partial.ordersAvailable,false);assert.equal(partial.funding.locked,'740');
+});
+test('cancel one target preserves other targets, capital, validity, linked order and order of priority; last target ends group only',async()=>{
+ const expires_at=new Date(Date.now()+3600000),original={id:'g',user_id:1,account_id:2,budget:'740',state:'ARMED',targets:[{symbol:'BTCUSDT',price:'48000'},{symbol:'ETHUSDT',price:'1550'},{symbol:'SOLUSDT',price:'58'}],linked_order:source,expires_at};
+ let row={...original},writes=0;
+ const q={query:async(sql,args=[])=>{
+   assert.deepEqual(args.slice(0,3),['1','2','g']);
+   if(sql.startsWith('SELECT * FROM market_spot_opportunities'))return {rows:row.state==='ARMED'?[row]:[]};
+   if(sql.startsWith('UPDATE market_spot_opportunities SET targets=')){assert.match(sql,/state='ARMED' AND expires_at>NOW/);writes++;row={...row,targets:JSON.parse(args[3]),cancelled_targets:JSON.parse(args[4]),state:args[5],reason:args[6]};return {rows:[row]};}
+   assert.fail('unexpected SQL '+sql);
+ }};
+ const engine=createOpportunityEngine({db:{query:async()=>{}},ensureOrders:async()=>{},account:async()=>assert.fail('no exchange access for internal cancellation'),locked:async(u,_ex,a,fn)=>{assert.equal(u,'1');assert.equal(a,'2');return fn(q);}});
+ const g=await engine.cancelTarget('1','2','g','ETHUSDT');assert.equal(g.state,'ARMED');assert.deepEqual(g.targets.map(t=>t.symbol),['BTCUSDT','SOLUSDT']);assert.equal(g.cancelledTargets[0].symbol,'ETHUSDT');assert.equal(g.budget,'740');assert.equal(g.linkedOrder.orderId,source.orderId);assert.equal(g.expiresAt,expires_at);
+ await assert.rejects(()=>engine.cancelTarget('1','2','g','XRPUSDT'),/não está mais ativo/);assert.equal(writes,1);
+ await engine.cancelTarget('1','2','g','BTCUSDT');const last=await engine.cancelTarget('1','2','g','SOLUSDT');assert.equal(last.state,'CANCELLED');assert.equal(last.targets.length,0);assert.equal(last.cancelledTargets.length,3);assert.equal(last.linkedOrder.orderId,source.orderId);
+ await assert.rejects(()=>engine.cancelTarget('1','2','g','SOLUSDT'),/não está mais aguardando/);assert.equal(writes,3);
+});

@@ -134,6 +134,14 @@ function createTrader(ex,creds,{fetcher=fetch,now=()=>Date.now()}={}){
     }
     return ex==='binance'?d:ex==='bybit'?d.result:d.data;
   }
+  async function quoteFunding(){
+    if(ex!=='binance')throw safe('Saldo reservado disponível para Binance Spot.');
+    const d=await request('/api/v3/account','GET');
+    if(d.accountType&&d.accountType!=='SPOT'||!Array.isArray(d.balances))throw safe('Saldo Spot não verificável.',503);
+    const item=d.balances.find(x=>x.asset==='USDT');
+    const free=item?decimal(item.free,'Saldo livre USDT'):0n,locked=item?decimal(item.locked,'Saldo reservado USDT'):0n;
+    return {free:text(free),locked:text(locked),total:text(free+locked)};
+  }
   async function balances(m){
     if(ext){await ext.permissions();const [base,quote]=await Promise.all([ext.free(m.base),ext.free(m.quote)]);return {base:plainNumber(base),quote:plainNumber(quote)};}
     const [d,permissions]=await Promise.all([request('/api/v3/account','GET'),request('/sapi/v1/account/apiRestrictions','GET')]);
@@ -198,6 +206,6 @@ function createTrader(ex,creds,{fetcher=fetch,now=()=>Date.now()}={}){
     // The exchange itself will reject cancellation if any fill has occurred.
     return request('/api/v3/order','DELETE',{...linkedRef(ref),cancelRestrictions:'ONLY_NEW'},true);
   }
-  return {balances,place,placeOpportunity:(v,id)=>place(v,id,true),lookup,cancel,fills,openBuys,eligibleLinkedBuys,lookupLinkedBuy,cancelLinkedBuy};
+  return {balances,quoteFunding,place,placeOpportunity:(v,id)=>place(v,id,true),lookup,cancel,fills,openBuys,eligibleLinkedBuys,lookupLinkedBuy,cancelLinkedBuy};
 }
 module.exports={decimal,text,validateBuy,orderPayload,normalizeStatus,normalizeLinkedBuy,linkedRef,createTrader};

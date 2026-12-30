@@ -133,3 +133,7 @@ body.market-page *{box-sizing:border-box}
 .sm-fill-scroll{max-height:220px;overflow:auto;margin:8px 0}.sm-fill-scroll table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 .sm-fill-scroll th,.sm-fill-scroll td{padding:6px;text-align:left;border-bottom:1px solid var(--sm-border);white-space:nowrap}
 .sm-fill-scroll th{position:sticky;top:0;background:var(--sm-surface)}
+
+.sm-open-buy-label{color:#3188c7}.sm-open-buy-tools{margin-top:1px}
+.sm-history table{min-width:1000px}.sm-history .sm-order-requested{white-space:nowrap}
+.sm-history td:last-child .sm-btn{margin:2px 3px 2px 0}

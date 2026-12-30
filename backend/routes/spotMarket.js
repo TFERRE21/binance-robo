@@ -104,6 +104,15 @@ router.get('/fills',route(async(req,res)=>{
   const data=await a.trader.fills(symbol);
   res.json({success:true,exchange,symbol,accountId,...data});
 }));
+// GET only, no order creation/cancellation; validate the owner and exact pair.
+router.get('/open-buys',route(async(req,res)=>{
+  const {exchange,symbol,accountId}=req.query;checkPair(exchange,symbol);checkAccount(exchange,accountId);
+  if(exchange!=='binance')throw safe('Ordens abertas disponíveis para Binance Spot.',400);
+  const a=await account(u(req),exchange,accountId);
+  await marketData.market(exchange,symbol);
+  const data=await a.trader.openBuys(symbol);
+  res.json({success:true,exchange,symbol,accountId,...data});
+}));
 router.get('/balances',route(async(req,res)=>{
   const {exchange,symbol,accountId}=req.query;checkPair(exchange,symbol);
   const a=await account(u(req),exchange,accountId),m=await marketData.market(exchange,symbol);

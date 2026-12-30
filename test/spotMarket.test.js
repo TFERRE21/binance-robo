@@ -78,3 +78,16 @@ test('Binance private execution history uses signed GET only with the exact symb
  assert.equal(d.partial,true);assert.equal(d.limited,false);assert.equal(d.updatedAt,now);
  await assert.rejects(()=>trader.fills('ETHBTC/INVALID'),/Binance Spot/);assert.equal(requests.length,1);
 });
+
+test('Binance open buys use signed read-only exact-symbol request, with only live limit buys and remaining quantity',async()=>{
+ const calls=[],symbol='ETHBTC',now=1700000000000;
+ const order=(id,over={})=>({symbol,orderId:id,side:'BUY',type:'LIMIT',status:'NEW',price:'0.05000000',origQty:'10',executedQty:'0',...over});
+ const data=[order(1),order(2,{status:'PARTIALLY_FILLED',executedQty:'2.125'}),order(3,{side:'SELL'}),order(4,{type:'MARKET'}),order(5,{status:'FILLED',executedQty:'10'}),order(6,{symbol:'BTCUSDT'}),order(7,{status:'PARTIALLY_FILLED',executedQty:'10'}),order(8,{type:'LIMIT_MAKER',price:'0.04'})];
+ const t=createTrader('binance',{key:'test-key',secret:'test-secret'},{now:()=>now,fetcher:async(url,opts)=>{calls.push({url:new URL(url),opts});return {ok:true,status:200,json:async()=>data};}});
+ const result=await t.openBuys(symbol);
+ assert.equal(calls.length,1);assert.equal(calls[0].url.pathname,'/api/v3/openOrders');assert.equal(calls[0].url.searchParams.get('symbol'),symbol);
+ assert.ok(calls[0].url.searchParams.get('signature'));assert.equal(calls[0].opts.method,'GET');
+ assert.deepEqual(result.orders,[{id:'1',price:'0.05',quantity:'10',filled:'0',remaining:'10',state:'OPEN'},{id:'2',price:'0.05',quantity:'10',filled:'2.125',remaining:'7.875',state:'PARTIAL'},{id:'8',price:'0.04',quantity:'10',filled:'0',remaining:'10',state:'OPEN'}]);
+ assert.equal(result.partial,true);assert.equal(result.updatedAt,now);
+ await assert.rejects(()=>t.openBuys('ETHBTC/INVALID'),/Binance Spot/);assert.equal(calls.length,1);
+});

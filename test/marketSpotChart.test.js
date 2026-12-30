@@ -12,7 +12,7 @@ const setup=(fetchOverride)=>{
   const context=vm.createContext({document:{getElementById:node,createElement:tag=>node('generated-'+Math.random()),createDocumentFragment:()=>node('frag-'+Math.random())},localStorage:{getItem:k=>k==='token'?'test':store.get(k),setItem:(k,v)=>store.set(k,v)},window:win,URLSearchParams,AbortSignal,console,fetch:async(url,opts)=>{requests.push({url,opts});return fetchOverride?fetchOverride(url,opts):{ok:true,json:async()=>({success:true})};}});
   // Expose the actual closure internals without starting its background network timers.
   const cut=code.indexOf("  $('smExchange').addEventListener");
-  assert.ok(cut>0);vm.runInContext(code.slice(0,cut)+'\nwindow.testApi={state,tradeReady,simulationReady,bindChartOrders,quickOrder,quickSimulation,setView,radarSignals,requestPanel,topNearLowPairs,nearLowRows,renderNearLows,openNearLow,fillMarkers,renderChartFills,loadChartFills,stubNavigation(fn){selectPair=p=>fn(p.id);renderPairs=()=>{};renderTape=()=>{};}};\n})();',context);
+  assert.ok(cut>0);vm.runInContext(code.slice(0,cut)+'\nwindow.testApi={state,tradeReady,simulationReady,bindChartOrders,quickOrder,quickSimulation,setView,radarSignals,requestPanel,topNearLowPairs,nearLowRows,renderNearLows,openNearLow,fillMarkers,renderChartFills,loadChartFills,loadChartOpenBuys,renderOpenBuys,openBuyAutoscale,loadHistory,stubNavigation(fn){selectPair=p=>fn(p.id);renderPairs=()=>{};renderTape=()=>{};}};\n})();',context);
   const a=win.testApi,s=a.state;
   Object.assign(s,{account:'7',accounts:[{id:'7',exchange:'binance'}],exchanges:[{id:'binance',tradeEnabled:true}],pair:{id:'PEPEUSDT',base:'PEPE',quote:'USDT',tick:'0.00000001',limit:true,stopMarket:true},chart:{},candles:{},chartKey:'binance:PEPEUSDT:15m',chartData:[{}],lastSnapshot:Date.now(),freshChart:true,quote:{last:'0.00000382'}});
   return {a,s,calls,win,store,node,requests,navigation};
@@ -137,4 +137,44 @@ test('market simulation is available without a trading API, but rejects stale qu
   assert.equal(x.requests.length,0);assert.equal(x.a.quickOrder('SELL'),false);
   x.s.lastSnapshot=Date.now()-21000;assert.equal(x.a.quickSimulation('BUY'),false);
   assert.match(html,/id="smSimBuy"/);assert.match(html,/id="smSimSell"/);
+});
+
+function mockOrderLines(x){
+  const lines=[];
+  x.s.candles.createPriceLine=options=>{const line={options,applyOptions(o){this.options=o;}};lines.push(line);return line;};
+  x.s.candles.removePriceLine=line=>{const i=lines.indexOf(line);if(i>=0)lines.splice(i,1);};
+  x.node('smShowOpenBuys').checked=true;
+  return lines;
+}
+const openBuy=(id,price,remaining='100',state='OPEN')=>({id,price,remaining,state});
+const openBuyResponse=(accountId,orders)=>({ok:true,json:async()=>({success:true,exchange:'binance',symbol:'PEPEUSDT',accountId,orders,updatedAt:Date.now()})});
+test('confirmed active buys draw dashed separate lines, group same level, include distant limit in autoscale and clear on fill/cancel',async()=>{
+ let orders=[openBuy('1','0.00000350','100'),openBuy('2','0.00000350','50'),openBuy('3','0.00000365','10','PARTIAL')];
+ const x=setup(()=>openBuyResponse('7',orders)),lines=mockOrderLines(x);
+ await x.a.loadChartOpenBuys(true);
+ assert.equal(lines.length,2);assert.equal(lines[0].options.price,.0000035);assert.match(lines[0].options.title,/COMPRAS ABERTAS \(2\)/);
+ assert.equal(lines[1].options.lineStyle,2);assert.match(lines[1].options.title,/COMPRA PARCIAL · 10 PEPE/);
+ const scale=x.a.openBuyAutoscale(()=>({priceRange:{minValue:.00000375,maxValue:.000004}}));
+ assert.equal(scale.priceRange.minValue,.0000035);assert.equal(scale.priceRange.maxValue,.000004);
+ assert.match(x.node('smOpenBuyStatus').textContent,/3 compra/);
+ orders=[];await x.a.loadChartOpenBuys(true);assert.equal(lines.length,0);assert.match(x.node('smOpenBuyStatus').textContent,/Nenhuma compra limite aberta/);
+ assert.equal(x.requests.every(r=>r.opts.method==='GET'),true);
+});
+test('open buy lines cannot leak after account switch, and hide when toggled or when data fails',async()=>{
+ const pending=[];const x=setup(url=>new Promise(resolve=>pending.push({url,resolve})));const lines=mockOrderLines(x);
+ const a=x.a.loadChartOpenBuys(true);assert.match(pending[0].url,/accountId=7/);
+ x.s.accounts.push({id:'8',exchange:'binance'});x.s.account='8';const b=x.a.loadChartOpenBuys(true);
+ pending[1].resolve(openBuyResponse('8',[openBuy('2','0.0000038')]));await b;assert.equal(lines.length,1);
+ pending[0].resolve(openBuyResponse('7',[openBuy('1','0.0000032')]));await a;assert.equal(lines.length,1);assert.equal(lines[0].options.price,.0000038);
+ x.node('smShowOpenBuys').checked=false;x.a.renderOpenBuys();assert.equal(lines.length,0);
+ x.node('smShowOpenBuys').checked=true;x.a.renderOpenBuys();assert.equal(lines.length,1);
+ const err=x.a.loadChartOpenBuys(true);pending[2].resolve({ok:false,json:async()=>({success:false,message:'indisponível'})});await err;assert.equal(lines.length,0);
+ assert.match(x.node('smOpenBuyStatus').textContent,/indisponíveis/);
+});
+test('history displays requested per-unit limit, total, quantity requested and executed in separate cells and a chart shortcut',async()=>{
+ const o={id:'order1',symbol:'XRPUSDT',state:'OPEN',createdAt:'2026-12-30T16:02:11Z',orderId:'16039133146',filled:'0',preview:{base:'XRP',quote:'USDT',type:'LIMIT',price:'0.75',budget:'743.25',quantity:'991'}};
+ const x=setup(()=>({ok:true,json:async()=>({success:true,orders:[o]})}));
+ await x.a.loadHistory();const row=x.node('smHistory').children[0],cells=row.children;
+ assert.equal(cells.length,10);assert.equal(cells[3].textContent,'0.75 USDT');assert.equal(cells[4].textContent,'743.25 USDT');assert.equal(cells[5].textContent,'991 XRP');assert.equal(cells[6].textContent,'0 XRP');
+ assert.equal(cells[9].children[0].textContent,'Ver gráfico');assert.match(html,/<th>Preço da ordem \/ unidade<\/th>/);
 });

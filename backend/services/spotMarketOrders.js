@@ -81,6 +81,23 @@ function normalizeBinanceFills(raw,symbol){
   }
   return {fills:[...byId.values()].sort((a,b)=>a.time-b.time||a.id.localeCompare(b.id)),limited:raw.length>=1000,partial};
 }
+// Open limit buys are separate from fills and from locally saved previews.
+function normalizeBinanceOpenBuys(raw,symbol){
+  if(!Array.isArray(raw))throw safe('Ordens abertas indisponíveis.',503);
+  const byId=new Map();let partial=false;
+  for(const row of raw){
+    if(row?.symbol!==symbol){partial=true;continue;}
+    if(row.side!=='BUY'||!['LIMIT','LIMIT_MAKER'].includes(row.type)||!['NEW','PARTIALLY_FILLED'].includes(row.status))continue;
+    try{
+      const id=typeof row.orderId==='string'?row.orderId:Number.isSafeInteger(row.orderId)?String(row.orderId):'';
+      if(!/^\d{1,30}$/.test(id))throw Error();
+      const price=positive(row.price,'Preço limite'),quantity=positive(row.origQty,'Quantidade'),filled=decimal(row.executedQty,'Quantidade executada');
+      if(filled<0n||filled>=quantity||row.status==='NEW'&&filled!==0n||row.status==='PARTIALLY_FILLED'&&filled===0n)throw Error();
+      byId.set(id,{id,price:text(price),quantity:text(quantity),filled:text(filled),remaining:text(quantity-filled),state:row.status==='NEW'?'OPEN':'PARTIAL'});
+    }catch(_){partial=true;}
+  }
+  return {orders:[...byId.values()],partial};
+}
 function createTrader(ex,creds,{fetcher=fetch,now=()=>Date.now()}={}){
   if(!validExchange(ex))throw safe('Corretora inválida.');
   const ext=ex==='binance'?null:createSpot(ex,creds,{fetcher,now});
@@ -140,6 +157,11 @@ function createTrader(ex,creds,{fetcher=fetch,now=()=>Date.now()}={}){
     const raw=await request('/api/v3/myTrades','GET',{symbol,limit:1000});
     return {...normalizeBinanceFills(raw,symbol),updatedAt:now()};
   }
-  return {balances,place,lookup,cancel,fills};
+  async function openBuys(symbol){
+    if(ex!=='binance'||typeof symbol!=='string'||!/^[A-Z0-9]{2,30}$/.test(symbol))throw safe('Ordens abertas disponíveis para Binance Spot.');
+    const raw=await request('/api/v3/openOrders','GET',{symbol});
+    return {...normalizeBinanceOpenBuys(raw,symbol),updatedAt:now()};
+  }
+  return {balances,place,lookup,cancel,fills,openBuys};
 }
 module.exports={decimal,text,validateBuy,orderPayload,normalizeStatus,createTrader};

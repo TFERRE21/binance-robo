@@ -17,13 +17,13 @@
   }catch(_){location.replace('/login.html');}
 })();
 </script>
-<link rel="stylesheet" href="/css/spot-market.css?v=20261230-7">
+<link rel="stylesheet" href="/css/spot-market.css?v=20261230-8">
 <link rel="stylesheet" href="/css/position-chart-orders.css?v=20261230-7">
 <script defer src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="/js/market-page.js?v=20261224-1"></script>
 <script defer src="/js/position-chart-orders.js?v=20261230-7"></script>
 <script defer src="/js/price-alert-panel.js?v=20261230-6"></script>
-<script defer src="/js/spot-market.js?v=20261230-11"></script>
+<script defer src="/js/spot-market.js?v=20261230-12"></script>
 </head>
 <body class="market-page">
 <header class="sm-page-header">
@@ -91,6 +91,7 @@
         <div class="sm-chart-tools"><div id="smPeriods" class="sm-periods" aria-label="Período do gráfico"><button type="button" data-period="1m">1m</button><button type="button" data-period="3m">3m</button><button type="button" data-period="5m">5m</button><button type="button" data-period="15m" aria-pressed="true">15m</button><button type="button" data-period="30m">30m</button><button type="button" data-period="1h">1h</button><button type="button" data-period="4h">4h</button><button type="button" data-period="1d">1D</button></div><div class="sm-view-tools"><select id="smView" aria-label="Visualização do gráfico"><option value="full">Completa</option><option value="wide">Gráfico + pares</option><option value="focus">Só gráfico</option></select><button type="button" class="sm-btn" id="smFit">Ajustar zoom</button></div></div>
         <div class="sm-indicator-bar"><label><input type="checkbox" id="smMaToggle" checked> Médias móveis</label><span id="smMa7">MA7 —</span><span id="smMa25">MA25 —</span><span id="smMa99">MA99 —</span><button type="button" id="smAnalyze" class="sm-btn sm-ai-btn" disabled>✦ Analisar com IA</button></div>
         <div class="sm-fill-tools"><label><input type="checkbox" id="smShowFills" checked> Minhas execuções</label><span class="sm-green">▲ Compra</span><span class="sm-red">▼ Venda</span><button class="sm-btn" type="button" id="smFillRefresh">Atualizar histórico</button><span class="sm-muted" id="smFillStatus" role="status">Selecione uma conta Binance.</span></div>
+        <div class="sm-fill-tools sm-open-buy-tools"><label class="sm-open-buy-label"><input type="checkbox" id="smShowOpenBuys" checked> ━ Compras abertas</label><span id="smOpenBuyStatus" class="sm-muted" role="status">Selecione uma conta Binance e um par.</span></div>
         <div id="smOhlc" class="sm-ohlc">Abertura — · Máxima — · Mínima — · Fechamento —</div>
         <div id="smOhlcBrl" class="sm-muted sm-ohlc">—</div><div class="sm-chart-holder" id="operationChartOrderHost"><div id="smChart"></div><div id="smChartEmpty" class="sm-chart-empty">Selecione um par para exibir candles reais.</div>
         <div id="operationChartOrderLine" class="cp-chart-order-cursor" hidden></div>
@@ -158,7 +159,7 @@
       </article>
     </aside>
   </div>
-  <article class="sm-card sm-history" id="smHistoryPanel"><div class="sm-card-head"><div><h3>Minhas compras</h3><p class="sm-muted">Ordens enviadas pelo Mercado Spot, por conta. Consulte o status confirmado na corretora.</p></div><button type="button" class="sm-btn" id="smHistoryRefresh">Atualizar histórico</button></div><div class="sm-status" id="smHistoryStatus" role="status"></div><div class="sm-history-scroll"><table><thead><tr><th>Data</th><th>Par</th><th>Tipo</th><th>Valor</th><th>Quantidade executada</th><th>Status</th><th>Identificador</th><th>Ações</th></tr></thead><tbody id="smHistory"><tr><td colspan="8">Selecione uma conta.</td></tr></tbody></table></div></article>
+  <article class="sm-card sm-history" id="smHistoryPanel"><div class="sm-card-head"><div><h3>Minhas compras</h3><p class="sm-muted">Ordens enviadas pelo Mercado Spot, por conta. Consulte o status confirmado na corretora.</p></div><button type="button" class="sm-btn" id="smHistoryRefresh">Atualizar histórico</button></div><div class="sm-status" id="smHistoryStatus" role="status"></div><div class="sm-history-scroll"><table><thead><tr><th>Data</th><th>Par</th><th>Tipo</th><th>Preço da ordem / unidade</th><th>Valor total da ordem</th><th>Quantidade solicitada</th><th>Quantidade executada</th><th>Status</th><th>Identificador</th><th>Ações</th></tr></thead><tbody id="smHistory"><tr><td colspan="10">Selecione uma conta.</td></tr></tbody></table></div></article>
   <dialog id="smConfirmDialog" class="sm-dialog" aria-labelledby="smConfirmTitle"><div class="sm-card-head"><h3 id="smConfirmTitle">Confirme sua compra real</h3><button type="button" class="sm-btn" id="smConfirmClose">Fechar</button></div><div id="smConfirmationDetails" class="sm-confirm-details"></div><p class="sm-risk">Você está autorizando uma ordem de compra real na corretora selecionada, usando o saldo disponível. A prévia não garante preço de execução nem lucro. Taxas podem reduzir a quantidade recebida.</p><label class="sm-confirm-check"><input type="checkbox" id="smConsent"> Revisei a corretora, conta, par e valor e autorizo esta compra.</label><div class="sm-status" id="smConfirmationStatus" role="status"></div><button type="button" class="sm-buy-button" id="smConfirm" disabled>Confirmar compra real</button></dialog>
 </section>
 </main>

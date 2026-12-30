@@ -12,7 +12,7 @@ const setup=()=>{
   const context=vm.createContext({document:{getElementById:node,createElement:tag=>node('generated-'+Math.random()),createDocumentFragment:()=>node('frag-'+Math.random())},localStorage:{getItem:k=>k==='token'?'test':store.get(k),setItem:(k,v)=>store.set(k,v)},window:win,URLSearchParams,AbortSignal,console,fetch:async(url,opts)=>{requests.push({url,opts});return {ok:true,json:async()=>({success:true})};}});
   // Expose the actual closure internals without starting its background network timers.
   const cut=code.indexOf("  $('smExchange').addEventListener");
-  assert.ok(cut>0);vm.runInContext(code.slice(0,cut)+'\nwindow.testApi={state,tradeReady,bindChartOrders,quickOrder,setView,radarSignals,requestPanel,nearLowRows,renderNearLows,openNearLow,stubNavigation(fn){selectPair=p=>fn(p.id);renderPairs=()=>{};renderTape=()=>{};}};\n})();',context);
+  assert.ok(cut>0);vm.runInContext(code.slice(0,cut)+'\nwindow.testApi={state,tradeReady,bindChartOrders,quickOrder,setView,radarSignals,requestPanel,topNearLowPairs,nearLowRows,renderNearLows,openNearLow,stubNavigation(fn){selectPair=p=>fn(p.id);renderPairs=()=>{};renderTape=()=>{};}};\n})();',context);
   const a=win.testApi,s=a.state;
   Object.assign(s,{account:'7',accounts:[{id:'7',exchange:'binance'}],exchanges:[{id:'binance',tradeEnabled:true}],pair:{id:'PEPEUSDT',base:'PEPE',quote:'USDT',tick:'0.00000001',limit:true,stopMarket:true},chart:{},candles:{},chartKey:'binance:PEPEUSDT:15m',chartData:[{}],lastSnapshot:Date.now(),freshChart:true,quote:{last:'0.00000382'}});
   return {a,s,calls,win,store,node,requests,navigation};
@@ -50,24 +50,25 @@ test('Spot trade panel sits immediately below the chart and before price alerts'
 });
 
 const lowPair=(id,last,low,quote='USDT',volume='20')=>({id,base:id,quote,ticker:{last,low,volume}});
+const ranked=(x,pairs)=>{x.s.assetStatus='ok';x.s.assets=new Map(pairs.map((p,i)=>[p.base,{marketCap:1e9-i*1e6,name:p.base}]));};
 test('24h low scan includes exact low and 1% boundary, sorts all eligible USDT pairs and rejects missing or inconsistent data',()=>{
   const x=setup();
   const pairs=[lowPair('OUT','101.00001','100'),lowPair('EDGE','101','100'),lowPair('LOW','0.0000038','0.0000038'),lowPair('HALF','0.000003819','0.0000038'),lowPair('MISSING','1',null),lowPair('ZERO','1','0'),lowPair('BAD','2','NaN'),lowPair('BELOW','99','100'),lowPair('NONFIN','Infinity','2'),lowPair('OTHER','100','100','BTC'),lowPair('ALSOLOW','10','10','USDT','100'),{id:'NONE',quote:'USDT'}];
-  const rows=x.a.nearLowRows(pairs);
+  ranked(x,pairs);const rows=x.a.nearLowRows(pairs);
   assert.deepEqual(Array.from(rows,r=>r.p.id),['ALSOLOW','LOW','HALF','EDGE']);
   assert.equal(rows[1].distance,0);assert.ok(Math.abs(rows[2].distance-0.5)<1e-10);assert.ok(Math.abs(rows[3].distance-1)<1e-10);
 });
 test('near-low list follows the buy radar, paginates all matches and clears old results when quotes fail',()=>{
   const radar=html.indexOf('id="smRadarRows"'),low=html.indexOf('id="smNearLowRows"'),market=html.indexOf('<div class="sm-market-grid">');
   assert.ok(radar<low&&low<market);
-  const x=setup();x.s.lowCatalogAt=Date.now();x.s.pairs=Array.from({length:8},(_,i)=>lowPair('P'+i,'100','100'));
+  const x=setup();x.s.lowCatalogAt=Date.now();x.s.pairs=Array.from({length:8},(_,i)=>lowPair('P'+i,'100','100'));ranked(x,x.s.pairs);
   x.a.renderNearLows();assert.equal(x.node('smNearLowRows').children.length,6);assert.equal(x.node('smNearLowPage').textContent,'1 / 2');
   assert.equal(x.node('smNearLowNext').disabled,false);assert.match(x.node('smNearLowStatus').textContent,/8 de 8/);
   x.s.lowPage=1;x.a.renderNearLows();assert.equal(x.node('smNearLowRows').children.length,2);assert.equal(x.node('smNearLowNext').disabled,true);
   x.s.lowCatalogError=true;x.a.renderNearLows();assert.equal(x.node('smNearLowRows').children.length,0);assert.match(x.node('smNearLowStatus').textContent,/indisponíveis/);
 });
 test('near-low actions select the exact current pair and open only the chart or purchase panel; stale exchange or price is rejected',()=>{
-  const x=setup();x.s.lowCatalogAt=Date.now();x.s.pairs=[lowPair('PEPEUSDT','100','100')];x.a.stubNavigation(id=>x.navigation.push(['select',id]));
+  const x=setup();x.s.lowCatalogAt=Date.now();x.s.pairs=[{...lowPair('PEPEUSDT','100','100'),base:'PEPE'}];ranked(x,x.s.pairs);x.a.stubNavigation(id=>x.navigation.push(['select',id]));
   x.a.renderNearLows();const buttons=x.node('smNearLowRows').children[0].children[2].children;
   buttons[0].events.click();buttons[1].events.click();
   assert.deepEqual(x.navigation,[['select','PEPEUSDT'],['scroll','smChart'],['select','PEPEUSDT'],['scroll','smTradePanel']]);assert.equal(x.calls.length,0);assert.equal(x.requests.length,0);
@@ -80,4 +81,24 @@ test('market ticker scrolls three times slower while retaining pause and reduced
   assert.match(css,/animation:sm-tape-scroll 195s linear infinite/);
   assert.match(css,/\.sm-tape-track\.sm-tape-paused\{animation-play-state:paused\}/);
   assert.match(css,/prefers-reduced-motion:reduce\)\{\.sm-tape-track\.sm-tape-moving\{animation:none\}/);
+});
+
+test('select 20 verified largest eligible USDT assets BEFORE applying low threshold, never backfill with small caps or volume',()=>{
+  const x=setup(),large=Array.from({length:25},(_,i)=>lowPair('COIN'+i,i<3?'103':'100','100'));
+  const excluded=['USDT','USDC','U','BFUSD','EURI','TUSD','WBTC','STETH','NEWUSD'].map(id=>lowPair(id,'100','100'));
+  const noMeta=lowPair('UNKNOWN','100','100','USDT','999999999999');
+  const wrongQuote=lowPair('EURPAIR','100','100','EUR');
+  const pairs=[...excluded,wrongQuote,...large,noMeta];ranked(x,pairs.slice(0,-1));
+  assert.deepEqual(Array.from(x.a.topNearLowPairs(pairs),p=>p.id),large.slice(0,20).map(p=>p.id));
+  const rows=x.a.nearLowRows(pairs);
+  assert.equal(rows.length,17);assert.ok(rows.every(r=>large.slice(3,20).some(p=>p.id===r.p.id)));
+  assert.ok(!rows.some(r=>r.p.id==='COIN20'||r.p.id==='UNKNOWN'));
+});
+test('ranking unavailable hides near-low list rather than silently using all coins or volume',()=>{
+  const x=setup();x.s.lowCatalogAt=Date.now();x.s.pairs=[lowPair('BTC','100','100')];ranked(x,x.s.pairs);
+  x.a.renderNearLows();assert.equal(x.node('smNearLowRows').children.length,1);
+  x.s.assetStatus='unavailable';x.a.renderNearLows();
+  assert.equal(x.node('smNearLowRows').children.length,0);assert.match(x.node('smNearLowStatus').textContent,/Ranking de capitalização indisponível/);
+  x.s.assetStatus='stale';x.s.assetUpdatedAt=Date.now()-1800000;x.a.renderNearLows();
+  assert.equal(x.node('smNearLowRows').children.length,1);assert.match(x.node('smNearLowStatus').textContent,/Ranking anterior/);
 });

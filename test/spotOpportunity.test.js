@@ -7,7 +7,7 @@ const input={confirmation:'ATIVAR COMPRA AUTOMATICA',budget:'750',hours:24,targe
 const market={id:'BTCUSDT',base:'BTC',quote:'USDT',limit:true,step:'0.00001',tick:'0.01',minCost:'5',minQty:'0.00001'};
 test('requires explicit real consent, positive shared budget, unique targets and finite expiry',()=>{
   assert.deepEqual(parseDraft(input).targets,targets);
-  for(const d of [{confirmation:''},{budget:'0'},{hours:100},{targets:[targets[0],targets[0]]},{targets:[targets[0]]},{targets:[targets[0],{symbol:'ETHBTC',price:'1'}]}])assert.throws(()=>parseDraft({...input,...d}));
+  for(const d of [{confirmation:''},{budget:'0'},{hours:100},{targets:[targets[0],targets[0]]},{targets:[]},{targets:[targets[0],{symbol:'ETHBTC',price:'1'}]}])assert.throws(()=>parseDraft({...input,...d}));
 });
 test('first observed target wins deterministically, equality eligible and decimal compares without float rounding',()=>{
   assert.equal(candidate(targets,new Map([['BTCUSDT','48000'],['XRPUSDT','0.7']])).symbol,'BTCUSDT');
@@ -137,4 +137,32 @@ test('arming permits one alternate with zero free balance and specifically linke
  const g=await engine.arm('1','2',draft);assert.equal(g.linkedOrder.orderId,source.orderId);assert.equal(inserted[4],'740');assert.ok(access>=2);
  await assert.rejects(()=>engine.arm('1','2',{...draft,budget:'741'}),/Saldo/);
  current={...source,quantity:'999'};await assert.rejects(()=>engine.arm('1','2',draft),/mudou/);
+});
+
+test('single target and more than ten distinct Spot targets are accepted with or without a linked order',()=>{
+ const many=Array.from({length:100},(_,i)=>({symbol:'ASSET'+i+'USDT',price:'1'}));
+ assert.equal(parseDraft({...input,targets:[targets[0]]}).targets.length,1);
+ assert.equal(parseDraft({...input,targets:many}).targets.length,100);
+ assert.equal(parseDraft({...input,targets:many,linkedOrder:source,cancelConfirmation:'AUTORIZAR CANCELAMENTO DA ORDEM VINCULADA'}).targets.length,100);
+ assert.throws(()=>parseDraft({...input,targets:[...many,many[0]]}),/repetidos/);
+});
+test('extends exact ARMED group with many targets preserving priority, budget, expiry and linked source, without placing or canceling orders',async()=>{
+ const expires_at=new Date(Date.now()+3600000),original={id:'g',user_id:1,account_id:2,account_fingerprint:'fp',state:'ARMED',budget:'740',targets:[targets[0]],linked_order:source,expires_at};
+ let row={...original},writes=0,guarded=false,lockedAccount=false,sourceLookup=0,free='0';
+ const many=Array.from({length:25},(_,i)=>({symbol:'ASSET'+i+'USDT',price:'1'}));
+ const q={query:async(sql,args=[])=>{
+   if(sql.startsWith('SELECT 1 FROM market_spot_buys'))return {rowCount:0};
+   if(sql.startsWith('SELECT * FROM market_spot_opportunities')){assert.deepEqual(args,['1','2','g']);return {rows:row.state==='ARMED'?[row]:[]};}
+   if(sql.startsWith('UPDATE market_spot_opportunities SET targets=')){assert.deepEqual(args.slice(0,3),['1','2','g']);assert.match(sql,/state='ARMED' AND expires_at>NOW/);writes++;row={...row,targets:JSON.parse(args[3])};return {rows:[row]};}
+   throw Error('Unexpected SQL '+sql);
+ }};
+ const trader={balances:async()=>({quote:free}),lookupLinkedBuy:async()=>{sourceLookup++;return source;},placeOpportunity:async()=>assert.fail('must not place'),cancelLinkedBuy:async()=>assert.fail('must not cancel')};
+ const engine=createOpportunityEngine({db:{query:async()=>{}},marketData:{catalog:async()=>many.map(t=>({...market,id:t.symbol,base:t.symbol.replace(/USDT$/,''),ticker:{last:'1'},step:'1',tick:'0.01'}))},account:async()=>({name:'Test',fingerprint:'fp',trader}),verifyAccess:async()=>{},guard:async()=>{guarded=true;},locked:async(u,_e,a,fn)=>{assert.equal(u,'1');assert.equal(a,'2');lockedAccount=true;return fn(q);},ensureOrders:async()=>{},updateOrder:async()=>{}});
+ const body={confirmation:'ADICIONAR ALVOS AO GRUPO ATIVO',targets:many};
+ const result=await engine.addTargets('1','2','g',body);
+ assert.equal(result.targets.length,26);assert.equal(result.targets[0].symbol,targets[0].symbol);assert.equal(result.budget,'740');assert.equal(result.expiresAt,expires_at);assert.equal(result.linkedOrder.orderId,source.orderId);assert.ok(guarded&&lockedAccount&&sourceLookup);assert.equal(writes,1);
+ await assert.rejects(()=>engine.addTargets('1','2','g',body),/já pertence/);
+ await assert.rejects(()=>engine.addTargets('1','2','g',{...body,confirmation:''}),/Confirme/);
+ await assert.rejects(()=>engine.addTargets('1','2','g',{...body,targets:[{symbol:source.symbol,price:'0.7'}]}),/já pertence/);
+ row.state='SWITCHING';await assert.rejects(()=>engine.addTargets('1','2','g',{...body,targets:[{symbol:'NEWUSDT',price:'1'}]}),/não está mais/);assert.equal(writes,1);
 });

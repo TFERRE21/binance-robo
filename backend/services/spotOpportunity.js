@@ -3,6 +3,16 @@ const crypto=require('node:crypto');
 const {decimal,text,validateBuy,linkedRef}=require('./spotMarketOrders');
 const {safe}=require('./spotMarketData');
 const SCALE=10n**18n, ACTIVE=['ARMED','SWITCHING','SENDING','UNKNOWN'];
+// No arbitrary coin count limit: only distinct, valid Spot USDT pairs exist.
+function parseTargets(values,excluded=[]){
+  if(!Array.isArray(values)||!values.length)throw safe('Selecione pelo menos um preço-alvo.');
+  const seen=new Set(excluded);
+  return values.map(t=>{
+    const symbol=t?.symbol,price=decimal(t?.price,'Preço-alvo');
+    if(typeof symbol!=='string'||!/^[A-Z0-9]{2,25}USDT$/.test(symbol)||seen.has(symbol)||price<=0n)throw safe('Alvos inválidos ou repetidos. Use pares USDT diferentes e preços positivos.');
+    seen.add(symbol);return {symbol,price:text(price)};
+  });
+}
 function parseDraft(input){
   if(input?.confirmation!=='ATIVAR COMPRA AUTOMATICA')throw safe('Confirme a compra automática real.');
   const budget=decimal(input.budget,'Capital USDT'),hours=Number(input.hours);
@@ -10,12 +20,7 @@ function parseDraft(input){
   const linked=input.linkedOrder?{...linkedRef(input.linkedOrder),price:text(decimal(input.linkedOrder.price,'Preço da ordem vinculada')),quantity:text(decimal(input.linkedOrder.quantity,'Quantidade da ordem vinculada')),clientId:input.linkedOrder.clientId}:null;
   if(linked&&(!linked.clientId||typeof linked.clientId!=='string'||linked.clientId.length>64||decimal(linked.price)<=0n||decimal(linked.quantity)<=0n))throw safe('Dados da ordem vinculada incompletos. Atualize a lista.');
   if(linked&&input.cancelConfirmation!=='AUTORIZAR CANCELAMENTO DA ORDEM VINCULADA')throw safe('Confirme o cancelamento da ordem vinculada se outro alvo vencer.');
-  if(!Array.isArray(input.targets)||input.targets.length<(linked?1:2)||input.targets.length>(linked?9:10))throw safe(linked?'Escolha de 1 a 9 alvos alternativos.':'Escolha entre 2 e 10 pares diferentes.');
-  const seen=new Set(linked?[linked.symbol]:[]),targets=input.targets.map(t=>{
-    const symbol=t?.symbol,price=decimal(t?.price,'Preço-alvo');
-    if(typeof symbol!=='string'||!/^[A-Z0-9]{2,25}USDT$/.test(symbol)||seen.has(symbol)||price<=0n)throw safe('Alvos inválidos ou repetidos. Use pares USDT diferentes e preços positivos.');
-    seen.add(symbol);return {symbol,price:text(price)};
-  });
+  const targets=parseTargets(input.targets,linked?[linked.symbol]:[]);
   return {budget:text(budget),hours,targets,linked};
 }
 function reached(last,price){try{return decimal(last)>0n&&decimal(last)<=decimal(price);}catch(_){return false;}}
@@ -98,6 +103,42 @@ function createOpportunityEngine({db,marketData,account,verifyAccess,guard,locke
       await verifyAccess(u,'binance');
       const r=(await q.query("INSERT INTO market_spot_opportunities(id,user_id,account_id,account_fingerprint,budget,targets,state,expires_at,linked_order) VALUES($1,$2,$3,$4,$5,$6,'ARMED',NOW()+$7::integer*INTERVAL '1 hour',$8) RETURNING *",[crypto.randomUUID(),u,a,acc.fingerprint,d.budget,JSON.stringify(d.targets),d.hours,linked?JSON.stringify(linked):null])).rows[0];
       return publicGroup(r);
+    });
+  }
+  // Extend the exact already-authorized group, never create a second group,
+  // change its capital/expiry/source, or mutate after the worker claims it.
+  async function addTargets(u,a,id,input){
+    if(input?.confirmation!=='ADICIONAR ALVOS AO GRUPO ATIVO')throw safe('Confirme os novos alvos de compra real.');
+    const targets=parseTargets(input.targets);
+    await ensure();await verifyAccess(u,'binance');
+    return locked(u,'binance',a,async q=>{
+      await guard(q,u,'binance',a);
+      if(await pending(q,u,a))throw safe('Existe uma compra sem confirmação. Consulte o histórico.',409);
+      const r=(await q.query("SELECT * FROM market_spot_opportunities WHERE user_id=$1 AND account_id=$2 AND id=$3 AND state='ARMED' AND expires_at>NOW()",[u,a,id])).rows[0];
+      if(!r)throw safe('Este grupo não está mais aguardando alvos. Atualize o painel.',409);
+      const existing=new Set([...r.targets.map(t=>t.symbol),...(r.linked_order?[r.linked_order.symbol]:[])]);
+      if(targets.some(t=>existing.has(t.symbol)))throw safe('Um dos pares já pertence ao grupo. Atualize a lista.',409);
+      const acc=await account(u,'binance',a);
+      if(acc.fingerprint!==r.account_fingerprint)throw safe('A API vinculada foi alterada. Cancele o grupo e crie outro.',409);
+      const byId=new Map((await marketData.catalog('binance')).map(m=>[m.id,m]));
+      const m=byId.get(targets[0].symbol);
+      if(!m||m.quote!=='USDT'||!m.limit)throw safe('Par Spot USDT indisponível.');
+      const b=await acc.trader.balances(m);
+      let available=b.quote;
+      if(r.linked_order){
+        const linked=await acc.trader.lookupLinkedBuy(r.linked_order);
+        if(!unfilledLinked(linked)||!unchangedLinked(r.linked_order,linked))throw safe('A ordem vinculada mudou ou executou. Atualize o grupo.',409);
+        available=availableWithLinked(b.quote,linked);
+      }
+      for(const t of targets){
+        const pair=byId.get(t.symbol);
+        if(!pair?.ticker?.last)throw safe('Cotação indisponível para '+t.symbol+'.');
+        preview(pair,t,r.budget,available,pair.ticker.last);
+      }
+      await verifyAccess(u,'binance');
+      const updated=(await q.query("UPDATE market_spot_opportunities SET targets=$4,updated_at=NOW(),reason=NULL WHERE user_id=$1 AND account_id=$2 AND id=$3 AND state='ARMED' AND expires_at>NOW() RETURNING *",[u,a,id,JSON.stringify([...r.targets,...targets])])).rows[0];
+      if(!updated)throw safe('O grupo expirou ou começou a executar. Nenhum alvo adicionado.',409);
+      return publicGroup(updated);
     });
   }
   async function cancel(u,a,id){await ensure();return locked(u,'binance',a,async q=>{
@@ -244,6 +285,6 @@ function createOpportunityEngine({db,marketData,account,verifyAccess,guard,locke
     }catch(_){log.warn('[opportunity] ciclo indisponível');}finally{busy=false;}
   }
   function start(){if(!timer){timer=setInterval(()=>void tick(),15000);timer.unref?.();}return timer;}
-  return {arm,list,eligible,cancel,tick,start,runGroup};
+  return {arm,addTargets,list,eligible,cancel,tick,start,runGroup};
 }
-module.exports={parseDraft,reached,candidate,preview,finalState,submitOnce,unchangedLinked,unfilledLinked,cancelledLinked,availableWithLinked,createOpportunityEngine};
+module.exports={parseDraft,parseTargets,reached,candidate,preview,finalState,submitOnce,unchangedLinked,unfilledLinked,cancelledLinked,availableWithLinked,createOpportunityEngine};

@@ -88,6 +88,9 @@ router.get('/opportunities/eligible-orders',route(async(req,res)=>{
 router.post('/opportunities',route(async(req,res)=>{
   const {accountId}=req.body||{};checkAccount('binance',accountId);res.json({success:true,group:await opportunities.arm(u(req),accountId,req.body)});
 }));
+router.post('/opportunities/:id/targets',route(async(req,res)=>{
+  const {accountId}=req.body||{};checkAccount('binance',accountId);res.json({success:true,group:await opportunities.addTargets(u(req),accountId,req.params.id,req.body)});
+}));
 router.post('/opportunities/:id/cancel',route(async(req,res)=>{
   const {accountId}=req.body||{};checkAccount('binance',accountId);res.json({success:true,group:await opportunities.cancel(u(req),accountId,req.params.id)});
 }));

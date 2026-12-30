@@ -221,3 +221,29 @@ test('chart opportunity action keeps the exact clicked price, lets user select r
  const payload=JSON.parse(posts[0].opts.body);
  assert.equal(payload.linkedOrder.orderId,'123');assert.equal(payload.linkedOrder.price,'0.74');assert.equal(payload.cancelConfirmation,'AUTORIZAR CANCELAMENTO DA ORDEM VINCULADA');assert.equal(payload.targets[0].price,'0.00000370');assert.equal(payload.budget,'740');
 });
+
+test('active group accepts more than ten new chart targets after explicit confirmation and retains the same group',async()=>{
+ const g={id:'g-existing',state:'ARMED',budget:'743.38',targets:[{symbol:'BTCUSDT',price:'47767.52'}],linkedOrder:{symbol:'XRPUSDT',orderId:'111',price:'0.742'},expiresAt:new Date(Date.now()+3600000).toISOString()};
+ const added=[];
+ const x=setup((url,opt)=>({ok:true,json:async()=>{
+   if(opt.method==='POST'){const body=JSON.parse(opt.body);added.push(...body.targets);g.targets.push(...body.targets);return {success:true,group:{...g}};}
+   return {success:true,groups:[{...g,targets:[...g.targets]}]};
+ }}));
+ await x.a.loadOpportunities();assert.equal(x.a.opp.groups[0].id,'g-existing');
+ assert.equal(x.node('smOpportunityCreateFields').hidden,true);
+ for(let i=0;i<20;i++)x.a.addOpportunityTarget({id:'ASSET'+i+'USDT',base:'ASSET'+i,quote:'USDT'},'1');
+ assert.equal(x.a.opp.draft.length,20);assert.equal(x.a.opp.draftGroup,'g-existing');
+ assert.equal(x.node('smOpportunityArm').textContent,'Confirmar novos alvos no grupo ativo');
+ await x.a.armOpportunity({preventDefault(){}});assert.equal(added.length,0);
+ x.node('smOpportunityConsent').checked=true;await x.a.armOpportunity({preventDefault(){}});
+ assert.equal(added.length,20);assert.equal(x.a.opp.groups[0].id,'g-existing');assert.equal(x.a.opp.groups[0].budget,'743.38');
+ const posts=x.requests.filter(r=>r.opts.method==='POST');assert.equal(posts.length,1);assert.match(posts[0].url,/opportunities\/g-existing\/targets$/);assert.equal(JSON.parse(posts[0].opts.body).confirmation,'ADICIONAR ALVOS AO GRUPO ATIVO');
+ assert.equal(JSON.parse(posts[0].opts.body).budget,undefined);
+});
+test('pending addition cannot turn into a new group when existing group finishes before confirmation',async()=>{
+ let g={id:'active',state:'ARMED',budget:'740',targets:[{symbol:'BTCUSDT',price:'48000'}],expiresAt:new Date(Date.now()+3600000).toISOString()};
+ const x=setup(()=>({ok:true,json:async()=>({success:true,groups:[{...g}]})}));
+ await x.a.loadOpportunities();x.a.addOpportunityTarget({id:'PEPEUSDT',quote:'USDT'},'0.0000037');assert.equal(x.a.opp.draft.length,1);
+ g={...g,state:'FILLED'};await x.a.loadOpportunities();assert.equal(x.a.opp.draft.length,0);assert.equal(x.a.opp.draftGroup,null);assert.equal(x.node('smOpportunityConsent').checked,false);
+ await x.a.armOpportunity({preventDefault(){}});assert.ok(x.requests.every(r=>r.opts.method==='GET'));
+});

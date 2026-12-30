@@ -124,8 +124,9 @@ function createTrader(ex,creds,{fetcher=fetch,now=()=>Date.now()}={}){
     const read=a=>{const v=d.balances.find(x=>x.asset===a)?.free??'0';decimal(v,'Saldo Spot');return String(v);};
     return {base:read(m.base),quote:read(m.quote)};
   }
-  async function place(v,id){
+  async function place(v,id,immediate=false){
     const [path,body]=orderPayload(ex,v,id);
+    if(immediate){if(ex!=='binance'||v.type!=='LIMIT')throw safe('Compra de oportunidade inválida.');body.timeInForce='IOC';}
     const d=await request(path,'POST',body,true);
     if(ex==='okx'&&String(d?.[0]?.sCode)!=='0'){
       if(/insufficient|invalid|minimum|not enough|permission/i.test(String(d?.[0]?.sMsg||'')))throw safe('OKX recusou a ordem. Revise saldo e limites.');
@@ -162,6 +163,6 @@ function createTrader(ex,creds,{fetcher=fetch,now=()=>Date.now()}={}){
     const raw=await request('/api/v3/openOrders','GET',{symbol});
     return {...normalizeBinanceOpenBuys(raw,symbol),updatedAt:now()};
   }
-  return {balances,place,lookup,cancel,fills,openBuys};
+  return {balances,place,placeOpportunity:(v,id)=>place(v,id,true),lookup,cancel,fills,openBuys};
 }
 module.exports={decimal,text,validateBuy,orderPayload,normalizeStatus,createTrader};

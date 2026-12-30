@@ -164,6 +164,7 @@
     $('operationChartMenuAlert').hidden=attachment.allowAlert===false;
     $('operationChartMenuAlert').disabled=distance===null||alertPending||attachment.allowAlert===false;
     $('operationChartMenuAlertLabel').textContent=below?'Criar alerta de baixa (≤)':'Criar alerta de alta (≥)';
+    const opportunity=$('operationChartMenuOpportunity');if(opportunity)opportunity.hidden=typeof attachment.addOpportunityTarget!=='function';
     $('operationChartMenuDrawLabel').textContent=references.has(selected.price)?'Remover linha horizontal':'Traçar linha horizontal';
     positionMenu();
   }
@@ -549,6 +550,7 @@
   $('operationChartMenuCopy').onclick=copyPrice;
   $('operationChartMenuDraw').onclick=drawLine;
   $('operationChartMenuAlert').onclick=createAlert;
+  const opportunityMenu=$('operationChartMenuOpportunity');if(opportunityMenu)opportunityMenu.onclick=()=>{if(live()&&selected&&typeof attachment.addOpportunityTarget==='function'){const price=selected.price;closeMenu();attachment.addOpportunityTarget(price);}};
   document.addEventListener('pointerdown',event=>{
     if(menuOpen()&&!menu().contains(event.target)&&!trigger().contains(event.target))closeMenu();
   });

@@ -17,13 +17,13 @@
   }catch(_){location.replace('/login.html');}
 })();
 </script>
-<link rel="stylesheet" href="/css/spot-market.css?v=20261230-8">
+<link rel="stylesheet" href="/css/spot-market.css?v=20261230-9">
 <link rel="stylesheet" href="/css/position-chart-orders.css?v=20261230-7">
 <script defer src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="/js/market-page.js?v=20261224-1"></script>
-<script defer src="/js/position-chart-orders.js?v=20261230-7"></script>
+<script defer src="/js/position-chart-orders.js?v=20261230-8"></script>
 <script defer src="/js/price-alert-panel.js?v=20261230-6"></script>
-<script defer src="/js/spot-market.js?v=20261230-12"></script>
+<script defer src="/js/spot-market.js?v=20261230-13"></script>
 </head>
 <body class="market-page">
 <header class="sm-page-header">
@@ -107,6 +107,7 @@
           <button type="button" id="operationChartMenuSell" class="cp-chart-menu-action" data-side="sell"><span class="cp-chart-menu-marker" aria-hidden="true">↘</span><span>Vender neste preço<small>Ordem limite</small></span></button>
           <button type="button" id="operationChartMenuStop" class="cp-chart-menu-action" data-side="sell" hidden><span class="cp-chart-menu-marker" aria-hidden="true">◇</span><span>Venda stop<small>Disparo a mercado</small></span></button>
           <div class="cp-chart-menu-divider"></div>
+          <button type="button" id="operationChartMenuOpportunity" class="cp-chart-menu-action" hidden><span class="cp-chart-menu-marker" aria-hidden="true">◎</span><span>Adicionar alvo ao grupo<small>Compra pelo primeiro alvo</small></span></button>
           <button type="button" id="operationChartMenuCopy" class="cp-chart-menu-action"><span class="cp-chart-menu-marker" aria-hidden="true">⧉</span><span>Copiar preço</span></button>
           <button type="button" id="operationChartMenuAlert" class="cp-chart-menu-action"><span class="cp-chart-menu-marker" aria-hidden="true">◎</span><span id="operationChartMenuAlertLabel">Criar alerta de preço</span></button>
           <button type="button" id="operationChartMenuDraw" class="cp-chart-menu-action"><span class="cp-chart-menu-marker" aria-hidden="true">━</span><span id="operationChartMenuDrawLabel">Traçar linha horizontal</span></button>
@@ -133,6 +134,22 @@
           <p class="sm-risk">Mercado: preço e quantidade executada podem variar. Limite: pode não executar. Taxas cobradas pela corretora. Nenhuma ordem é enviada sem confirmação.</p>
           <p class="sm-muted">Vendas limite pela Binance estão disponíveis no gráfico e no botão Vender limite. Proteções e acompanhamento também em Posições abertas. Posições gerenciadas por robôs exigem regularização antes de novas compras manuais nesta conta.</p>
         </form>
+      </article>
+      <article class="sm-card sm-opportunity" id="smOpportunityPanel">
+        <div class="sm-card-head"><div><h3>Compra por primeiro alvo</h3><p>Um capital, vários pares. Somente uma tentativa de compra real por grupo.</p></div><button type="button" class="sm-btn" id="smOpportunityRefresh">Atualizar</button></div>
+        <p id="smOpportunityAccount" class="sm-muted">Selecione uma API Binance Spot.</p>
+        <form id="smOpportunityForm" autocomplete="off">
+          <div class="sm-opportunity-fields"><label>Capital total (USDT)<input id="smOpportunityBudget" inputmode="decimal" maxlength="40" placeholder="0,00"><small id="smOpportunityBrl" class="sm-brl">—</small></label><label>Validade<select id="smOpportunityHours"><option value="1">1 hora</option><option value="6">6 horas</option><option value="24" selected>24 horas</option><option value="72">72 horas</option></select></label></div>
+          <div class="sm-card-head sm-opportunity-targets"><h3>Preços-alvo (2 a 10 moedas)</h3><button type="button" class="sm-btn" id="smOpportunityAdd" disabled>Adicionar par atual</button></div>
+          <div id="smOpportunityRows"></div>
+          <p class="sm-muted">Use o botão + no gráfico para marcar o preço de cada moeda. O primeiro alvo observado com preço igual ou menor vence; em empate, vale a ordem desta lista.</p>
+          <p class="sm-risk">O saldo não fica reservado na Binance. O servidor verifica o saldo e o acesso antes de enviar uma compra limite imediata (IOC), nunca acima do alvo. Pode executar parcialmente ou não executar; os outros alvos não serão reativados. A consulta é periódica e pode perder oscilações rápidas. Alvos já atingidos podem disparar assim que o grupo for ativado.</p>
+          <label class="sm-opportunity-consent"><input type="checkbox" id="smOpportunityConsent"> Autorizo uma tentativa de compra real automática no valor de até o capital informado, nesta conta.</label>
+          <button type="submit" class="sm-buy-button" id="smOpportunityArm" disabled>Ativar grupo de compra real</button>
+        </form>
+        <p class="sm-status" id="smOpportunityStatus" role="status"></p>
+        <div class="sm-opportunity-history" id="smOpportunityGroups"></div>
+        <a href="/index.html#notificationsCard" class="sm-muted">Ativar ou testar notificações no celular</a>
       </article>
       <article class="cp-price-alert-panel" id="cpChartAlerts" aria-labelledby="cpChartAlertHeading">
         <div class="cp-price-alert-head"><div><h3 id="cpChartAlertHeading">Meus alertas de preço</h3><p>Binance Spot · USDT · marcados pelo gráfico</p></div><button type="button" class="cp-price-alert-button" id="cpChartAlertRefresh">Atualizar</button></div>

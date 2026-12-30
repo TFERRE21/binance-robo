@@ -77,6 +77,17 @@ async function find(userId,clientId){if(!orderId(clientId))throw safe('Identific
 async function update(q,userId,clientId,v){
   return (await q.query('UPDATE market_spot_buys SET state=$3,order_id=COALESCE($4,order_id),filled=COALESCE($5,filled),spent=COALESCE($6,spent),updated_at=NOW() WHERE user_id=$1 AND client_id=$2 RETURNING *',[userId,clientId,v.state,v.orderId??null,v.filled??null,v.spent??null])).rows[0];
 }
+const opportunities=require('../services/spotOpportunity').createOpportunityEngine({db,marketData,account,verifyAccess,guard,locked,ensureOrders:ensure,updateOrder:update,notify:(...args)=>require('../services/notificationService').notifyUser(...args)});
+opportunities.start();
+router.get('/opportunities',route(async(req,res)=>{
+  const {accountId}=req.query;checkAccount('binance',accountId);res.json({success:true,groups:await opportunities.list(u(req),accountId)});
+}));
+router.post('/opportunities',route(async(req,res)=>{
+  const {accountId}=req.body||{};checkAccount('binance',accountId);res.json({success:true,group:await opportunities.arm(u(req),accountId,req.body)});
+}));
+router.post('/opportunities/:id/cancel',route(async(req,res)=>{
+  const {accountId}=req.body||{};checkAccount('binance',accountId);res.json({success:true,group:await opportunities.cancel(u(req),accountId,req.params.id)});
+}));
 router.get('/accounts',route(async(req,res)=>{
   const userId=u(req),native=(await db.query('SELECT id,name FROM binance_accounts WHERE user_id=$1 AND active=true ORDER BY id',[userId])).rows;
   let other=[],externalAvailable=true;try{other=(await externalAccounts.list(userId)).filter(a=>a.active);}catch(_){externalAvailable=false;}

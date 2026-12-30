@@ -917,18 +917,10 @@ router.get(
         filtros.baseAsset;
 
 
-      const balance =
-        (
-          info.balances || []
-        ).find(
-          (item) =>
-            String(
-              item.asset
-            ).replace(
-              /^LD/,
-              ""
-            ) === baseAsset
-        );
+      const balances = info.balances || [];
+      const balance = balances.find(item => item.asset === baseAsset && (numero(item.free) + numero(item.locked)) > 0)
+        || balances.find(item => item.asset === "LD" + baseAsset)
+        || balances.find(item => item.asset === baseAsset);
 
 
       const quantidade =
@@ -1013,15 +1005,22 @@ router.get(
         }catch(_){}
       }
 
+      // Common read-only Spot acquisition cost, shared with Mercado Spot.
+      // Preserve the robot's actual recorded entry and legacy Earn view.
+      let spotCost = null;
+      if (precoEntradaRobo <= 0 && balance?.asset === baseAsset) {
+        spotCost = await require("../services/spotMarketOrders").readBinancePositionCost(
+          {id: symbol, base: baseAsset, quote: filtros.quoteAsset},
+          {free: balance.free, locked: balance.locked},
+          exactSymbol => client.myTrades({symbol: exactSymbol, limit: 1000})
+        );
+      }
       const precoMedio =
         precoEntradaRobo > 0
           ? precoEntradaRobo
-          : await calcularPrecoMedio(
-              client,
-              symbol,
-              quantidadeTotal,
-              filtros
-            );
+          : spotCost
+            ? (spotCost.averageEntry === null ? null : Number(spotCost.averageEntry))
+            : await calcularPrecoMedio(client, symbol, quantidadeTotal, filtros);
 
 
       let pnlUSDT = null;
@@ -1035,8 +1034,9 @@ router.get(
       ) {
 
         const custo =
-          precoMedio *
-          quantidadeTotal;
+          spotCost?.invested != null
+            ? Number(spotCost.invested)
+            : precoMedio * quantidadeTotal;
 
         const valorAtual =
           ticker *
@@ -1204,6 +1204,11 @@ router.get(
 
           averageEntry:
             precoMedio,
+          spotCostStatus: spotCost?.costStatus || null,
+          spotCostMethod: spotCost?.costMethod || null,
+          spotCostDifferencePct: spotCost?.differencePct || null,
+          spotCostInvested: spotCost?.invested || null,
+          spotLastPurchase: spotCost?.lastPurchase || null,
 
           /*
            * Dados exatos da posição registrada pelo robô.

@@ -23,7 +23,7 @@
 <script defer src="/js/market-page.js?v=20261224-1"></script>
 <script defer src="/js/position-chart-orders.js?v=20261230-8"></script>
 <script defer src="/js/price-alert-panel.js?v=20261230-6"></script>
-<script defer src="/js/spot-market.js?v=20261230-21"></script>
+<script defer src="/js/spot-market.js?v=20261230-22"></script>
 </head>
 <body class="market-page">
 <header class="sm-page-header">
@@ -105,10 +105,10 @@
         <section class="sm-position-summary" aria-labelledby="smPositionTitle">
           <div class="sm-position-head"><div><h4 id="smPositionTitle">Minha posição</h4><p id="smPositionQuantity" class="sm-muted" hidden>—</p></div><div class="sm-position-actions"><label id="smPositionLineControl" hidden><input id="smShowPositionEntry" type="checkbox" checked> Entrada média no gráfico</label><button type="button" class="sm-btn" id="smPositionRefresh" disabled>Atualizar</button></div></div>
           <div class="sm-position-metrics" id="smPositionMetrics" hidden>
-            <div><span>Entrada média</span><strong id="smPositionEntry">—</strong><small id="smPositionEntryBrl">—</small></div>
-            <div><span>Capital investido</span><strong id="smPositionCostBrl">—</strong><small id="smPositionCost">—</small></div>
+            <div><span id="smPositionEntryLabel">Entrada média</span><strong id="smPositionEntry">—</strong><small id="smPositionEntryBrl">—</small></div>
+            <div><span id="smPositionCostLabel">Capital investido</span><strong id="smPositionCostBrl">—</strong><small id="smPositionCost">—</small></div>
             <div><span>Valor atual da posição</span><strong id="smPositionValueBrl">—</strong><small id="smPositionValue">—</small></div>
-            <div id="smPositionPnlCard"><span>Resultado em aberto</span><strong id="smPositionPnlBrl">—</strong><small id="smPositionPnl">—</small></div>
+            <div id="smPositionPnlCard"><span id="smPositionPnlLabel">Resultado em aberto</span><strong id="smPositionPnlBrl">—</strong><small id="smPositionPnl">—</small></div>
           </div>
           <p id="smPositionStatus" class="sm-muted" role="status">Selecione uma conta Binance para acompanhar sua posição.</p>
         </section>

@@ -2678,7 +2678,7 @@ async function loadSelectedAccount(){
       if(q>0){
         positions++;
         pnl+=Number.isFinite(opPnl)?opPnl:0;
-        if(avg>0)cost+=q*avg;
+        if(avg>0)cost+=Number(op.spotCostInvested)>0?Number(op.spotCostInvested):q*avg;
 
         positionData.push({
           symbol:item.symbol,
@@ -2720,6 +2720,7 @@ async function loadSelectedAccount(){
     if(page==="overview"){
       const partial=results.some(item=>!item.op||(Number(item.op.totalQuantity)>0&&!(Number(item.op.averageEntry)>0)));
       if(partial){document.getElementById("pnlPercent").textContent="Resultado parcial · posições sem consulta";}
+      else if(results.some(item=>spotPositionCostNote(item.op)))document.getElementById("pnlPercent").textContent+=" · custo estimado";
       if(assets.some(a=>a.priceUnavailable))document.getElementById("patrimonySub").textContent="Patrimônio parcial · ativos sem cotação";
       else document.getElementById("patrimonySub").textContent="Saldo total da API selecionada";
       if(!["binance","last-binance","usd-reference","last-usd-reference"].includes(usdBrlSource))["totalPatrimonioBRL","totalPnlBRL","availableBRL"].forEach(id=>document.getElementById(id).textContent="R$ —");
@@ -2811,7 +2812,9 @@ async function renderOperation(assets,results,account){
 
       const pnl=Number(op.pnlUSDT||0);
       const pnlPct=Number(op.pnlPercentual||0);
-      const cls=pnl>0?"pnl-positive":pnl<0?"pnl-negative":"pnl-neutral";
+      const pnlKnown=op.pnlUSDT!=null&&op.pnlPercentual!=null&&Number.isFinite(pnl)&&Number.isFinite(pnlPct);
+      const costNote=spotPositionCostNote(op);
+      const cls=pnlKnown&&pnl>0?"pnl-positive":pnlKnown&&pnl<0?"pnl-negative":"pnl-neutral";
       const orders=Array.isArray(op.sellOrders)?op.sellOrders:[];
       const sellHtml=orders.length
         ? orders.map(o=>
@@ -2834,8 +2837,9 @@ async function renderOperation(assets,results,account){
             <div class="operation-live-time" data-live-time>Atualizado agora</div>
           </div>
 
-          <div class="operation-label">Entrada média</div>
+          <div class="operation-label" data-live-entry-label>${costNote?"Entrada média estimada":"Entrada média"}</div>
           <div class="operation-value" data-live-entry>${op.averageEntry?spotPriceUSDT(op.averageEntry):"—"}</div>
+          <div class="operation-market-detail" data-live-cost-note ${costNote?"":"hidden"}>${escapeHtml(costNote)}</div>
 
           <div class="operation-label" style="margin-top:8px">Quantidade</div>
           <div class="operation-value" data-live-qty>${formatNumber(op.totalQuantity)}</div>
@@ -2845,10 +2849,10 @@ async function renderOperation(assets,results,account){
           <div class="operation-value brl" data-live-value-brl>${moneyBRL(Number(op.currentValue||0)*usdBrl)}</div>
 
           <div class="operation-pnl-box">
-            <div class="operation-label">Se vender agora a mercado</div>
-            <div class="operation-pnl-main ${cls}" data-live-pnl>${moneyUSDT(pnl)}</div>
-            <div class="operation-pnl-brl ${cls}" data-live-pnl-brl>${moneyBRL(pnl*usdBrl)}</div>
-            <div class="operation-pnl-pct ${cls}" data-live-pnl-pct>${percent(pnlPct)}</div>
+            <div class="operation-label" data-live-pnl-label>${costNote?"Resultado estimado se vender a mercado":"Se vender agora a mercado"}</div>
+            <div class="operation-pnl-main ${cls}" data-live-pnl>${pnlKnown?moneyUSDT(pnl):"—"}</div>
+            <div class="operation-pnl-brl ${cls}" data-live-pnl-brl>${pnlKnown?moneyBRL(pnl*usdBrl):"—"}</div>
+            <div class="operation-pnl-pct ${cls}" data-live-pnl-pct>${pnlKnown?percent(pnlPct):"—"}</div>
           </div>
 
           <div class="operation-sell-order" data-live-orders>
@@ -2999,6 +3003,11 @@ async function updateOperationRealtime(){
 
       const priceEl=card.querySelector("[data-live-price]");
       const entryEl=card.querySelector("[data-live-entry]");
+      const costNote=spotPositionCostNote(op),entryLabel=card.querySelector("[data-live-entry-label]"),costNoteEl=card.querySelector("[data-live-cost-note]"),pnlLabel=card.querySelector("[data-live-pnl-label]");
+      const pnlKnown=op.pnlUSDT!=null&&op.pnlPercentual!=null&&Number.isFinite(pnl)&&Number.isFinite(pnlPct);
+      if(entryLabel)entryLabel.textContent=costNote?"Entrada média estimada":"Entrada média";
+      if(costNoteEl){costNoteEl.textContent=costNote;costNoteEl.hidden=!costNote;}
+      if(pnlLabel)pnlLabel.textContent=costNote?"Resultado estimado se vender a mercado":"Se vender agora a mercado";
       const qtyEl=card.querySelector("[data-live-qty]");
       const valueEl=card.querySelector("[data-live-value]");
       const valueBrlEl=card.querySelector("[data-live-value-brl]");
@@ -3013,14 +3022,14 @@ async function updateOperationRealtime(){
       if(qtyEl)qtyEl.textContent=formatNumber(qty);
       if(valueEl)valueEl.textContent=moneyUSDT(value);
       if(valueBrlEl)valueBrlEl.textContent=moneyBRL(value*usdBrl);
-      if(pnlEl)pnlEl.textContent=moneyUSDT(pnl);
-      if(pnlBrlEl)pnlBrlEl.textContent=moneyBRL(pnl*usdBrl);
-      if(pnlPctEl)pnlPctEl.textContent=percent(pnlPct);
+      if(pnlEl)pnlEl.textContent=pnlKnown?moneyUSDT(pnl):"—";
+      if(pnlBrlEl)pnlBrlEl.textContent=pnlKnown?moneyBRL(pnl*usdBrl):"—";
+      if(pnlPctEl)pnlPctEl.textContent=pnlKnown?percent(pnlPct):"—";
 
       [pnlEl,pnlBrlEl,pnlPctEl].forEach(el=>{
         if(!el)return;
         el.classList.remove("pnl-positive","pnl-negative","pnl-neutral");
-        el.classList.add(pnl>0?"pnl-positive":pnl<0?"pnl-negative":"pnl-neutral");
+        el.classList.add(pnlKnown&&pnl>0?"pnl-positive":pnlKnown&&pnl<0?"pnl-negative":"pnl-neutral");
       });
 
       if(ordersEl){
@@ -3248,6 +3257,12 @@ function closeSocket(sock){try{if(sock)sock.close()}catch(e){}}
 
 
 let operationPositionsAccount="";
+function spotPositionCostNote(op){
+  if(op?.spotCostMethod==="LATEST_BUY_MATCH")return "Custo estimado pela última compra: quantidade líquida igual ao saldo, histórico completo não conciliado.";
+  if(op?.spotCostMethod==="RECENT_CYCLE")return "Custo estimado pelo ciclo recente conciliado; histórico anterior incompleto.";
+  if(op?.spotCostMethod==="NEAR_MATCH")return "Custo estimado pelas execuções; diferença entre histórico e saldo de até 1%.";
+  return "";
+}
 let operationPositionData=new Map();
 let operationChartState=null;
 let operationChartGeneration=0;
@@ -3341,7 +3356,8 @@ function operationChartFinancials(op,price){
   const entry=operationChartNumber(op?.robotEntryPrice)>0?Number(op.robotEntryPrice):operationChartNumber(op?.averageEntry);
   const qty=operationChartNumber(op?.totalQuantity),mark=operationChartNumber(price);
   const value=qty>0&&mark>0?qty*mark:null;
-  const cost=entry>0&&qty>0?entry*qty:null;
+  const sharedCost=operationChartNumber(op?.spotCostInvested);
+  const cost=entry>0&&qty>0?(!(Number(op?.robotEntryPrice)>0)&&sharedCost>0?sharedCost:entry*qty):null;
   const pnl=cost>0&&value!==null?value-cost:null;
   const roi=pnl!==null?100*pnl/cost:null;
   const toEntry=entry>0&&mark>0?100*(entry/mark-1):null;
@@ -3419,7 +3435,8 @@ function renderOperationChartMetrics(state,price){
   box.hidden=false;
   if(note){
     const fxLabel=fx?(["binance","last-binance"].includes(usdBrlSource)?"USDT/BRL":"Referência USD/BRL")+(usdBrlSource.startsWith("last-")?" (última cotação)":"")+" "+fx.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:4}):"Câmbio BRL indisponível";
-    note.textContent="Valores brutos estimados, antes de taxas e deslizamento. Venda: somente o lote restante ao preço limite, se executado. "+fxLabel+".";
+    const costNote=spotPositionCostNote(state.op);
+    note.textContent=(costNote?costNote+" ":"")+"Valores brutos estimados, antes de taxas e deslizamento. Venda: somente o lote restante ao preço limite, se executado. "+fxLabel+".";
     note.hidden=false;
   }
 }
@@ -3447,7 +3464,7 @@ function syncOperationPriceLines(state,price){
   const series=operationTVChart.candles,op=state.op||{};
   const entry=Number(op.robotEntryPrice||op.averageEntry||0);
   const specs=new Map();
-  if(entry>0)specs.set("entry",{price:entry,title:op.robotEntryPrice>0?"COMPRA":"ENTRADA MÉDIA",color:"#15966c",lineStyle:2});
+  if(entry>0)specs.set("entry",{price:entry,title:op.robotEntryPrice>0?"COMPRA":spotPositionCostNote(op)?"ENTRADA MÉDIA EST.":"ENTRADA MÉDIA",color:"#15966c",lineStyle:2});
   if(price>0){
     const roi=operationChartFinancials(op,price).roi;
     specs.set("current",{price,title:"ATUAL"+(roi===null?"":" "+operationChartPct(roi)),color:"#d6a31c",lineStyle:0});
@@ -4857,14 +4874,15 @@ async function loadDetailedChart(asset){
 
     document.getElementById("chartDetailsInfo").innerHTML=`
       <div class="report-summary">
-        <div class="report-box"><span>Compra média</span><strong>${avg?moneyUSDT(avg):"—"}</strong></div>
+        <div class="report-box"><span>${spotPositionCostNote(op)?"Compra média estimada":"Compra média"}</span><strong>${avg?moneyUSDT(avg):"—"}</strong></div>
         <div class="report-box"><span>Preço atual</span><strong>${moneyUSDT(current)}</strong></div>
         <div class="report-box"><span>Diferença compra → atual</span><strong class="${diff>=0?"pnl-positive":"pnl-negative"}">${percent(diff)}</strong></div>
-        <div class="report-box"><span>P/L</span><strong class="${Number(op.pnlUSDT||0)>=0?"pnl-positive":"pnl-negative"}">${moneyUSDT(op.pnlUSDT||0)}</strong></div>
+        <div class="report-box"><span>${spotPositionCostNote(op)?"P/L estimado":"P/L"}</span><strong class="${op.pnlUSDT==null?"pnl-neutral":Number(op.pnlUSDT)>=0?"pnl-positive":"pnl-negative"}">${op.pnlUSDT==null?"—":moneyUSDT(Number(op.pnlUSDT))}</strong></div>
         <div class="report-box"><span>Última compra</span><strong>${op.lastBuy?dateTime(op.lastBuy.time):"Não identificada"}</strong></div>
         <div class="report-box"><span>Stop Loss</span><strong class="pnl-negative">${stopPrice?moneyUSDT(stopPrice)+" · -"+stopPct.toFixed(2).replace(".",",")+"%":"—"}</strong></div>
       </div>
       <div class="security">
+        ${spotPositionCostNote(op)?escapeHtml(spotPositionCostNote(op))+"<br>":""}
         ${sellOrders.length?`📍 Ordem de venda: ${sellOrders.map((o,i)=>`<strong>VENDA ${i+1}</strong> ${moneyUSDT(o.price)}`).join(" · ")}`:"ℹ️ Nenhuma ordem de venda aberta foi encontrada para este ativo."}
         ${stopPrice?`<br>🛑 Stop Loss: ${moneyUSDT(stopPrice)} (${stopPct.toFixed(2)}%)`:""}
       </div>`;
@@ -4896,7 +4914,7 @@ function drawDetailedChart(data,op,interval,symbol){
     });
     priceLines.push(line);
   }
-  addLine(avg,"COMPRA MÉDIA","#35d394",2);
+  addLine(avg,spotPositionCostNote(op)?"COMPRA MÉDIA EST.":"COMPRA MÉDIA","#35d394",2);
   sellOrders.forEach((o,i)=>addLine(Number(o.price),`VENDA ${i+1}`,"#ffb84d",2));
   addLine(stopPrice,`STOP LOSS -${stopPct.toFixed(2)}%`,"#ea3943",2);
   addLine(current,`ATUAL ${avg?((current/avg-1)*100).toFixed(2):"0.00"}%`,"#f0b90b",0);

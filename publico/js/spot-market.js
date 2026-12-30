@@ -611,7 +611,7 @@
     const entry=currentPositionEntry(),old=state.positionLine;
     if(!entry||old&&old.series!==state.candles)clearPositionLine();
     if(!entry)return;
-    const f=currentPositionFinancials(),title='ENTRADA MÉDIA'+(f.roi!==null?' · '+pct(f.roi):'');
+    const f=currentPositionFinancials(),d=currentPosition(),title=(d?.costMethod?'ENTRADA MÉDIA EST.':'ENTRADA MÉDIA')+(f.roi!==null?' · '+pct(f.roi):'');
     const options={price:entry,color:'#15966c',lineWidth:2,lineStyle:2,axisLabelVisible:true,title};
     try{if(!state.positionLine)state.positionLine={line:state.candles.createPriceLine(options),series:state.candles,price:entry,title};
       else if(state.positionLine.price!==entry||state.positionLine.title!==title){state.positionLine.line.applyOptions(options);state.positionLine.price=entry;state.positionLine.title=title;}
@@ -634,6 +634,10 @@
     show('smPositionTitle',p?'Minha posição · '+p.base:'Minha posição');
     $('smPositionRefresh').disabled=!key||!!state.positionRequest;
     $('smPositionMetrics').hidden=!has;$('smPositionQuantity').hidden=!has;$('smPositionLineControl').hidden=!known;
+    const approximate=known&&!!d.costMethod;
+    show('smPositionEntryLabel',approximate?'Entrada média estimada':'Entrada média');
+    show('smPositionCostLabel',approximate?'Capital investido estimado':'Capital investido');
+    show('smPositionPnlLabel',approximate?'Resultado estimado':'Resultado em aberto');
     if(has){
       show('smPositionQuantity',fmt(d.quantity)+' '+p.base+' · Livre: '+fmt(d.free)+' · Bloqueado: '+fmt(d.locked));
       show('smPositionEntry',known?fmt(d.averageEntry)+' '+quote:'—');showBrl('smPositionEntryBrl',f.entry,quote);
@@ -648,6 +652,20 @@
       $('smPositionPnlCard').dataset.tone='neutral';
     }
     let message=!p?'Selecione uma moeda.':state.exchange!=='binance'?'Resumo de posição disponível para Binance Spot.':!key?'Selecione uma conta Binance para acompanhar sua posição.':state.positionError?'Não foi possível consultar a posição. Atualize para tentar novamente.':!d?'Consultando saldo e histórico de execuções…':!has?'Nenhum saldo de '+p.base+' nesta conta Spot.':!known?'Preço médio indisponível: o histórico consultado não concilia o saldo ou está indisponível. Valor atual exibido sem estimativa de lucro.':'Custo médio estimado pelas execuções conciliadas · resultado bruto, sem taxa de venda'+(d.thirdAssetFees?' ou taxas de compra em terceiro ativo':'')+'.';
+    if(known&&d.costMethod==='RECENT_CYCLE')message='Custo médio estimado pelo ciclo recente de execuções reais, conciliado com o saldo atual. Histórico anterior incompleto; resultado bruto, sem taxa de venda'+(d.thirdAssetFees?' ou taxas em terceiro ativo':'')+'.';
+    if(known&&d.costMethod==='LATEST_BUY_MATCH')message='Estimativa pela última compra executada: a quantidade líquida coincide exatamente com o saldo atual, mas o histórico completo não concilia. Custo atribuído a essa compra; resultado bruto, sem taxa de venda'+(d.thirdAssetFees?' ou taxas em terceiro ativo':'')+'.';
+    if(known&&d.costMethod==='NEAR_MATCH'){
+      const diff=numeric(d.differencePct);
+      message='Custo estimado pelo preço médio das execuções Binance, aplicado ao saldo atual. Histórico e saldo divergem '+(diff!==null?diff.toLocaleString('pt-BR',{maximumFractionDigits:4})+'%':'dentro da tolerância')+' (limite 1%); resultado bruto, sem taxa de venda'+(d.thirdAssetFees?' ou taxas em terceiro ativo':'')+'.';
+      if(d.priorCycleIncomplete)message+=' Histórico anterior incompleto.';
+    }
+    if(has&&!known&&d.lastPurchase){
+      const buy=d.lastPurchase;
+      if(numeric(buy.quantity)>0&&numeric(buy.averageEntry)>0&&numeric(buy.invested)>0){
+        message+=' Última compra executada: '+fmt(buy.averageEntry)+' '+quote+' por '+p.base+' · '+fmt(buy.quantity)+' '+p.base+' · '+positionQuote(Number(buy.invested),quote)+' ('+brl(buy.invested,quote)+'). Referência da compra, não custo de toda a posição.';
+      }
+    }
+    if(has&&d.historyError)message+=' Não foi possível validar o histórico retornado.';
     if(has&&f.value===null)message+=' Cotação atual indisponível.';
     if(has&&d.historyLimited)message+=' Histórico limitado às últimas 1.000 execuções.';
     if(d)message+=' Saldo consultado '+time(d.updatedAt)+'.';
@@ -667,6 +685,7 @@
       const pos=d.position;
       if(d.exchange!==c.exchange||d.symbol!==c.symbol||String(d.accountId)!==c.accountId||d.base!==state.pair.base||d.quote!==state.pair.quote||!pos||numeric(pos.quantity)===null||numeric(pos.quantity)<0||numeric(pos.free)===null||numeric(pos.free)<0||numeric(pos.locked)===null||numeric(pos.locked)<0||numeric(pos.updatedAt)===null||Date.now()-Number(pos.updatedAt)>=POSITION_TTL||Number(pos.updatedAt)>Date.now()+60000||!['EMPTY','ESTIMATED','UNAVAILABLE'].includes(pos.costStatus))throw Error('Posição inválida.');
       if(Math.abs(Number(pos.free)+Number(pos.locked)-Number(pos.quantity))>Math.max(1e-12,Number(pos.quantity)*1e-12)||pos.costStatus==='EMPTY'&&Number(pos.quantity)!==0)throw Error('Saldo inconsistente.');
+      if(pos.costMethod&&(!['RECENT_CYCLE','NEAR_MATCH','LATEST_BUY_MATCH'].includes(pos.costMethod)||pos.costStatus!=='ESTIMATED'||numeric(pos.differencePct)===null||numeric(pos.differencePct)<0||numeric(pos.differencePct)>1||pos.costMethod!=='NEAR_MATCH'&&numeric(pos.differencePct)!==0||!(numeric(pos.reconstructedQuantity)>0)))throw Error('Conciliação inválida.');
       state.positionData=pos;state.positionCheckedAt=Date.now();
     }catch(_){if(state.positionRequest===req&&state.positionKey===key&&same(c)){state.positionData=null;state.positionError=true;state.positionCheckedAt=Date.now();}}
     finally{

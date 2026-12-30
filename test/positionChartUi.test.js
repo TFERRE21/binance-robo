@@ -171,3 +171,14 @@ test("chart marks confirmed open buy limits, preserves sell lines, removes close
   assert.equal(charts[0].lines.some(x=>x.opts.title.startsWith("COMPRA ABERTA")),false);
   assert.equal(charts[0].lines.some(x=>x.opts.title.startsWith("VENDA")),true);
 });
+
+test("Open positions graph identifies the same estimated cost reference and uses the shared invested amount",async()=>{
+ const {ctx,els,charts}=setup(typicalFetch);
+ vm.runInContext('Object.assign(operationPositionData.get("ETHUSDT"),{averageEntry:1900,spotCostInvested:"1900",spotCostMethod:"LATEST_BUY_MATCH"})',ctx);
+ await ctx.loadOpenOperationChart("ETHUSDT");
+ assert.match(els.get("operationChartEstimateNote").textContent,/Custo estimado pela última compra/);
+ assert.ok(charts[0].lines.some(l=>l.opts.title==="ENTRADA MÉDIA EST."));
+ const f=ctx.operationChartFinancials({totalQuantity:2,averageEntry:1900,spotCostInvested:"3800.01",spotCostMethod:"NEAR_MATCH"},2000);
+ assert.equal(f.cost,3800.01);
+ assert.match(html,/data-live-cost-note/);
+});

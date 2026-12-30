@@ -67,42 +67,100 @@ function normalizeStatus(ex,d,id,symbol){
   const value=x=>x!==null&&x!==undefined&&x!==''&&Number.isFinite(Number(x))&&Number(x)>=0?String(x):null;
   return {orderId:String(oid),state,filled:value(filled),spent:value(spent)};
 }
-// Weighted-average cost of the remaining Spot inventory, independently of
-// open orders. Exact quantity reconciliation is required. Deposits, transfers,
-// other quote pairs and truncated history may make the basis unavailable.
+// Shared read-only cost basis for Mercado Spot and Posições abertas.
+// Use real executions and exact decimal arithmetic. The legacy position view
+// allowed a difference of at most 1%; expose that estimate explicitly instead
+// of silently treating the discrepant quantity as a fully reconciled balance.
 function normalizeBinancePosition(m,balance,raw){
   const free=decimal(balance.free,'Saldo livre'),locked=decimal(balance.locked,'Saldo bloqueado'),total=free+locked;
   const position={free:text(free),locked:text(locked),quantity:text(total),averageEntry:null,invested:null,thirdAssetFees:false,historyLimited:false,costStatus:total===0n?'EMPTY':'UNAVAILABLE'};
   if(total===0n)return position;
   if(!Array.isArray(raw)||!raw.length)return position;
   position.historyLimited=raw.length>=1000;
-  let qty=0n,cost=0n,thirdAssetFees=false;
+  let qty=0n,cost=0n,thirdAssetFees=false,priorCycleIncomplete=false;
   try{
     const seen=new Set();
     const trades=raw.map(t=>{
       const id=typeof t?.id==='string'?t.id:Number.isSafeInteger(t?.id)?String(t.id):'';
-      if(t?.symbol!==m.id||!/^\d{1,30}$/.test(id)||seen.has(id)||typeof t.isBuyer!=='boolean'||!Number.isSafeInteger(t.time)||t.time<=0||typeof t.commissionAsset!=='string')throw Error('invalid trade');
-      seen.add(id);
-      return {id:BigInt(id),time:t.time,buyer:t.isBuyer,qty:positive(t.qty,'Quantidade executada'),quote:positive(t.quoteQty,'Valor executado'),fee:decimal(t.commission,'Taxa'),feeAsset:t.commissionAsset};
+      if(t?.symbol!==m.id||!/^\d{1,30}$/.test(id)||typeof t.isBuyer!=='boolean'||!Number.isSafeInteger(t.time)||t.time<=0||typeof t.commissionAsset!=='string')throw Error('invalid trade');
+      const canonical=BigInt(id).toString();
+      if(seen.has(canonical))throw Error('duplicate trade');seen.add(canonical);
+      const orderId=typeof t.orderId==='string'?t.orderId:Number.isSafeInteger(t.orderId)?String(t.orderId):'';
+      return {id:BigInt(id),orderId:/^\d{1,30}$/.test(orderId)?orderId:null,time:t.time,buyer:t.isBuyer,qty:positive(t.qty,'Quantidade executada'),quote:positive(t.quoteQty,'Valor executado'),fee:decimal(t.commission,'Taxa'),feeAsset:t.commissionAsset};
     }).sort((a,b)=>a.time-b.time||(a.id<b.id?-1:a.id>b.id?1:0));
     for(const t of trades){
       const baseFee=t.feeAsset===m.base?t.fee:0n,quoteFee=t.feeAsset===m.quote?t.fee:0n;
       if(t.buyer){
         if(t.qty<=baseFee)throw Error('invalid fee');
         qty+=t.qty-baseFee;cost+=t.quote+quoteFee;
-        if(t.fee>0n&&!baseFee&&!quoteFee)thirdAssetFees=true;
+        if(t.fee>0n&&t.feeAsset!==m.base&&t.feeAsset!==m.quote)thirdAssetFees=true;
       }else{
-        const sold=t.qty+baseFee;if(sold>qty)throw Error('incomplete inventory');
-        if(sold===qty){qty=0n;cost=0n;thirdAssetFees=false;}
-        else{cost-=cost*sold/qty;qty-=sold;}
+        const sold=t.qty+baseFee;
+        // A sale of older inventory can precede the latest complete buy cycle
+        // (e.g. a deposit or truncated history). Do not carry its unknown
+        // cost forward; start again and require the reconstructed balance to
+        // agree with the actual balance before displaying a cost estimate.
+        if(sold>=qty){
+          if(sold>qty)priorCycleIncomplete=true;
+          qty=0n;cost=0n;thirdAssetFees=false;
+        }else{cost-=cost*sold/qty;qty-=sold;}
       }
     }
-    // Use exact decimal balance reconciliation instead of treating transfers
-    // or unknown purchases as having the same average acquisition cost.
-    if(qty!==total||cost<=0n)return position;
-    const average=cost*SCALE/qty;if(average<=0n)return position;
-    return {...position,averageEntry:text(average),invested:text(cost),thirdAssetFees,costStatus:'ESTIMATED'};
-  }catch(_){return position;}
+    const difference=qty>total?qty-total:total-qty;
+    // Find the latest actual buy, including all fills from that order. A
+    // contiguous final BUY order whose net quantity exactly matches the Spot
+    // balance is useful even when older inventory movements cannot be traced.
+    // This is explicitly a latest-buy estimate, not proof of the entire basis.
+    const latest=[...trades].reverse().find(t=>t.buyer);
+    let lastPurchase=null;
+    if(latest){
+      const fills=latest.orderId?trades.filter(t=>t.buyer&&t.orderId===latest.orderId):[latest];
+      let received=0n,spent=0n,otherFees=false;
+      for(const t of fills){
+        const baseFee=t.feeAsset===m.base?t.fee:0n,quoteFee=t.feeAsset===m.quote?t.fee:0n;
+        if(t.qty<=baseFee)throw Error('invalid fee');
+        received+=t.qty-baseFee;spent+=t.quote+quoteFee;
+        if(t.fee>0n&&t.feeAsset!==m.quote&&t.feeAsset!==m.base)otherFees=true;
+      }
+      if(received>0n&&spent>0n){
+        lastPurchase={quantity:text(received),averageEntry:text(spent*SCALE/received),invested:text(spent),time:Math.max(...fills.map(t=>t.time)),thirdAssetFees:otherFees};
+        // A real order ID is necessary; no interleaved or subsequent trade.
+        const completeLatestBuy=!!latest.orderId&&trades.slice(-fills.length).every(t=>t.buyer&&t.orderId===latest.orderId);
+        if(difference!==0n&&completeLatestBuy&&received===total&&spent*SCALE/received>0n){
+          return {...position,averageEntry:lastPurchase.averageEntry,invested:lastPurchase.invested,thirdAssetFees:otherFees,costStatus:'ESTIMATED',costMethod:'LATEST_BUY_MATCH',reconstructedQuantity:text(received),differencePct:'0',historyDifferencePct:text(difference*100n*SCALE/total),priorCycleIncomplete};
+        }
+      }
+    }
+    if(qty>0n&&cost>0n&&difference*100n<=total){
+      const average=cost*SCALE/qty;
+      // Apply the reconciled execution average to the ACTUAL held quantity,
+      // exactly as the existing position screen did for small differences.
+      const invested=difference===0n?cost:cost*total/qty;
+      if(average>0n&&invested>0n){
+        const result={...position,averageEntry:text(average),invested:text(invested),thirdAssetFees,costStatus:'ESTIMATED'};
+        if(priorCycleIncomplete||difference!==0n){
+          result.costMethod=difference===0n?'RECENT_CYCLE':'NEAR_MATCH';
+          result.reconstructedQuantity=text(qty);
+          result.differencePct=text(difference*100n*SCALE/total);
+          result.priorCycleIncomplete=priorCycleIncomplete;
+        }
+        return result;
+      }
+    }
+    // Even if the entire balance has no reliable cost basis, the most recent
+    // confirmed buy is useful as a separate reference. Never use this reference
+    // as the cost of all holdings or to compute portfolio P/L.
+    if(lastPurchase)position.lastPurchase=lastPurchase;
+    position.reconstructedQuantity=text(qty);
+    position.differencePct=text(difference*100n*SCALE/total);
+    return position;
+  }catch(_){return {...position,historyError:true};}
+}
+async function readBinancePositionCost(m,balance,readTrades){
+  const empty=normalizeBinancePosition(m,balance,null);
+  if(empty.costStatus==='EMPTY')return empty;
+  try{return normalizeBinancePosition(m,balance,await readTrades(m.id));}
+  catch(_){return {...empty,historyError:true};}
 }
 // Binance user trades are executions, not open/accepted order records.
 function normalizeBinanceFills(raw,symbol){
@@ -222,11 +280,8 @@ function createTrader(ex,creds,{fetcher=fetch,now=()=>Date.now()}={}){
     if(d.accountType&&d.accountType!=='SPOT'||!Array.isArray(d.balances))throw safe('Saldo Spot não verificável.',503);
     // Do not mix Simple Earn LD assets, quote balances or different pairs.
     const item=d.balances.find(x=>x.asset===m.base),balance=item?{free:item.free,locked:item.locked}:{free:'0',locked:'0'};
-    const empty=normalizeBinancePosition(m,balance,null);
-    if(empty.costStatus==='EMPTY')return {...empty,updatedAt:now()};
-    let trades;
-    try{trades=await request('/api/v3/myTrades','GET',{symbol:m.id,limit:1000});}catch(_){return {...empty,updatedAt:now(),historyError:true};}
-    return {...normalizeBinancePosition(m,balance,trades),updatedAt:now()};
+    const data=await readBinancePositionCost(m,balance,symbol=>request('/api/v3/myTrades','GET',{symbol,limit:1000}));
+    return {...data,updatedAt:now()};
   }
   async function fills(symbol){
     if(ex!=='binance'||typeof symbol!=='string'||!/^[A-Z0-9]{2,30}$/.test(symbol))throw safe('Histórico de execuções disponível para pares Binance Spot.');
@@ -258,4 +313,4 @@ function createTrader(ex,creds,{fetcher=fetch,now=()=>Date.now()}={}){
   }
   return {balances,quoteFunding,place,placeOpportunity:(v,id)=>place(v,id,true),lookup,cancel,fills,position,openBuys,openLinkedBuys,eligibleLinkedBuys,lookupLinkedBuy,cancelLinkedBuy};
 }
-module.exports={decimal,text,validateBuy,orderPayload,normalizeStatus,normalizeBinancePosition,normalizeLinkedBuy,linkedRef,createTrader};
+module.exports={decimal,text,validateBuy,orderPayload,normalizeStatus,normalizeBinancePosition,readBinancePositionCost,normalizeLinkedBuy,linkedRef,createTrader};

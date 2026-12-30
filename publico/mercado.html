@@ -108,14 +108,6 @@
         <div id="smAnalysis" class="sm-analysis" hidden><div class="sm-card-head"><h3 id="smAnalysisTitle">Análise técnica</h3><button class="sm-btn" type="button" id="smClearAnalysis">Limpar</button></div><p id="smAnalysisStatus" class="sm-muted" role="status"></p><div id="smAnalysisMetrics" class="sm-analysis-grid"></div><p id="smAnalysisText"></p><p class="sm-risk">Cenário hipotético, sem garantia de execução ou lucro. Não é recomendação financeira; nenhuma ordem é enviada.</p></div>
         <div class="sm-chart-foot"><span id="smChartStatus" role="status">Sem cotação</span><span>Toque ou passe o cursor no preço e use + para negociar</span></div>
       </article>
-      <article class="cp-price-alert-panel" id="cpChartAlerts" aria-labelledby="cpChartAlertHeading">
-        <div class="cp-price-alert-head"><div><h3 id="cpChartAlertHeading">Meus alertas de preço</h3><p>Binance Spot · USDT · marcados pelo gráfico</p></div><button type="button" class="cp-price-alert-button" id="cpChartAlertRefresh">Atualizar</button></div>
-        <div class="cp-price-alert-summary"><div><span>Ativos</span><strong id="cpChartAlertActive">—</strong></div><div><span>Atingidos</span><strong id="cpChartAlertHit">—</strong></div><label>Mostrar<select id="cpChartAlertFilter"><option value="all">Todos</option><option value="active">Ativos</option><option value="hit">Atingidos</option></select></label></div>
-        <div class="cp-price-alert-device"><span id="cpChartAlertDevice" role="status">Verificando aparelho…</span><a class="cp-price-alert-button" href="/index.html#notificationsCard">Ativar / testar no celular ↗</a></div>
-        <p id="cpChartAlertStatus" class="cp-price-alert-status" role="status"></p>
-        <div id="cpChartAlertList" class="cp-price-alert-list" aria-label="Alertas de preço cadastrados"></div>
-        <p class="cp-price-alert-note">Com acesso ativo, o servidor consulta preços em ciclos de aproximadamente 15 s, sujeitos à fila e à disponibilidade. Movimentos entre consultas podem não ser detectados. Cada alerta dispara uma vez; não executa compra ou venda. Aceitação do push não confirma exibição no aparelho.</p>
-      </article>
       <article class="sm-card sm-buy-card" id="smTradePanel">
         <div class="sm-card-head"><div><h3>Comprar <span id="smBuyAsset">Spot</span></h3><p id="smTradeAccount" class="sm-muted">Selecione uma conta cadastrada.</p></div><span class="sm-safe-label">Ordem real</span></div>
         <div class="sm-quick-actions"><button type="button" id="smQuickBuy" class="sm-quick-buy" disabled>Comprar limite</button><button type="button" id="smQuickSell" class="sm-quick-sell" disabled>Vender limite</button></div><p id="smChartTradeNotice" class="sm-muted" role="status"></p>
@@ -132,6 +124,14 @@
           <p class="sm-risk">Mercado: preço e quantidade executada podem variar. Limite: pode não executar. Taxas cobradas pela corretora. Nenhuma ordem é enviada sem confirmação.</p>
           <p class="sm-muted">Vendas limite pela Binance estão disponíveis no gráfico e no botão Vender limite. Proteções e acompanhamento também em Posições abertas. Posições gerenciadas por robôs exigem regularização antes de novas compras manuais nesta conta.</p>
         </form>
+      </article>
+      <article class="cp-price-alert-panel" id="cpChartAlerts" aria-labelledby="cpChartAlertHeading">
+        <div class="cp-price-alert-head"><div><h3 id="cpChartAlertHeading">Meus alertas de preço</h3><p>Binance Spot · USDT · marcados pelo gráfico</p></div><button type="button" class="cp-price-alert-button" id="cpChartAlertRefresh">Atualizar</button></div>
+        <div class="cp-price-alert-summary"><div><span>Ativos</span><strong id="cpChartAlertActive">—</strong></div><div><span>Atingidos</span><strong id="cpChartAlertHit">—</strong></div><label>Mostrar<select id="cpChartAlertFilter"><option value="all">Todos</option><option value="active">Ativos</option><option value="hit">Atingidos</option></select></label></div>
+        <div class="cp-price-alert-device"><span id="cpChartAlertDevice" role="status">Verificando aparelho…</span><a class="cp-price-alert-button" href="/index.html#notificationsCard">Ativar / testar no celular ↗</a></div>
+        <p id="cpChartAlertStatus" class="cp-price-alert-status" role="status"></p>
+        <div id="cpChartAlertList" class="cp-price-alert-list" aria-label="Alertas de preço cadastrados"></div>
+        <p class="cp-price-alert-note">Com acesso ativo, o servidor consulta preços em ciclos de aproximadamente 15 s, sujeitos à fila e à disponibilidade. Movimentos entre consultas podem não ser detectados. Cada alerta dispara uma vez; não executa compra ou venda. Aceitação do push não confirma exibição no aparelho.</p>
       </article>
     </div>
     <aside class="sm-depth-column">

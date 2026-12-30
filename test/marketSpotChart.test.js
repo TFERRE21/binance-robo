@@ -42,3 +42,9 @@ test('Market request adapter passes the correct authenticated route and view kee
   x.s.radar={rows:[{symbol:'A',favorable:true,expiresAt:Date.now()+5000},{symbol:'B',favorable:true,expiresAt:Date.now()-5000},{symbol:'C',favorable:false,expiresAt:Date.now()+5000}]};
   assert.deepEqual(Array.from(x.a.radarSignals(),x=>x.symbol),['A']);
 });
+
+test('Spot trade panel sits immediately below the chart and before price alerts',()=>{
+  const main=html.slice(html.indexOf('<div class="sm-main-column">'),html.indexOf('<aside class="sm-depth-column">'));
+  const cards=[...main.matchAll(/<article class="([^"]+)"(?: id="([^"]+)")?/g)].map(m=>m[2]||m[1]);
+  assert.deepEqual(cards,['sm-card sm-chart-card','smTradePanel','cpChartAlerts']);
+});

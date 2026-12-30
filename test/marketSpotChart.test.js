@@ -12,7 +12,7 @@ const setup=(fetchOverride)=>{
   const context=vm.createContext({document:{getElementById:node,createElement:tag=>node('generated-'+Math.random()),createDocumentFragment:()=>node('frag-'+Math.random())},localStorage:{getItem:k=>k==='token'?'test':store.get(k),setItem:(k,v)=>store.set(k,v)},window:win,URLSearchParams,AbortSignal,console,fetch:async(url,opts)=>{requests.push({url,opts});return fetchOverride?fetchOverride(url,opts):{ok:true,json:async()=>({success:true})};}});
   // Expose the actual closure internals without starting its background network timers.
   const cut=code.indexOf("  $('smExchange').addEventListener");
-  assert.ok(cut>0);vm.runInContext(code.slice(0,cut)+'\nwindow.testApi={state,tradeReady,simulationReady,bindChartOrders,quickOrder,quickSimulation,setView,radarSignals,requestPanel,topNearLowPairs,nearLowRows,renderNearLows,openNearLow,fillMarkers,renderChartFills,loadChartFills,loadChartOpenBuys,renderOpenBuys,openBuyAutoscale,renderLow24h,clearLow24hLine,low24hLevel,loadLowWindows,lowLevel,markLowTarget,loadNearLowSignals,loadHistory,opp,addOpportunityTarget,chooseLinkedOrder,armOpportunity,loadEligibleOrders,loadOpportunities,syncOpportunityAccount,cancelOpportunityTarget,usableFunding,openCapitalEditor,saveOpportunityCapital,stubNavigation(fn){selectPair=p=>fn(p.id);renderPairs=()=>{};renderTape=()=>{};}};\n})();',context);
+  assert.ok(cut>0);vm.runInContext(code.slice(0,cut)+'\nwindow.testApi={state,tradeReady,simulationReady,bindChartOrders,quickOrder,quickSimulation,setView,radarSignals,requestPanel,topNearLowPairs,nearLowRows,renderNearLows,openNearLow,fillMarkers,renderChartFills,loadChartFills,loadChartOpenBuys,renderOpenBuys,openBuyAutoscale,renderLow24h,clearLow24hLine,low24hLevel,loadLowWindows,lowLevel,markLowTarget,loadNearLowSignals,loadPosition,renderPosition,positionFinancials,loadHistory,opp,addOpportunityTarget,chooseLinkedOrder,armOpportunity,loadEligibleOrders,loadOpportunities,syncOpportunityAccount,cancelOpportunityTarget,usableFunding,openCapitalEditor,saveOpportunityCapital,stubNavigation(fn){selectPair=p=>fn(p.id);renderPairs=()=>{};renderTape=()=>{};}};\n})();',context);
   const a=win.testApi,s=a.state;
   Object.assign(s,{account:'7',accounts:[{id:'7',exchange:'binance'}],exchanges:[{id:'binance',tradeEnabled:true}],pair:{id:'PEPEUSDT',base:'PEPE',quote:'USDT',tick:'0.00000001',limit:true,stopMarket:true},chart:{},candles:{},chartKey:'binance:PEPEUSDT:15m',chartData:[{}],lastSnapshot:Date.now(),freshChart:true,quote:{last:'0.00000382'}});
   return {a,s,calls,win,store,node,requests,navigation};
@@ -330,4 +330,37 @@ test('window responses from a prior exchange are ignored and cache retains exact
  x.s.exchange='bybit';x.s.catalogEpoch++;x.s.lowWindowRequest=null;
  resolve({ok:true,json:async()=>({success:true,rows:[{symbol:'PEPEUSDT',levels:{48:{low:'0.0000036',updatedAt:Date.now()}}}]})});await p;
  assert.equal(x.s.lowWindows.size,0);
+});
+
+const positionResponse=(accountId,symbol,base,position)=>({ok:true,json:async()=>({success:true,exchange:'binance',symbol,base,quote:'USDT',accountId,position:{updatedAt:Date.now(),...position}})});
+test('Market personal position summary is above chart controls; quote updates valuation and profit, line follows true average',async()=>{
+ const pos={quantity:'1000',free:'700',locked:'300',averageEntry:'0.7',invested:'700',costStatus:'ESTIMATED'};
+ const x=setup(()=>positionResponse('7','XRPUSDT','XRP',pos)),lines=mockOrderLines(x);
+ x.s.pair={id:'XRPUSDT',base:'XRP',quote:'USDT'};x.s.chartKey='binance:XRPUSDT:15m';x.s.quote={last:'0.75'};x.s.lastSnapshot=Date.now();x.s.rates={USDT:{rate:5.7}};x.s.rateAt=Date.now();x.node('smShowPositionEntry').checked=true;
+ await x.a.loadPosition(true);
+ assert.equal(x.node('smPositionMetrics').hidden,false);assert.match(x.node('smPositionTitle').textContent,/XRP/);
+ assert.match(x.node('smPositionQuantity').textContent,/Bloqueado: 300/);assert.equal(x.node('smPositionEntry').textContent,'0.7 USDT');
+ assert.match(x.node('smPositionCost').textContent,/700,00 USDT/);assert.match(x.node('smPositionValue').textContent,/750,00 USDT/);
+ assert.match(x.node('smPositionPnl').textContent,/50,00 USDT · \+7.14%/);assert.equal(x.node('smPositionPnlCard').dataset.tone,'positive');
+ assert.equal(lines.length,1);assert.equal(lines[0].options.price,.7);assert.match(lines[0].options.title,/\+7.14%/);
+ assert.equal(x.a.openBuyAutoscale(()=>({priceRange:{minValue:.72,maxValue:.8}})).priceRange.minValue,.7);
+ x.s.quote={last:'0.65'};x.a.renderPosition();assert.match(x.node('smPositionPnl').textContent,/-50,00 USDT/);assert.equal(x.node('smPositionPnlCard').dataset.tone,'negative');assert.equal(lines.length,1);assert.match(lines[0].options.title,/-7.14%/);
+ x.node('smShowPositionEntry').checked=false;x.a.renderPosition();assert.equal(lines.length,0);assert.equal(x.requests.length,1);assert.equal(x.requests[0].opts.method,'GET');
+ assert.ok(html.indexOf('id="smPositionMetrics"')<html.indexOf('id="smPeriods"'));
+});
+test('Market position preserves confirmed value when cost cannot be established, hides stale price, removes holdings after account switch',async()=>{
+ let pos={quantity:'1000',free:'1000',locked:'0',averageEntry:null,invested:null,costStatus:'UNAVAILABLE'};
+ const x=setup(()=>positionResponse('7','PEPEUSDT','PEPE',pos)),lines=mockOrderLines(x);x.node('smShowPositionEntry').checked=true;
+ await x.a.loadPosition(true);assert.equal(x.node('smPositionMetrics').hidden,false);assert.notEqual(x.node('smPositionValue').textContent,'—');assert.equal(x.node('smPositionCost').textContent,'—');assert.equal(x.node('smPositionPnl').textContent,'—');assert.match(x.node('smPositionStatus').textContent,/não concilia/);assert.equal(lines.length,0);
+ x.s.quote=null;x.a.renderPosition();assert.equal(x.node('smPositionValue').textContent,'—');
+ x.s.account='8';x.a.renderPosition();assert.equal(x.node('smPositionMetrics').hidden,true);assert.equal(x.node('smPositionQuantity').textContent,'—');assert.equal(x.s.positionData,null);
+});
+test('a stale private response cannot display holdings for a different account or pair; empty balance clears the chart immediately',async()=>{
+ let resolve;
+ const x=setup(()=>new Promise(r=>resolve=r)),lines=mockOrderLines(x);const first=x.a.loadPosition();
+ x.s.pair={id:'XRPUSDT',base:'XRP',quote:'USDT'};x.s.chartKey='binance:XRPUSDT:15m';x.a.renderPosition();
+ resolve(positionResponse('7','PEPEUSDT','PEPE',{quantity:'1',free:'1',locked:'0',costStatus:'ESTIMATED',averageEntry:'0.0000038',invested:'0.0000038'}));
+ await first;assert.equal(x.s.positionData,null);assert.equal(x.node('smPositionMetrics').hidden,true);assert.equal(lines.length,0);
+ const next=x.a.loadPosition(true);resolve(positionResponse('7','XRPUSDT','XRP',{quantity:'0',free:'0',locked:'0',costStatus:'EMPTY'}));await next;
+ assert.match(x.node('smPositionStatus').textContent,/Nenhum saldo de XRP/);assert.equal(x.node('smPositionMetrics').hidden,true);
 });

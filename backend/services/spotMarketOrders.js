@@ -67,6 +67,43 @@ function normalizeStatus(ex,d,id,symbol){
   const value=x=>x!==null&&x!==undefined&&x!==''&&Number.isFinite(Number(x))&&Number(x)>=0?String(x):null;
   return {orderId:String(oid),state,filled:value(filled),spent:value(spent)};
 }
+// Weighted-average cost of the remaining Spot inventory, independently of
+// open orders. Exact quantity reconciliation is required. Deposits, transfers,
+// other quote pairs and truncated history may make the basis unavailable.
+function normalizeBinancePosition(m,balance,raw){
+  const free=decimal(balance.free,'Saldo livre'),locked=decimal(balance.locked,'Saldo bloqueado'),total=free+locked;
+  const position={free:text(free),locked:text(locked),quantity:text(total),averageEntry:null,invested:null,thirdAssetFees:false,historyLimited:false,costStatus:total===0n?'EMPTY':'UNAVAILABLE'};
+  if(total===0n)return position;
+  if(!Array.isArray(raw)||!raw.length)return position;
+  position.historyLimited=raw.length>=1000;
+  let qty=0n,cost=0n,thirdAssetFees=false;
+  try{
+    const seen=new Set();
+    const trades=raw.map(t=>{
+      const id=typeof t?.id==='string'?t.id:Number.isSafeInteger(t?.id)?String(t.id):'';
+      if(t?.symbol!==m.id||!/^\d{1,30}$/.test(id)||seen.has(id)||typeof t.isBuyer!=='boolean'||!Number.isSafeInteger(t.time)||t.time<=0||typeof t.commissionAsset!=='string')throw Error('invalid trade');
+      seen.add(id);
+      return {id:BigInt(id),time:t.time,buyer:t.isBuyer,qty:positive(t.qty,'Quantidade executada'),quote:positive(t.quoteQty,'Valor executado'),fee:decimal(t.commission,'Taxa'),feeAsset:t.commissionAsset};
+    }).sort((a,b)=>a.time-b.time||(a.id<b.id?-1:a.id>b.id?1:0));
+    for(const t of trades){
+      const baseFee=t.feeAsset===m.base?t.fee:0n,quoteFee=t.feeAsset===m.quote?t.fee:0n;
+      if(t.buyer){
+        if(t.qty<=baseFee)throw Error('invalid fee');
+        qty+=t.qty-baseFee;cost+=t.quote+quoteFee;
+        if(t.fee>0n&&!baseFee&&!quoteFee)thirdAssetFees=true;
+      }else{
+        const sold=t.qty+baseFee;if(sold>qty)throw Error('incomplete inventory');
+        if(sold===qty){qty=0n;cost=0n;thirdAssetFees=false;}
+        else{cost-=cost*sold/qty;qty-=sold;}
+      }
+    }
+    // Use exact decimal balance reconciliation instead of treating transfers
+    // or unknown purchases as having the same average acquisition cost.
+    if(qty!==total||cost<=0n)return position;
+    const average=cost*SCALE/qty;if(average<=0n)return position;
+    return {...position,averageEntry:text(average),invested:text(cost),thirdAssetFees,costStatus:'ESTIMATED'};
+  }catch(_){return position;}
+}
 // Binance user trades are executions, not open/accepted order records.
 function normalizeBinanceFills(raw,symbol){
   if(!Array.isArray(raw))throw safe('Histórico de execuções inválido.',503);
@@ -179,6 +216,18 @@ function createTrader(ex,creds,{fetcher=fetch,now=()=>Date.now()}={}){
     if(ex==='kucoin')return request('/api/v1/hf/orders/client-order/'+id,'DELETE',{symbol},true);
     return request('/api/v2/spot/trade/cancel-order','POST',{symbol,clientOid:id},true);
   }
+  async function position(m){
+    if(ex!=='binance'||!m||typeof m.id!=='string'||!/^[A-Z0-9]{2,30}$/.test(m.id)||!m.base||!m.quote)throw safe('Posição disponível para Binance Spot.');
+    const d=await request('/api/v3/account','GET');
+    if(d.accountType&&d.accountType!=='SPOT'||!Array.isArray(d.balances))throw safe('Saldo Spot não verificável.',503);
+    // Do not mix Simple Earn LD assets, quote balances or different pairs.
+    const item=d.balances.find(x=>x.asset===m.base),balance=item?{free:item.free,locked:item.locked}:{free:'0',locked:'0'};
+    const empty=normalizeBinancePosition(m,balance,null);
+    if(empty.costStatus==='EMPTY')return {...empty,updatedAt:now()};
+    let trades;
+    try{trades=await request('/api/v3/myTrades','GET',{symbol:m.id,limit:1000});}catch(_){return {...empty,updatedAt:now(),historyError:true};}
+    return {...normalizeBinancePosition(m,balance,trades),updatedAt:now()};
+  }
   async function fills(symbol){
     if(ex!=='binance'||typeof symbol!=='string'||!/^[A-Z0-9]{2,30}$/.test(symbol))throw safe('Histórico de execuções disponível para pares Binance Spot.');
     const raw=await request('/api/v3/myTrades','GET',{symbol,limit:1000});
@@ -207,6 +256,6 @@ function createTrader(ex,creds,{fetcher=fetch,now=()=>Date.now()}={}){
     // The exchange itself will reject cancellation if any fill has occurred.
     return request('/api/v3/order','DELETE',{...linkedRef(ref),cancelRestrictions:'ONLY_NEW'},true);
   }
-  return {balances,quoteFunding,place,placeOpportunity:(v,id)=>place(v,id,true),lookup,cancel,fills,openBuys,openLinkedBuys,eligibleLinkedBuys,lookupLinkedBuy,cancelLinkedBuy};
+  return {balances,quoteFunding,place,placeOpportunity:(v,id)=>place(v,id,true),lookup,cancel,fills,position,openBuys,openLinkedBuys,eligibleLinkedBuys,lookupLinkedBuy,cancelLinkedBuy};
 }
-module.exports={decimal,text,validateBuy,orderPayload,normalizeStatus,normalizeLinkedBuy,linkedRef,createTrader};
+module.exports={decimal,text,validateBuy,orderPayload,normalizeStatus,normalizeBinancePosition,normalizeLinkedBuy,linkedRef,createTrader};

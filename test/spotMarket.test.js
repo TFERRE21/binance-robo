@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {normalizeMarkets,normalizeTicker,normalizeCandles,normalizeBook,createMarketData}=require('../backend/services/spotMarketData');
-const {validateBuy,orderPayload,normalizeStatus,createTrader}=require('../backend/services/spotMarketOrders');
+const {validateBuy,orderPayload,normalizeStatus,normalizeBinancePosition,createTrader}=require('../backend/services/spotMarketOrders');
 const exs=['binance','bybit','okx','kucoin','bitget'];
 const raw={
   binance:{symbols:[{symbol:'ETHBTC',baseAsset:'ETH',quoteAsset:'BTC',status:'TRADING',isSpotTradingAllowed:true,orderTypes:['LIMIT','MARKET'],quoteOrderQtyMarketAllowed:true,quoteAssetPrecision:8,filters:[{filterType:'LOT_SIZE',stepSize:'0.001',minQty:'0.001',maxQty:'1000'},{filterType:'PRICE_FILTER',tickSize:'0.000001',minPrice:'0.000001',maxPrice:'1000'},{filterType:'MIN_NOTIONAL',minNotional:'0.0001',applyToMarket:true}]}]},
@@ -90,4 +90,42 @@ test('Binance open buys use signed read-only exact-symbol request, with only liv
  assert.deepEqual(result.orders,[{id:'1',price:'0.05',quantity:'10',filled:'0',remaining:'10',state:'OPEN'},{id:'2',price:'0.05',quantity:'10',filled:'2.125',remaining:'7.875',state:'PARTIAL'},{id:'8',price:'0.04',quantity:'10',filled:'0',remaining:'10',state:'OPEN'}]);
  assert.equal(result.partial,true);assert.equal(result.updatedAt,now);
  await assert.rejects(()=>t.openBuys('ETHBTC/INVALID'),/Binance Spot/);assert.equal(calls.length,1);
+});
+
+const posMarket={id:'XRPUSDT',base:'XRP',quote:'USDT'};
+const posTrade=(id,isBuyer,qty,quoteQty,commission='0',commissionAsset='USDT')=>({id,symbol:'XRPUSDT',time:1700000000000+id,isBuyer,qty,quoteQty,commission,commissionAsset});
+test('position weighted cost includes acquisition fees, locked quantity and reduces cost proportionally for partial sales',()=>{
+ const trades=[posTrade(1,true,'100','50','1','XRP'),posTrade(2,true,'101','70','2','USDT'),posTrade(3,false,'50','40')];
+ // 200 XRP acquired for 122 USDT, 50 sold: 150 remaining at 0.61 USDT.
+ const d=normalizeBinancePosition(posMarket,{free:'100',locked:'50'},[...trades].reverse());
+ assert.deepEqual(d,{free:'100',locked:'50',quantity:'150',averageEntry:'0.61',invested:'91.5',thirdAssetFees:false,historyLimited:false,costStatus:'ESTIMATED'});
+ const next=normalizeBinancePosition(posMarket,{free:'5',locked:'0'},[...trades,posTrade(4,false,'150','100'),posTrade(5,true,'5','4','0.01','BNB')]);
+ assert.equal(next.averageEntry,'0.8');assert.equal(next.invested,'4');assert.equal(next.thirdAssetFees,true);
+});
+test('position never invents acquisition cost for deposits, missing trades, incomplete inventory or malformed fees',()=>{
+ const b={free:'100.01',locked:'0'},tr=[posTrade(1,true,'100','70')];
+ for(const history of [tr,[],null,[posTrade(1,false,'1','1'),...tr],[{...posTrade(1,true,'100.01','70'),commission:'bad'}]]){
+   const d=normalizeBinancePosition(posMarket,b,history);assert.equal(d.quantity,'100.01');assert.equal(d.averageEntry,null);assert.equal(d.invested,null);assert.equal(d.costStatus,'UNAVAILABLE');
+ }
+ assert.equal(normalizeBinancePosition(posMarket,{free:'0',locked:'0'},tr).costStatus,'EMPTY');
+});
+test('position trader signs only GET account and exact trade history; never counts Simple Earn, orders, or other assets',async()=>{
+ const calls=[],clock=1700000100000;
+ const trader=createTrader('binance',{key:'test',secret:'test'},{now:()=>clock,fetcher:async(url,opts)=>{
+   const u=new URL(url);calls.push(u.pathname);assert.equal(opts.method,'GET');assert.ok(u.searchParams.has('signature'));
+   if(u.pathname==='/api/v3/account')return {ok:true,status:200,json:async()=>({accountType:'SPOT',canTrade:false,balances:[{asset:'LDXRP',free:'5000',locked:'0'},{asset:'XRP',free:'100',locked:'50'},{asset:'USDT',free:'2000',locked:'100'}]})};
+   assert.equal(u.pathname,'/api/v3/myTrades');assert.equal(u.searchParams.get('symbol'),'XRPUSDT');assert.equal(u.searchParams.get('limit'),'1000');
+   return {ok:true,status:200,json:async()=>[posTrade(1,true,'150','105')]};
+ }});
+ const d=await trader.position(posMarket);assert.equal(d.quantity,'150');assert.equal(d.invested,'105');assert.equal(d.averageEntry,'0.7');assert.equal(d.updatedAt,clock);assert.deepEqual(calls,['/api/v3/account','/api/v3/myTrades']);
+});
+test('position keeps confirmed holdings if trade history fails; for zero Spot balance does not fetch history',async()=>{
+ let calls=[],empty=false;
+ const trader=createTrader('binance',{key:'test',secret:'test'},{fetcher:async(url)=>{
+   const path=new URL(url).pathname;calls.push(path);
+   if(path==='/api/v3/account')return {ok:true,status:200,json:async()=>({accountType:'SPOT',balances:[{asset:'LDXRP',free:'1000',locked:'0'},...(empty?[]:[{asset:'XRP',free:'1',locked:'5'}])]})};
+   throw Error('history unreachable');
+ }});
+ const d=await trader.position(posMarket);assert.equal(d.quantity,'6');assert.equal(d.historyError,true);assert.equal(d.averageEntry,null);
+ empty=true;calls=[];assert.equal((await trader.position(posMarket)).costStatus,'EMPTY');assert.deepEqual(calls,['/api/v3/account']);
 });

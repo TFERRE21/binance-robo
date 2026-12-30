@@ -163,3 +163,21 @@ body.market-page *{box-sizing:border-box}
 [data-cp-theme="dark"] .sm-low48-label{color:#85c0f0}[data-cp-theme="dark"] .sm-low72-label{color:#c6a9f1}[data-cp-theme="dark"] .sm-low168-label{color:#f292af}
 @media(max-width:760px){.sm-low-window-levels{grid-template-columns:1fr}.sm-low-target{min-height:34px!important}.sm-low-filter{width:100%}}
 .sm-low-window-note{font-size:10px}
+
+/* Personal Spot holding summary; stays in the chart card. */
+.sm-position-summary{margin:12px 0 8px;border:1px solid var(--sm-border);border-radius:10px;padding:10px;background:var(--sm-surface);font-variant-numeric:tabular-nums}
+.sm-position-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sm-position-head h4{margin:0;font-size:13px;font-weight:750}
+.sm-position-head p{margin:3px 0 0;overflow-wrap:anywhere}
+.sm-position-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px}
+.sm-position-actions label{display:flex;align-items:center;gap:5px;color:var(--sm-green);font-weight:650}
+.sm-position-actions .sm-btn{min-height:30px;padding:4px 8px;font-size:11px}
+.sm-position-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:9px}
+.sm-position-metrics>div{min-width:0;display:grid;align-content:start;gap:3px;padding:8px;border:1px solid var(--sm-border);border-radius:7px;background:var(--sm-subtle);overflow-wrap:anywhere}
+.sm-position-metrics span,.sm-position-metrics small{font-size:11px;color:var(--sm-muted)}
+.sm-position-metrics strong{font-size:clamp(12px,1.2vw,16px);font-weight:750;line-height:1.3}
+.sm-position-metrics>div[data-tone="positive"]{background:var(--sm-green-bg)}
+.sm-position-metrics>div[data-tone="negative"]{background:var(--sm-red-bg)}
+#smPositionStatus{margin:6px 0 0;line-height:1.45;overflow-wrap:anywhere}
+@media(max-width:1100px){.sm-position-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.sm-position-summary{padding:8px}.sm-position-metrics>div{padding:7px}.sm-position-actions{width:100%;justify-content:space-between}.sm-position-actions .sm-btn{min-height:36px}}

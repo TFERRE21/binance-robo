@@ -17,13 +17,13 @@
   }catch(_){location.replace('/login.html');}
 })();
 </script>
-<link rel="stylesheet" href="/css/spot-market.css?v=20261230-15">
+<link rel="stylesheet" href="/css/spot-market.css?v=20261230-16">
 <link rel="stylesheet" href="/css/position-chart-orders.css?v=20261230-7">
 <script defer src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="/js/market-page.js?v=20261224-1"></script>
 <script defer src="/js/position-chart-orders.js?v=20261230-8"></script>
 <script defer src="/js/price-alert-panel.js?v=20261230-6"></script>
-<script defer src="/js/spot-market.js?v=20261230-19"></script>
+<script defer src="/js/spot-market.js?v=20261230-20"></script>
 </head>
 <body class="market-page">
 <header class="sm-page-header">
@@ -88,6 +88,16 @@
           <div><div class="sm-pair-title"><h3 id="smPairTitle">Selecione um par</h3><button type="button" class="sm-star" id="smFavorite" disabled aria-label="Adicionar aos favoritos">☆</button></div><div class="sm-current"><strong id="smLast">—</strong><span id="smCurrentQuote"></span><span id="smChange" class="sm-change">—</span></div><div id="smLastBrl" class="sm-brl sm-brl-main">—</div></div>
           <div class="sm-stats"><div><span>Máxima 24h</span><b id="smHigh">—</b><small id="smHighBrl" class="sm-brl">—</small></div><div><span>Mínima 24h</span><b id="smLow">—</b><small id="smLowBrl" class="sm-brl">—</small></div><div><span>Volume 24h</span><b id="smVolume">—</b><small id="smVolumeBrl" class="sm-brl">—</small></div></div>
         </div>
+        <section class="sm-position-summary" aria-labelledby="smPositionTitle">
+          <div class="sm-position-head"><div><h4 id="smPositionTitle">Minha posição</h4><p id="smPositionQuantity" class="sm-muted" hidden>—</p></div><div class="sm-position-actions"><label id="smPositionLineControl" hidden><input id="smShowPositionEntry" type="checkbox" checked> Entrada média no gráfico</label><button type="button" class="sm-btn" id="smPositionRefresh" disabled>Atualizar</button></div></div>
+          <div class="sm-position-metrics" id="smPositionMetrics" hidden>
+            <div><span>Entrada média</span><strong id="smPositionEntry">—</strong><small id="smPositionEntryBrl">—</small></div>
+            <div><span>Capital investido</span><strong id="smPositionCostBrl">—</strong><small id="smPositionCost">—</small></div>
+            <div><span>Valor atual da posição</span><strong id="smPositionValueBrl">—</strong><small id="smPositionValue">—</small></div>
+            <div id="smPositionPnlCard"><span>Resultado em aberto</span><strong id="smPositionPnlBrl">—</strong><small id="smPositionPnl">—</small></div>
+          </div>
+          <p id="smPositionStatus" class="sm-muted" role="status">Selecione uma conta Binance para acompanhar sua posição.</p>
+        </section>
         <div class="sm-chart-tools"><div id="smPeriods" class="sm-periods" aria-label="Período do gráfico"><button type="button" data-period="1m">1m</button><button type="button" data-period="3m">3m</button><button type="button" data-period="5m">5m</button><button type="button" data-period="15m" aria-pressed="true">15m</button><button type="button" data-period="30m">30m</button><button type="button" data-period="1h">1h</button><button type="button" data-period="4h">4h</button><button type="button" data-period="1d">1D</button></div><div class="sm-view-tools"><select id="smView" aria-label="Visualização do gráfico"><option value="full">Completa</option><option value="wide">Gráfico + pares</option><option value="focus">Só gráfico</option></select><button type="button" class="sm-btn" id="smFit">Ajustar zoom</button></div></div>
         <div class="sm-indicator-bar"><label><input type="checkbox" id="smMaToggle" checked> Médias móveis</label><span id="smMa7">MA7 —</span><span id="smMa25">MA25 —</span><span id="smMa99">MA99 —</span><button type="button" id="smAnalyze" class="sm-btn sm-ai-btn" disabled>✦ Analisar com IA</button></div>
         <div class="sm-fill-tools"><label><input type="checkbox" id="smShowFills" checked> Minhas execuções</label><span class="sm-green">▲ Compra</span><span class="sm-red">▼ Venda</span><button class="sm-btn" type="button" id="smFillRefresh">Atualizar histórico</button><span class="sm-muted" id="smFillStatus" role="status">Selecione uma conta Binance.</span></div>

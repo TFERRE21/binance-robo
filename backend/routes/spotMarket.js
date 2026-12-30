@@ -148,6 +148,14 @@ router.get('/open-buys',route(async(req,res)=>{
   const data=await a.trader.openBuys(symbol);
   res.json({success:true,exchange,symbol,accountId,...data});
 }));
+// Read only: real Spot balance (free + locked) and reconciled trade cost.
+router.get('/position',route(async(req,res)=>{
+  const {exchange,symbol,accountId}=req.query;checkPair(exchange,symbol);checkAccount(exchange,accountId);
+  if(exchange!=='binance')throw safe('Resumo de posição disponível para Binance Spot.',400);
+  const a=await account(u(req),exchange,accountId),m=await marketData.market(exchange,symbol);
+  const position=await a.trader.position(m);
+  res.json({success:true,exchange,symbol,accountId,base:m.base,quote:m.quote,position});
+}));
 router.get('/balances',route(async(req,res)=>{
   const {exchange,symbol,accountId}=req.query;checkPair(exchange,symbol);
   const a=await account(u(req),exchange,accountId),m=await marketData.market(exchange,symbol);

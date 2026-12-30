@@ -1069,6 +1069,22 @@ router.get(
         });
 
 
+      // Open buy limits are read from the same authenticated exchange snapshot.
+      // Do not infer them from an order request or a local draft.
+      const buyOrders = (ordens || [])
+        .filter(order => order.side === "BUY" &&
+          ["LIMIT", "LIMIT_MAKER"].includes(order.type) &&
+          ["NEW", "PARTIALLY_FILLED"].includes(order.status))
+        .map(order => ({
+          orderId: order.orderId,
+          symbol: order.symbol,
+          price: numero(order.price),
+          origQty: numero(order.origQty),
+          executedQty: numero(order.executedQty),
+          status: order.status,
+          type: order.type
+        }));
+
       const sellOrders =
         (
           ordens || []
@@ -1239,7 +1255,8 @@ router.get(
           minNotional:
             filtros.minNotional,
 
-          sellOrders
+          sellOrders,
+          buyOrders
 
         }
 

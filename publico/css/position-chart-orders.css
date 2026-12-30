@@ -1,0 +1,31 @@
+/* Chart orders keep the native CriptoPro palette, with larger touch targets. */
+.cp-chart-order-tools{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:8px 0 12px;padding:10px;border:1px solid var(--line,#e0e5ec);border-radius:10px;background:var(--surface,#fff)}
+.cp-chart-order-tools [hidden],#cp-chart-order-dialog [hidden]{display:none!important}
+.cp-chart-order-actions{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.cp-chart-order-tools button,#cp-chart-order-dialog button{border:1px solid var(--line,#d5dde7);border-radius:8px;padding:9px 12px;font:700 12px Arial,sans-serif;min-height:40px;cursor:pointer;background:var(--surface,#f8fafc);color:var(--ink,#172436)}
+.cp-chart-order-tools button:disabled,#cp-chart-order-dialog button:disabled{opacity:.5;cursor:not-allowed}
+.cp-chart-order-tools .cp-chart-order-buy,#cp-chart-order-dialog[data-side="BUY"] .cp-chart-order-primary{background:#087c61;color:#fff;border-color:#087c61}
+.cp-chart-order-tools .cp-chart-order-sell,#cp-chart-order-dialog[data-side="SELL"] .cp-chart-order-primary{background:#ad344e;color:#fff;border-color:#ad344e}
+.cp-chart-order-tools button[aria-pressed="true"]{outline:2px solid currentColor;outline-offset:-4px}
+.cp-chart-order-tools p{flex:1 1 220px;margin:0;font-size:12px;color:var(--muted,#637184);line-height:1.4}
+.cp-chart-order-tools[data-picking="true"]{border-color:#d6a31c}
+#operationChartTV.cp-chart-order-picking{cursor:crosshair}
+.cp-chart-order-buy-dot{background:#1684b8}
+#cp-chart-order-dialog{box-sizing:border-box;width:min(490px,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:auto;padding:0;border:1px solid var(--line,#dce1e8);border-radius:15px;background:var(--surface,#fff);color:var(--ink,#172436);font:14px Arial,sans-serif;overflow:auto;box-shadow:0 18px 64px #0c172b40}
+#cp-chart-order-dialog::backdrop{background:#14203388}
+#cp-chart-order-dialog *{box-sizing:border-box}
+#cp-chart-order-dialog header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line,#dce1e8)}
+#cp-chart-order-dialog h2{margin:0;font-size:18px;overflow-wrap:anywhere}
+#cp-chart-order-dialog .cp-chart-order-body{padding:18px;display:grid;gap:12px}
+#cp-chart-order-dialog form{display:grid;gap:12px;margin:0}
+#cp-chart-order-dialog label{display:grid;gap:5px;font-size:12px;font-weight:700}
+#cp-chart-order-dialog input:not([type="checkbox"]){width:100%;padding:11px;border:1px solid var(--line,#d5dde7);border-radius:8px;background:var(--surface,#f8fafc);color:inherit;font:16px Arial,sans-serif}
+#cp-chart-order-dialog .cp-chart-order-box{padding:12px;border-radius:9px;border:1px solid var(--line,#dce1e8);background:var(--surface,#f6f8fb);white-space:pre-line;overflow-wrap:anywhere;line-height:1.5;font-size:13px;font-variant-numeric:tabular-nums}
+#cp-chart-order-dialog .cp-chart-order-muted{font-size:12px;color:var(--muted,#637184);line-height:1.5;margin:0}
+#cp-chart-order-dialog .cp-chart-order-buttons{display:flex;gap:8px}
+#cp-chart-order-dialog .cp-chart-order-buttons button{flex:1}
+#cp-chart-order-dialog .cp-chart-order-consent{display:flex;gap:8px;align-items:center;font-weight:400;line-height:1.4}
+#cp-chart-order-dialog input[type="checkbox"]{width:18px;height:18px;flex:none}
+#cp-chart-order-dialog #cpChartOrderMessage{margin:0;line-height:1.45;overflow-wrap:anywhere;font-size:13px;color:var(--muted,#637184)}
+#cp-chart-order-dialog #cpChartOrderMessage[data-error="true"]{color:var(--negative,#b4233e)}
+@media(max-width:600px){.cp-chart-order-tools{align-items:stretch}.cp-chart-order-actions{width:100%}.cp-chart-order-actions button{flex:1 1 40%;min-height:44px}.cp-chart-order-tools p{flex-basis:100%}#cp-chart-order-dialog .cp-chart-order-body{padding:14px}}

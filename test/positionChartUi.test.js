@@ -160,3 +160,14 @@ test("FX refresh labels fallback and keeps last real quote when the provider fai
  ctx.fetch=async()=>{throw Error("offline")};
  await ctx.loadExchangeRate();assert.equal(ctx.usdBrl,5.71);assert.equal(ctx.usdBrlSource,"last-binance");
 });
+
+test("chart marks confirmed open buy limits, preserves sell lines, removes closed buy lines on refresh",async()=>{
+  const {ctx,charts}=setup(typicalFetch);
+  await ctx.loadOpenOperationChart("PEPEUSDT");
+  ctx.updateOperationChartLive({symbol:"PEPEUSDT",totalQuantity:100000,averageEntry:.0000038,buyOrders:[{orderId:71,price:.0000037}],sellOrders:[{orderId:72,price:.0000042}]});
+  assert.equal(charts[0].lines.find(x=>x.opts.title.startsWith("COMPRA ABERTA")).opts.price,.0000037);
+  assert.equal(charts[0].lines.find(x=>x.opts.title.startsWith("VENDA")).opts.price,.0000042);
+  ctx.updateOperationChartLive({symbol:"PEPEUSDT",totalQuantity:100000,averageEntry:.0000038,buyOrders:[],sellOrders:[{orderId:72,price:.0000042}]});
+  assert.equal(charts[0].lines.some(x=>x.opts.title.startsWith("COMPRA ABERTA")),false);
+  assert.equal(charts[0].lines.some(x=>x.opts.title.startsWith("VENDA")),true);
+});

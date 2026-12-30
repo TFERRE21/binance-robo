@@ -16,6 +16,8 @@
 <script defer src="/js/insights.js?v=20261228-2"></script>
 <script defer src="/js/exchange-manager.js?v=20261228-1"></script>
 <script defer src="/js/manual-spot-orders.js?v=20261225-4"></script>
+<link rel="stylesheet" href="/css/position-chart-orders.css?v=20261230-1">
+<script defer src="/js/position-chart-orders.js?v=20261230-1"></script>
 <link rel="stylesheet" href="/css/position-history.css?v=20261229-1">
 <script defer src="/js/position-history.js?v=20261229-1"></script>
 <title>CriptoPro — Automação Binance e Criptomoedas</title>
@@ -1414,6 +1416,15 @@ select.plan-locked{
         <div class="operation-chart-metric"><span id="operationMetricEntryLabel">Distância da entrada</span><strong id="operationMetricEntry">—</strong><small id="operationMetricEntryDetail">—</small></div>
         <div class="operation-chart-metric"><span id="operationMetricOrderLabel">P/L na venda mais próxima</span><strong id="operationMetricOrder">—</strong><small id="operationMetricOrderDetail">—</small></div>
       </div>
+      <div id="operationChartOrderTools" class="cp-chart-order-tools" role="group" aria-label="Criar ordem pelo gráfico">
+        <div class="cp-chart-order-actions">
+          <button type="button" id="operationChartBuy" class="cp-chart-order-buy" disabled>＋ Compra limite</button>
+          <button type="button" id="operationChartSell" class="cp-chart-order-sell" disabled>＋ Venda limite</button>
+          <button type="button" id="operationChartCancelPick" hidden>Cancelar seleção</button>
+          <button type="button" id="operationChartCurrentPick" hidden>Usar preço atual</button>
+        </div>
+        <p id="operationChartOrderHint" role="status" aria-live="polite">Escolha compra ou venda para marcar o preço no gráfico.</p>
+      </div>
       <div class="operation-chart-wrap">
         <div id="operationChartTV" class="tv-chart"></div>
       </div>
@@ -1421,7 +1432,7 @@ select.plan-locked{
         <div class="operation-chart-status" id="operationChartStatus">Aguardando confirmação da posição na Binance...</div>
         <button type="button" class="operation-chart-retry btn" onclick="retryOperationChart()">Atualizar gráfico</button>
       </div>
-      <div class="operation-chart-legend"><span><i class="operation-chart-entry-dot"></i>Entrada</span><span><i class="operation-chart-current-dot"></i>Preço atual</span><span><i class="operation-chart-sell-dot"></i>Ordens de venda</span><span><i class="operation-chart-trigger-dot"></i>Gatilhos de proteção</span><span>Volume</span></div>
+      <div class="operation-chart-legend"><span><i class="operation-chart-entry-dot"></i>Entrada</span><span><i class="operation-chart-current-dot"></i>Preço atual</span><span><i class="cp-chart-order-buy-dot"></i>Ordens de compra</span><span><i class="operation-chart-sell-dot"></i>Ordens de venda</span><span><i class="operation-chart-trigger-dot"></i>Gatilhos de proteção</span><span>Volume</span></div>
       <p class="operation-chart-estimate-note" id="operationChartEstimateNote" hidden></p>
     </section>
   </div>
@@ -3254,6 +3265,7 @@ function operationChartStatus(text,state="pending"){
   if(el){el.textContent=text;el.dataset.state=state;}
 }
 function disposeOperationChart(){
+  if(typeof window!=="undefined")window.cpChartOrders?.detach();
   const previous=operationSocket;
   operationSocket=null;
   if(previous){previous.onopen=null;previous.onmessage=null;previous.onclose=null;previous.onerror=null;closeSocket(previous);}
@@ -3422,6 +3434,13 @@ function syncOperationPriceLines(state,price){
     const roi=operationChartFinancials(op,price).roi;
     specs.set("current",{price,title:"ATUAL"+(roi===null?"":" "+operationChartPct(roi)),color:"#d6a31c",lineStyle:0});
   }
+  for(const [i,order] of (Array.isArray(op.buyOrders)?op.buyOrders:[]).entries()){
+    const limit=Number(order.price||0);
+    if(limit>0){
+      const distance=price>0?((limit/price)-1)*100:null;
+      specs.set("buy:"+String(order.orderId||i),{price:limit,title:"COMPRA ABERTA"+(distance!==null?" "+percent(distance):""),color:"#1684b8",lineStyle:2});
+    }
+  }
   for(const [i,order] of (Array.isArray(op.sellOrders)?op.sellOrders:[]).entries()){
     const key=String(order.orderId||i);
     const limit=Number(order.price||0),trigger=Number(order.stopPrice||0);
@@ -3562,6 +3581,17 @@ async function refreshOperationCandles(){
     if(currentOperationChart(state)&&state.lastWsAt===before)operationChartStatus("Cotação temporariamente indisponível · último candle mantido","stale");
   }finally{state.polling=false;}
 }
+function bindOperationChartOrders(state){
+  if(typeof window==="undefined"||!state||!currentOperationChart(state)||!operationTVChart?.chart)return;
+  window.cpChartOrders?.attach({
+    chart:operationTVChart.chart,series:operationTVChart.candles,
+    accountId:state.account,symbol:state.symbol,priceFormat:state.priceFormat,
+    isCurrent:()=>currentOperationChart(state),
+    currentPrice:()=>state.lastCandle?.close,
+    fx:()=>operationChartFx(),
+    request:apiFetch,refresh:()=>updateOperationRealtime()
+  });
+}
 async function loadOpenOperationChart(symbol,force=false){
   if(!selectedAccountId)return;
   const cleanSymbol=String(symbol||"").toUpperCase();
@@ -3595,6 +3625,7 @@ async function loadOpenOperationChart(symbol,force=false){
     updateOperationOHLC(state,state.lastCandle,state.lastVolume);
     syncOperationPriceLines(state,state.lastCandle.close);setOperationPriceHeader(state,state.lastCandle.close);
     syncOperationMarkers(state);
+    bindOperationChartOrders(state);
     operationTVChart.chart.subscribeCrosshairMove?.(param=>{
       if(!currentOperationChart(state))return;
       const candle=param?.seriesData?.get(operationTVChart.candles);

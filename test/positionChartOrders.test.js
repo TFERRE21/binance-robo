@@ -220,3 +220,37 @@ test('Market direct action cannot open an order without an eligible account and 
   assert.equal(x.ctx.window.cpChartOrders.openAt('BUY',.0000039),false);
   assert.equal(x.requests.length,1);
 });
+
+test('Floating price line displays signed percentage before opening any order, including live quote changes',()=>{
+  const x=setup();let last=944.8;
+  Object.assign(x.attachment,{symbol:'BNBUSDT',base:'BNB',quote:'USDT',priceFormat:{precision:1,minMove:.1},currentPrice:()=>last});
+  x.ctx.window.cpChartOrders.attach(x.attachment);
+  const percent=x.el('operationChartOrderPercent');
+  assert.equal(percent.textContent,'0,00%');assert.equal(percent.dataset.direction,'flat');
+  x.hover(850.2,135);
+  assert.equal(x.el('operationChartOrderPrice').textContent,'850,2');
+  assert.equal(percent.textContent,'-10,01%');assert.equal(percent.dataset.direction,'down');
+  assert.match(x.el('operationChartOrderPlus')['aria-label'],/-10,01% em relação ao preço atual/);
+  x.tap(1000,145);assert.equal(percent.textContent,'+5,84%');assert.equal(percent.dataset.direction,'up');
+  x.plus();last=1000;x.ctx.window.cpChartOrders.refreshPrice();
+  assert.equal(percent.textContent,'0,00%');
+  assert.equal(x.el('operationChartOrderDistance').textContent,'0,00% do preço atual');
+  last=1100;x.ctx.window.cpChartOrders.refreshPrice();
+  assert.equal(percent.textContent,'-9,09%');assert.equal(percent.dataset.direction,'down');
+  assert.equal(x.el('operationChartOrderPrice').textContent,'1000,0');
+  last=null;x.ctx.window.cpChartOrders.refreshPrice();
+  assert.equal(percent.textContent,'—');assert.equal(percent.dataset.direction,'flat');
+  assert.equal(x.requests.length,0);
+});
+test('Percentage uses selected rounded tick for micro-price pairs and no misleading signed zero',()=>{
+  const x=setup();x.hover(.000003946);
+  assert.equal(x.el('operationChartOrderPercent').textContent,'+2,86%');
+  x.attachment.currentPrice=()=>.00000395001;x.ctx.window.cpChartOrders.refreshPrice();
+  assert.equal(x.el('operationChartOrderPercent').textContent,'0,00%');
+  assert.equal(x.el('operationChartOrderPercent').dataset.direction,'flat');
+});
+test('Both Spot and positions pages include the visible percentage label',()=>{
+  for(const page of [html,fs.readFileSync(path.join(__dirname,'../publico/mercado.html'),'utf8')]){
+    assert.match(page,/id="operationChartOrderPrice"[\s\S]*id="operationChartOrderPercent"/);
+  }
+});

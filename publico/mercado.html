@@ -18,11 +18,11 @@
 })();
 </script>
 <link rel="stylesheet" href="/css/spot-market.css?v=20261230-4">
-<link rel="stylesheet" href="/css/position-chart-orders.css?v=20261230-4">
+<link rel="stylesheet" href="/css/position-chart-orders.css?v=20261230-5">
 <script defer src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="/js/market-page.js?v=20261224-1"></script>
-<script defer src="/js/position-chart-orders.js?v=20261230-4"></script>
-<script defer src="/js/spot-market.js?v=20261230-4"></script>
+<script defer src="/js/position-chart-orders.js?v=20261230-5"></script>
+<script defer src="/js/spot-market.js?v=20261230-5"></script>
 </head>
 <body class="market-page">
 <header class="sm-page-header">
@@ -86,7 +86,7 @@
         <div id="smOhlcBrl" class="sm-muted sm-ohlc">—</div><div class="sm-chart-holder" id="operationChartOrderHost"><div id="smChart"></div><div id="smChartEmpty" class="sm-chart-empty">Selecione um par para exibir candles reais.</div>
         <div id="operationChartOrderLine" class="cp-chart-order-cursor" hidden></div>
         <button type="button" id="operationChartOrderPlus" class="cp-chart-order-plus" aria-label="Abrir ações no preço selecionado" aria-controls="operationChartOrderMenu" aria-expanded="false" hidden disabled>
-          <span class="cp-chart-order-plus-icon" aria-hidden="true">+</span><span id="operationChartOrderPrice"></span>
+          <span class="cp-chart-order-plus-icon" aria-hidden="true">+</span><span class="cp-chart-order-level"><span id="operationChartOrderPrice"></span><span id="operationChartOrderPercent" class="cp-chart-order-percent" title="Variação em relação ao preço atual">—</span></span>
         </button>
         <section id="operationChartOrderMenu" class="cp-chart-order-menu" aria-label="Ações no preço selecionado" hidden>
           <div class="cp-chart-order-menu-head">

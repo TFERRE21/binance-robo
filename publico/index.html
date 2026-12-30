@@ -16,8 +16,8 @@
 <script defer src="/js/insights.js?v=20261228-2"></script>
 <script defer src="/js/exchange-manager.js?v=20261228-1"></script>
 <script defer src="/js/manual-spot-orders.js?v=20261225-4"></script>
-<link rel="stylesheet" href="/css/position-chart-orders.css?v=20261230-4">
-<script defer src="/js/position-chart-orders.js?v=20261230-4"></script>
+<link rel="stylesheet" href="/css/position-chart-orders.css?v=20261230-5">
+<script defer src="/js/position-chart-orders.js?v=20261230-5"></script>
 <link rel="stylesheet" href="/css/position-history.css?v=20261229-1">
 <script defer src="/js/position-history.js?v=20261229-1"></script>
 <title>CriptoPro — Automação Binance e Criptomoedas</title>
@@ -1420,7 +1420,7 @@ select.plan-locked{
         <div id="operationChartTV" class="tv-chart"></div>
         <div id="operationChartOrderLine" class="cp-chart-order-cursor" hidden></div>
         <button type="button" id="operationChartOrderPlus" class="cp-chart-order-plus" aria-label="Abrir ações no preço selecionado" aria-controls="operationChartOrderMenu" aria-expanded="false" hidden disabled>
-          <span class="cp-chart-order-plus-icon" aria-hidden="true">+</span><span id="operationChartOrderPrice"></span>
+          <span class="cp-chart-order-plus-icon" aria-hidden="true">+</span><span class="cp-chart-order-level"><span id="operationChartOrderPrice"></span><span id="operationChartOrderPercent" class="cp-chart-order-percent" title="Variação em relação ao preço atual">—</span></span>
         </button>
         <section id="operationChartOrderMenu" class="cp-chart-order-menu" aria-label="Ações no preço selecionado" hidden>
           <div class="cp-chart-order-menu-head">
@@ -3532,6 +3532,7 @@ function applyOperationCandle(state,candle,volume){
   state.lastCandle=candle;state.lastVolume=volume;
   if(!state.crosshairActive)updateOperationOHLC(state,candle,volume);
   syncOperationPriceLines(state,candle.close);setOperationPriceHeader(state,candle.close);
+  if(typeof window!=="undefined")window.cpChartOrders?.refreshPrice?.();
   return true;
 }
 function openOperationSocket(state){

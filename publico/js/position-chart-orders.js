@@ -74,6 +74,7 @@
     trigger().disabled=!ready;trigger().hidden=!selected||!live();
     trigger().setAttribute('aria-expanded',String(menuOpen()));
     $('operationChartOrderLine').hidden=!ready||!menuOpen();
+    if(selected&&live())updateLevelLabel();
   }
   function selectedLevel(raw,y){
     if(!live()||busy||submitting||dialog?.open||menuOpen())return false;
@@ -87,8 +88,6 @@
     host.style.setProperty('--cp-chart-axis-width',axisWidth()+'px');
     trigger().style.top=Math.max(22,Math.min(height-22,exactY))+'px';
     $('operationChartOrderLine').style.top=exactY+'px';
-    $('operationChartOrderPrice').textContent=displayPrice(price);
-    trigger().setAttribute('aria-label','Ações no preço '+displayPrice(price)+' '+quote(attachment));
     updateTrigger();
     return true;
   }
@@ -105,7 +104,29 @@
   }
   function relativePrice(){
     const price=Number(selected?.price),last=Number(attachment?.currentPrice?.());
-    return price>0&&last>0&&Number.isFinite(price)&&Number.isFinite(last)?(price/last-1)*100:null;
+    const distance=price>0&&last>0&&Number.isFinite(price)&&Number.isFinite(last)?(price-last)/last*100:null;
+    return Number.isFinite(distance)?distance:null;
+  }
+  function formatDistance(distance){
+    if(distance===null)return '—';
+    const value=Math.abs(distance)<0.005?0:distance;
+    return (value>0?'+':'')+value.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
+  }
+  function direction(distance){return distance===null||Math.abs(distance)<0.005?'flat':distance>0?'up':'down';}
+  function updateLevelLabel(){
+    const distance=relativePrice(),percent=$('operationChartOrderPercent'),formatted=formatDistance(distance);
+    $('operationChartOrderPrice').textContent=displayPrice(selected.price);
+    if(percent){percent.textContent=formatted;percent.dataset.direction=direction(distance);}
+    trigger().setAttribute('aria-label','Ações no preço '+displayPrice(selected.price)+' '+quote(attachment)+'; '+(distance===null?'variação indisponível':formatted+' em relação ao preço atual'));
+  }
+  function refreshPrice(){
+    if(!live())return;
+    if(!selected){
+      const last=Number(attachment.currentPrice?.());
+      if(Number.isFinite(last)&&last>0)selectedLevel(last,attachment.series.priceToCoordinate?.(last));
+    }
+    updateTrigger();
+    if(menuOpen())updateMenu();
   }
   function menuStatus(message='',error=false){
     const el=$('operationChartMenuStatus');el.textContent=message;el.dataset.error=String(error);el.hidden=!message;
@@ -124,8 +145,8 @@
     const distance=relativePrice(),below=distance!==null&&distance<0;
     $('operationChartOrderPair').textContent=pair(attachment);
     $('operationChartOrderMenuPrice').textContent=displayPrice(selected.price)+' '+quote(attachment);
-    const d=$('operationChartOrderDistance');d.textContent=distance===null?'Preço de referência':(distance>0?'+':'')+distance.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'% do preço atual';
-    d.dataset.direction=distance>0?'up':distance<0?'down':'flat';
+    const d=$('operationChartOrderDistance');d.textContent=distance===null?'Preço de referência':formatDistance(distance)+' do preço atual';
+    d.dataset.direction=direction(distance);
     $('operationChartMenuBuy').disabled=!permitted(attachment,'BUY');
     $('operationChartMenuSell').disabled=!permitted(attachment,'SELL');
     $('operationChartMenuStop').hidden=!below||exchange(attachment)!=='binance';
@@ -447,7 +468,7 @@
     if(event.key==='Escape'&&menuOpen()){event.preventDefault();closeMenu(true);}
   });
   ($('operationChartTV')||$('smChart')).addEventListener('wheel',()=>{if(menuOpen())closeMenu();},{passive:true});
-  window.cpChartOrders={attach,detach,openAt};
+  window.cpChartOrders={attach,detach,openAt,refreshPrice};
   // If the initial chart finished while deferred scripts loaded, bind it now.
   if(typeof bindOperationChartOrders==='function'&&typeof operationChartState!=='undefined'&&operationChartState&&typeof operationTVChart!=='undefined'&&operationTVChart)bindOperationChartOrders(operationChartState);
 })();

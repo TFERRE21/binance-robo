@@ -50,19 +50,28 @@ test('rail keeps native horizontal prices exact, removes native titles only when
  const host=Object.assign(element(),{isConnected:true,clientWidth:720,clientHeight:350,ownerDocument:{createElement:element,createElementNS:element}});
  let shift=0,removed=null;const lines=[];
  const series={priceToCoordinate:p=>p+shift,createPriceLine(o){const l={opts:o,applyOptions(o){this.opts={...this.opts,...o}}};lines.push(l);return l;},removePriceLine:l=>{removed=l;}};
- const chart={timeScale:()=>({height:()=>25})};
+ let inspect=null;const chart={timeScale:()=>({height:()=>25}),subscribeCrosshairMove:fn=>{inspect=fn;},unsubscribeCrosshairMove:fn=>{if(inspect===fn)inspect=null;}};host.dataset={};
  try{
   attachRail(series,chart,host);const rail=host.children[0],svg=rail.children[0];
   const line=createLine(series,{price:100,title:'COMPRA EXECUTADA',color:'#15805e',axisLabelVisible:true});
   assert.equal(lines[0].opts.title,'');assert.equal(lines[0].opts.price,100);assert.equal(lines[0].opts.axisLabelVisible,true);
   const cursor=element();setRailCursor(series,()=>({node:cursor,y:101+shift,height:34,color:'#c69b2e',title:'Preço selecionado'}));
-  step(60);assert.equal(svg.children.length,2);assert.match(svg.children[0].attrs.d,/100 H 150$/);
-  shift=50;step(120);assert.match(svg.children[0].attrs.d,/150 H 150$/);
+  step(60);assert.equal(svg.children.length,2);assert.match(svg.children[0].attrs.d,/100 H 141$/);
+  inspect({point:{x:85,y:100}});assert.equal(host.dataset.cpChartInspecting,'true');inspect({point:{x:250,y:100}});assert.equal(host.dataset.cpChartInspecting,'false');
+  shift=50;step(120);assert.match(svg.children[0].attrs.d,/150 H 141$/);
   line.applyOptions({price:120,title:'VENDA ABERTA'});step(180);assert.equal(lines[0].opts.price,120);assert.equal(lines[0].opts.title,'');assert.equal(rail.children[2].textContent,'VENDA ABERTA');
   removeLine(series,line);step(240);assert.equal(removed,lines[0]);assert.equal(svg.children.length,1);
-  disposeRail(series);assert.equal(host.children.length,0);assert.equal(callbacks.size,0);
+  disposeRail(series);assert.equal(host.children.length,0);assert.equal(callbacks.size,0);assert.equal(inspect,null);assert.equal(host.dataset.cpChartInspecting,undefined);
  }finally{
   disposeRail(series);global.requestAnimationFrame=oldRAF;global.cancelAnimationFrame=oldCAF;
  }
  const fallback=createLine(series,{price:90,title:'REFERÊNCIA'});assert.equal(fallback.opts.title,'REFERÊNCIA');
+});
+
+test('left overlay leaves the candle plot at full width and does not consume pointer gestures',()=>{
+ const css=require('node:fs').readFileSync(require('node:path').join(__dirname,'../publico/css/position-chart-orders.css'),'utf8');
+ assert.match(css,/#operationChartOrderHost #operationChartTV,#operationChartOrderHost #smChart\{width:100%;margin-left:0\}/);
+ assert.match(css,/\.cp-chart-level-rail\{[^}]*pointer-events:none;[^}]*background:transparent;[^}]*border:0/);
+ assert.match(css,/\.cp-chart-level-tag\{[^}]*width:max-content;[^}]*pointer-events:none/);
+ assert.match(css,/data-cp-chart-inspecting="true"[^}]+opacity:\.16/);
 });

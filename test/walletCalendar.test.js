@@ -50,3 +50,10 @@ test('Binance historical data requires a prior valid hourly quote and never assu
  const r=wallet.historicalSamples(snap,[k(time-100,50000)],[k(time-100,5)]);
  assert.equal(r[0].usdt,500);assert.equal(r[0].brl,2500);assert.equal(r[0].day,'2026-12-25');
 });
+test('old spot and consolidated histories use distinct keys; partial consolidated never saves as total',async()=>{
+ const a={id:'1',exchange:'binance',active:true,api_key_encrypted:'example-a'};
+ const legacy=history.scopeKey([a],{legacySpot:true}),consolidated=history.scopeKey([a]);assert.notEqual(legacy,consolidated);
+ const crypto=require('node:crypto');const oldIdentity=[[a.exchange,a.id,crypto.createHash('sha256').update(a.api_key_encrypted).digest('hex')]];assert.equal(legacy,crypto.createHash('sha256').update(JSON.stringify(oldIdentity)).digest('hex'));
+ calls=[];await history.saveAndRead(9,{complete:false,activeCount:1,generatedAt:'2026-12-31T13:00:00Z',totalUsdt:null,brlRate:5.72,accounts:[{...a,read:true,complete:false,totalUsdt:null,spotComplete:true,spotTotalUsdt:667.35}]},[a]);
+ const ins=calls.filter(c=>c.sql.includes('INSERT INTO cp_portfolio_history'));assert.equal(ins.length,1);assert.equal(JSON.parse(ins[0].args[2])[0].scope,legacy);
+});

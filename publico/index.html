@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="/css/app-install.css?v=20261216-2">
 <script defer src="/js/app-install.js?v=20261216-2"></script>
 <script defer src="/js/mobile-dashboard.js?v=20261216-2"></script>
-<script defer src="/js/insights.js?v=20261228-2"></script>
+<script defer src="/js/insights.js?v=20261231-wallet2"></script>
 <script defer src="/js/exchange-manager.js?v=20261228-1"></script>
 <script defer src="/js/manual-spot-orders.js?v=20261225-4"></script>
 <link rel="stylesheet" href="/css/position-chart-orders.css?v=20261230-7">
@@ -1005,7 +1005,7 @@ select.plan-locked{
     <div class="stat-label" id="patrimonyLabel">Patrimônio</div>
     <div class="stat-value" id="totalPatrimonio">—</div>
     <div class="stat-value-brl" id="totalPatrimonioBRL">—</div>
-    <div class="stat-sub" id="patrimonySub">Saldo total da API selecionada</div>
+    <div class="stat-sub" id="patrimonySub">Total das carteiras da conta selecionada</div>
   </div>
 
   <div class="stat">
@@ -1344,7 +1344,7 @@ select.plan-locked{
     <details><summary>Últimas amostras registradas</summary><div id="cpHistoryRows" class="cp-table-wrap"></div></details>
     <p class="cp-insight-muted">Saldo observado nas mesmas APIs ativas, não rentabilidade. Depósitos, retiradas, mudança de cotação e transferências afetam o saldo. Até 90 dias; sem preencher dias ausentes.</p>
     <h3>APIs e permissões</h3><div class="cp-table-wrap" id="cpAccountTable"></div><div id="cpApiDiagnostics" aria-live="polite"></div>
-    <h3>Todos os ativos das contas consultadas</h3><p class="cp-insight-muted">Saldos agrupados por ticker. As contas unificadas podem incluir saldos de margem; o equivalente em USDT é estimado pelas cotações Spot e não inclui P/L de derivativos. Saldos livre/bloqueado podem não ser disponibilizados pela corretora.</p><div class="cp-insight-tools"><input id="cpAssetFilter" type="search" placeholder="Buscar moeda" aria-label="Buscar moeda"><select id="cpAssetAccount" aria-label="Filtrar API"><option value="">Todas as APIs</option></select></div>
+    <h3>Ativos das carteiras de negociação consultadas</h3><p class="cp-insight-muted">Na Binance, esta lista é da Spot e pode incluir LDUSDT; não deve ser somada ao patrimônio consolidado acima. Saldos agrupados por ticker. As contas unificadas podem incluir saldos de margem; o equivalente em USDT é estimado pelas cotações Spot e não inclui P/L de derivativos. Saldos livre/bloqueado podem não ser disponibilizados pela corretora.</p><div class="cp-insight-tools"><input id="cpAssetFilter" type="search" placeholder="Buscar moeda" aria-label="Buscar moeda"><select id="cpAssetAccount" aria-label="Filtrar API"><option value="">Todas as APIs</option></select></div>
     <div class="cp-table-wrap" id="cpAssetTable"></div>
   </div>
   <div id="cp-insight-performance" role="tabpanel" hidden>
@@ -2345,6 +2345,18 @@ async function loadExchangeRate(){
   if(!usdBrl){usdBrl=5.40;usdBrlSource="fallback";}
 }
 
+function showWalletPatrimony(summary,assets){
+  const amount=summary.patrimonioUSDT;
+  const rate=Number(summary.usdtBrl);
+  const consolidated=summary.patrimonioScope==="wallet_total";
+  document.getElementById("totalPatrimonio").textContent=amount!=null&&Number.isFinite(Number(amount))?moneyUSDT(Number(amount)):"—";
+  document.getElementById("totalPatrimonioBRL").textContent=amount!=null&&Number.isFinite(rate)&&rate>0?moneyBRL(Number(amount)*rate):"R$ —";
+  const detail=(summary.walletBalances||[]).filter(w=>Number(w.balanceUsdt)!==0).map(w=>w.name+": "+Number(w.balanceUsdt).toLocaleString("pt-BR",{maximumFractionDigits:2})+" USDT").join(" · ");
+  const stamp=summary.walletObservedAt?new Date(summary.walletObservedAt).toLocaleTimeString("pt-BR",{timeZone:"America/Sao_Paulo"}):"";
+  document.getElementById("patrimonySub").textContent=consolidated
+    ?"Total das carteiras Binance"+(detail?" · "+detail:"")+(stamp?" · "+stamp:"")
+    :"Somente Spot (parcial) · total das carteiras indisponível"+(assets.some(a=>a.priceUnavailable)?" · ativos sem cotação":"");
+}
 function updateCurrencyDisplays(usdt,pnl,available){
   document.getElementById("totalPatrimonio").textContent=moneyUSDT(usdt);
   document.getElementById("totalPatrimonioBRL").textContent=moneyBRL(usdt*usdBrl);
@@ -2598,11 +2610,10 @@ async function loadSelectedAccount(){
     const summary=data.summary||{};
     const assets=Array.isArray(data.ativos)?data.ativos:[];
     if(page==="overview"){
-      document.getElementById("totalPatrimonio").textContent=moneyUSDT(summary.patrimonioUSDT);
+      showWalletPatrimony(summary,assets);
       document.getElementById("availableUSDT").textContent=moneyUSDT(summary.disponivelUSDT);
-      const fx=["binance","last-binance","usd-reference","last-usd-reference"].includes(usdBrlSource);
-      document.getElementById("totalPatrimonioBRL").textContent=fx?moneyBRL(Number(summary.patrimonioUSDT)*usdBrl):"R$ —";
-      document.getElementById("availableBRL").textContent=fx?moneyBRL(Number(summary.disponivelUSDT)*usdBrl):"R$ —";
+      const rate=Number(summary.usdtBrl);
+      document.getElementById("availableBRL").textContent=rate>0?moneyBRL(Number(summary.disponivelUSDT)*rate):"R$ —";
       document.getElementById("pnlPercent").textContent="Atualizando posições…";
     }
 
@@ -2709,10 +2720,10 @@ async function loadSelectedAccount(){
 
     const freeSpot=Number(summary.usdtSpotLivre??summary.disponivelUSDT??0);
     const ld=Number(summary.ldUsdt||0), locked=Number(summary.usdtSpotBloqueado||0);
-    const other=Math.max(0,Number(summary.patrimonioUSDT||0)-freeSpot);
+    const other=Math.max(0,Number(summary.patrimonioSpotUSDT??summary.patrimonioUSDT??0)-freeSpot);
     document.getElementById("availableSub").textContent=
       "USDT negociável: "+freeSpot.toLocaleString("pt-BR",{maximumFractionDigits:8})+
-      " USDT · outros ativos/bloqueado: "+moneyUSDT(other)+
+      " USDT · demais saldos Spot/LD: "+moneyUSDT(other)+
       (ld>0?" · LDUSDT: "+ld.toLocaleString("pt-BR",{maximumFractionDigits:8})+" (não negociável na Spot)":"")+
       (locked>0?" · USDT bloqueado: "+moneyUSDT(locked):"");
     document.getElementById("operationCount").textContent="—";
@@ -2721,16 +2732,18 @@ async function loadSelectedAccount(){
       const partial=results.some(item=>!item.op||(Number(item.op.totalQuantity)>0&&!(Number(item.op.averageEntry)>0)));
       if(partial){document.getElementById("pnlPercent").textContent="Resultado parcial · posições sem consulta";}
       else if(results.some(item=>spotPositionCostNote(item.op)))document.getElementById("pnlPercent").textContent+=" · custo estimado";
-      if(assets.some(a=>a.priceUnavailable))document.getElementById("patrimonySub").textContent="Patrimônio parcial · ativos sem cotação";
-      else document.getElementById("patrimonySub").textContent="Saldo total da API selecionada";
-      if(!["binance","last-binance","usd-reference","last-usd-reference"].includes(usdBrlSource))["totalPatrimonioBRL","totalPnlBRL","availableBRL"].forEach(id=>document.getElementById(id).textContent="R$ —");
+      showWalletPatrimony(summary,assets);
+      const rate=Number(summary.usdtBrl);
+      document.getElementById("availableBRL").textContent=rate>0?moneyBRL(freeSpot*rate):"R$ —";
+      if(rate>0)document.getElementById("totalPnlBRL").textContent=moneyBRL(pnl*rate);
+      else document.getElementById("totalPnlBRL").textContent="R$ —";
     }
     const accountName=data.account?.name||"Binance";
 
     if(statusEl){
       statusEl.textContent=
         "Conta carregada: "+accountName+
-        " · dados atualizados com sucesso.";
+        (summary.patrimonioScope==="wallet_total"?" · dados atualizados com sucesso.":" · Spot atualizado; patrimônio consolidado indisponível.");
       statusEl.classList.remove("pending-account");
     }
 
@@ -5299,7 +5312,7 @@ init();
 
 <script src="/js/account-settings.js?v=20261228-2"></script>
 <script src="/js/security-center.js?v=20261228-4"></script>
-<script src="/js/wallet-calendar.js?v=20261228-1"></script>
+<script src="/js/wallet-calendar.js?v=20261231-wallet2"></script>
 <script src="/js/wallet-performance.js?v=20261229-1"></script>
 <script src="/js/calendar-insights.js?v=20261228-1"></script>
 <script src="/js/control-center.js?v=20261228-5"></script>

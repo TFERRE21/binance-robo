@@ -7,8 +7,13 @@ function ensure(){
     PRIMARY KEY(user_id,scope_key,day)
   ); ALTER TABLE cp_portfolio_history ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'observed'`).catch(e=>{schema=null;throw e;});return schema;
 }
-function scopeKey(accounts){
-  return crypto.createHash('sha256').update(JSON.stringify(accounts.filter(a=>a.active).map(a=>[a.exchange,a.id,crypto.createHash('sha256').update(String(a.api_key_encrypted||a.credentials_encrypted||'')).digest('hex')]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))))).digest('hex');
+function scopeKey(accounts,{legacySpot=false}={}){
+  const active=accounts.filter(a=>a.active);
+  const identity=active.map(a=>[a.exchange,a.id,crypto.createHash('sha256').update(String(a.api_key_encrypted||a.credentials_encrypted||'')).digest('hex')]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
+  // Keep old Spot values and adjustments under the old hash. Never compare
+  // the first consolidated balance to a historical Spot-only balance.
+  const versioned=!legacySpot&&active.some(a=>a.exchange==='binance')?['binance-wallet-total-v1',identity]:identity;
+  return crypto.createHash('sha256').update(JSON.stringify(versioned)).digest('hex');
 }
 async function saveAndRead(userId,p,rawAccounts=p.accounts){
   await ensure();const scope=scopeKey(rawAccounts);
@@ -24,6 +29,11 @@ async function saveAndRead(userId,p,rawAccounts=p.accounts){
     const raw=rawAccounts.find(r=>String(r.id)===String(a.id)&&r.exchange===a.exchange&&r.active);
     return raw?{scope:scopeKey([raw]),usdt:a.totalUsdt,brl:Number.isFinite(a.totalBrl)?a.totalBrl:null}:null;
   }).filter(Boolean).filter(a=>a.scope!==scope||!p.complete);
+  // Retain independent Spot observations for the historical Spot view/import.
+  for(const a of p.accounts.filter(a=>a.exchange==='binance'&&a.active&&a.read&&a.spotComplete&&Number.isFinite(a.spotTotalUsdt))){
+    const raw=rawAccounts.find(r=>r.exchange===a.exchange&&String(r.id)===String(a.id)&&r.active);
+    if(raw)samples.push({scope:scopeKey([raw],{legacySpot:true}),usdt:a.spotTotalUsdt,brl:Number.isFinite(p.brlRate)?a.spotTotalUsdt*p.brlRate:null});
+  }
   if(samples.length){
     await db.query(`INSERT INTO cp_portfolio_history(user_id,scope_key,day,observed_at,total_usdt,total_brl,source)
       SELECT $1,x.scope,($2::timestamptz AT TIME ZONE 'America/Sao_Paulo')::date,$2,x.usdt,x.brl,'observed' FROM jsonb_to_recordset($3::jsonb) AS x(scope text,usdt numeric,brl numeric)

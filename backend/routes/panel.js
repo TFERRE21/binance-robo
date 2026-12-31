@@ -8,6 +8,8 @@ const Binance = require("binance-api-node").default;
 
 const router = express.Router();
 const {spotBalances}=require("../../publico/js/robot-capital");
+const {readWalletTotal}=require("../services/binanceWalletTotal");
+const {pairRate}=require("../services/notificationSummary");
 
 // Read-only public market data, independent of order and position requests.
 const {parseMarketSymbols,createPositionMarketService}=require("../services/positionMarket");
@@ -589,11 +591,10 @@ router.get(
       const client =
         criarCliente(account);
 
-      const info =
-        await client.accountInfo();
-
-      const prices =
-        await client.prices();
+      const [info, prices, wallet] = await Promise.all([
+        client.accountInfo(), client.prices(), readWalletTotal(account).catch(()=>null)
+      ]);
+      const usdtBrl=pairRate(prices,"USDT","BRL")||null;
 
       let patrimonioUSDT = 0;
       let valorAtivosLivresUSDT = 0;
@@ -784,7 +785,13 @@ router.get(
 
         summary: {
 
-          patrimonioUSDT,
+          patrimonioUSDT: wallet?.totalUsdt ?? patrimonioUSDT,
+          patrimonioSpotUSDT: patrimonioUSDT,
+          patrimonioScope: wallet ? "wallet_total" : "spot_only",
+          patrimonioComplete: wallet !== null,
+          walletBalances: wallet?.wallets ?? [],
+          walletObservedAt: wallet?.observedAt ?? null,
+          usdtBrl,
 
           disponivelUSDT: spot.freeUsdt,
           usdtSpotLivre: spot.freeUsdt,

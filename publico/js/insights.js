@@ -81,9 +81,9 @@
       portfolio=await (await api('/api/panel/insights/portfolio')).json();
       const p=portfolio,partial=p.complete?'':p.totalUsdt!=null?' · Parcial':'';
       metrics('cpWalletMetrics',[
-        ['Saldos em moedas',money(p.totalUsdt)+partial,brl(p.totalBrl)],
+        ['Patrimônio consultado',money(p.totalUsdt)+partial,brl(p.totalBrl)],
         ['USDT livre',money(p.freeUsdt),'Disponibilidade consolidada, quando informada'],
-        ['Ativos livres (equiv.)',money(p.freeEquivalent)+partial,'Valor estimado, não necessariamente líquido'],
+        ['Ativos livres Spot / saldos de moeda',money(p.freeEquivalent)+partial,'Não representa patrimônio consolidado nem saldo totalmente negociável'],
         ['APIs consultadas',p.readCount+'/'+p.activeCount,p.accountCount+' cadastradas']
       ]);
       status('cpWalletStatus',p.activeCount===0?'Nenhuma API ativa.':('Consulta: '+time(p.generatedAt)+(p.complete?' · Todas as contas ativas avaliadas.':' · Parcial: contas/ativos indisponíveis não entram no total.')+(!p.brlRate?' BRL indisponível.':'')));

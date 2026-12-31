@@ -28,7 +28,7 @@ function calculateNormalized(rows,prices){
   }
   return {totalUsdt:known||!unpriced.length?total:null,freeUsdt:freeKnown?freeUsdt:null,freeEquivalent:freeKnown?freeEquivalent:null,assets,unpriced,complete:unpriced.length===0};
 }
-async function buildPortfolio({accounts,readInfo,readPrices,readExchangePrices=async()=>({}),now=Date.now()}){
+async function buildPortfolio({accounts,readInfo,readPrices,readExchangePrices=async()=>({}),readWallet=null,now=Date.now()}){
   const active=accounts.filter(a=>a.active===true);
   const exchangeNames=[...new Set(active.map(a=>a.exchange||'binance'))];
   let prices={},quoteAvailable=false;const localPrices=new Map();
@@ -46,10 +46,15 @@ async function buildPortfolio({accounts,readInfo,readPrices,readExchangePrices=a
       const base={id:String(a.id),externalId:a.externalId||null,exchange,scope:a.scope||'Spot Binance',tradeEnabled:exchange==='binance',name:a.name||exchange,active:a.active===true,read:false,issue:null,canTrade:null,totalUsdt:null,freeUsdt:null,freeEquivalent:null,totalBrl:null,assets:[],unpriced:[],complete:false};
       if(!base.active)return {...base,issue:'API desativada'};
       try{
+        const consolidated=exchange==='binance'&&typeof readWallet==='function';
+        const walletPromise=consolidated?timeout(Promise.resolve().then(()=>readWallet(a))).catch(()=>null):Promise.resolve(null);
         const info=await timeout(Promise.resolve().then(()=>readInfo(a)));
         const quotes={...prices,...localPrices.get(exchange)};
         const b=Array.isArray(info?.normalized)?calculateNormalized(info.normalized,quotes):calculateBalances(info?.balances,quotes);
-        return {...base,...b,read:true,totalBrl:b.totalUsdt!==null&&brlRate!==null?b.totalUsdt*brlRate:null,canTrade:exchange==='binance'&&typeof info.canTrade==='boolean'?info.canTrade:null,issue:b.complete?null:'Existem ativos sem cotação'};
+        const wallet=await walletPromise;
+        const totalUsdt=consolidated?(wallet?.totalUsdt??null):b.totalUsdt;
+        const complete=consolidated?wallet!==null:b.complete;
+        return {...base,...b,read:true,totalUsdt,complete,spotTotalUsdt:consolidated?b.totalUsdt:null,spotComplete:consolidated&&b.complete,wallets:wallet?.wallets??null,walletObservedAt:wallet?.observedAt??null,totalBrl:totalUsdt!==null&&brlRate!==null?totalUsdt*brlRate:null,canTrade:exchange==='binance'&&typeof info.canTrade==='boolean'?info.canTrade:null,issue:consolidated&&!wallet?'Patrimônio consolidado indisponível; somente saldos Spot consultados':!b.complete?'Existem ativos Spot sem cotação':null};
       }catch(error){return {...base,issue:connectionIssue(error)};}
     })));
   }
@@ -66,6 +71,6 @@ async function buildPortfolio({accounts,readInfo,readPrices,readExchangePrices=a
   const assets=[...map.values()].map(({knownValue,...a})=>({...a,valueUsdt:knownValue?a.valueUsdt:null})).sort((a,b)=>(b.valueUsdt??-1)-(a.valueUsdt??-1)||a.asset.localeCompare(b.asset));
   const allFree=checked.length>0&&checked.length===active.length&&checked.every(a=>a.freeUsdt!==null);
   const allFreeEquiv=checked.length>0&&checked.length===active.length&&checked.every(a=>a.freeEquivalent!==null);
-  return {generatedAt:new Date(now).toISOString(),scope:'Saldos de moeda nas contas consultadas; não inclui patrimônio total de derivativos',accountCount:accounts.length,activeCount:active.length,readCount:checked.length,complete,quoteAvailable,brlRate,totalUsdt,totalBrl:totalUsdt!==null&&brlRate!==null?totalUsdt*brlRate:null,freeUsdt:allFree?checked.reduce((n,a)=>n+a.freeUsdt,0):null,freeEquivalent:allFreeEquiv?checked.reduce((n,a)=>n+a.freeEquivalent,0):null,assets,accounts:result};
+  return {generatedAt:new Date(now).toISOString(),scope:readWallet?'Carteiras Binance consolidadas e saldos consultados das demais corretoras; lista de ativos representa apenas saldos de moeda consultados.':'Saldos de moeda nas contas consultadas; não inclui patrimônio total de derivativos',accountCount:accounts.length,activeCount:active.length,readCount:checked.length,complete,quoteAvailable,brlRate,totalUsdt,totalBrl:totalUsdt!==null&&brlRate!==null?totalUsdt*brlRate:null,freeUsdt:allFree?checked.reduce((n,a)=>n+a.freeUsdt,0):null,freeEquivalent:allFreeEquiv?checked.reduce((n,a)=>n+a.freeEquivalent,0):null,assets,accounts:result};
 }
 module.exports={buildPortfolio,connectionIssue,calculateNormalized};

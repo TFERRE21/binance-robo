@@ -10,16 +10,18 @@ const idFor=a=>a.exchange==='binance'?'binance:'+a.id:String(a.id);
 async function scopes(user){
  const raw=(await reader.rawAccounts(user)).filter(a=>a.active===true);
  const individual=raw.map(a=>({id:idFor(a),name:a.name||a.exchange,exchange:a.exchange,coverage:a.scope,raw:[a],key:history.scopeKey([a])}));
- return raw.length?[{id:'all',name:'Todas as APIs ativas',exchange:'all',coverage:'Conjunto atual das contas de moeda consultadas; sem patrimônio total de derivativos.',raw,key:history.scopeKey(raw)},...individual]:[];
+ const oldSpot=raw.filter(a=>a.exchange==='binance').map(a=>({id:'binance-spot:'+a.id,name:(a.name||a.exchange)+' (Spot · histórico anterior)',exchange:'binance',coverage:'Somente saldos Spot retornados pela API; histórico separado do patrimônio consolidado.',raw:[a],key:history.scopeKey([a],{legacySpot:true}),legacySpot:true,canImport:true}));
+ const oldAll=raw.length>1&&oldSpot.length?[{id:'legacy-all',name:'Todas as APIs (histórico anterior)',exchange:'all',coverage:'Histórico anterior à consolidação Binance. Somente registros anteriores; não recebe novas leituras.',raw,key:history.scopeKey(raw,{legacySpot:true}),legacySpot:true,archived:true}]:[];
+ return raw.length?[{id:'all',name:'Todas as APIs ativas',exchange:'all',coverage:'Carteiras consolidadas Binance e saldos consultados das demais corretoras.',raw,key:history.scopeKey(raw)},...individual,...oldSpot,...oldAll]:[];
 }
-const publicScope=({id,name,exchange,coverage})=>({id,name,exchange,coverage});
+const publicScope=({id,name,exchange,coverage,legacySpot,canImport,archived})=>({id,name,exchange,coverage,legacySpot:!!legacySpot,canImport:!!canImport,archived:!!archived});
 async function selected(user,id){const list=await scopes(user),scope=list.find(a=>a.id===id);if(!scope)throw safe('Conta ativa não encontrada.',404);return scope;}
 async function calendar(user,month=localMonth(),id='all',refresh=false){
  const m=monthRange(month);await ensure();
  const list=await scopes(user),scope=list.find(a=>a.id===id)||null;
  if(!scope){if(!list.length)return {...makeCalendar(month,[]),scopes:[],scope:null,goal:null,refreshStatus:'none'};throw safe('Selecione uma API ativa.',404);}
  let refreshStatus=null;
- if(refresh){try{const p=await reader.portfolio(user);const checked=scope.raw.every(a=>p.accounts.some(x=>String(x.id)===String(a.id)&&x.read&&x.complete&&Number.isFinite(x.totalUsdt)));refreshStatus=checked&&p.history!==null?'ok':'partial';}catch(_){refreshStatus='unavailable';}}
+ if(refresh&&!scope.archived){try{const p=await reader.portfolio(user);const checked=scope.raw.every(a=>p.accounts.some(x=>String(x.id)===String(a.id)&&x.exchange===a.exchange&&x.read&&(scope.legacySpot?x.spotComplete&&Number.isFinite(x.spotTotalUsdt):x.complete&&Number.isFinite(x.totalUsdt))));refreshStatus=checked&&p.history!==null?'ok':'partial';}catch(_){refreshStatus='unavailable';}}
  const [samples,flows,goal]=await Promise.all([
   db.query(`SELECT TO_CHAR(day,'YYYY-MM-DD') AS day,observed_at AS "observedAt",total_usdt::float8 AS "totalUsdt",total_brl::float8 AS "totalBrl",source FROM cp_portfolio_history WHERE user_id=$1 AND scope_key=$2 AND day>=$3::date-1 AND day<$4::date ORDER BY day`,[user,scope.key,m.start,m.next]),
   db.query(`SELECT TO_CHAR(day,'YYYY-MM-DD') AS day,start_at AS "startAt",end_at AS "endAt",net_usdt::float8 AS "netUsdt" FROM cp_wallet_flows WHERE user_id=$1 AND scope_key=$2 AND day>=$3 AND day<$4`,[user,scope.key,m.start,m.next]),
@@ -63,7 +65,7 @@ async function publicHistory(symbol,start,end){
 }
 async function importBinance(user,id){
  await ensure();const s=await selected(user,id);
- if(s.exchange!=='binance'||s.raw.length!==1)throw safe('Selecione uma conta Binance individual.');
+ if(!s.canImport||s.exchange!=='binance'||s.raw.length!==1)throw safe('Selecione o histórico Spot da conta Binance. A Binance não disponibiliza este histórico de todas as carteiras neste endpoint.');
  const a=s.raw[0],{decrypt}=require('./cryptoService'),{signedGet}=require('./binanceSignedRequest'),now=Date.now();
  const response=await signedGet('/sapi/v1/accountSnapshot',decrypt(a.api_key_encrypted),decrypt(a.api_secret_encrypted),{type:'SPOT',startTime:now-29*86400000,endTime:now,limit:30});
  const snap=snapshots(response,now);if(!snap.length)return {imported:0,available:0};

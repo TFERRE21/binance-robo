@@ -15,7 +15,7 @@ function calculate(rows,start,today){
 }
 async function report(user,period,now=Date.now()){
  const today=dayKey(now),start=startOf(period,today),wallet=require('./walletCalendar'),db=require('./db');await wallet.ensure();
- const scopes=await wallet.scopes(user);
+ const scopes=(await wallet.scopes(user)).filter(s=>!s.legacySpot);
  if(!scopes.length)return {period,start,today,accounts:[],total:null};
  const rows=(await db.query(`SELECT scope_key,TO_CHAR(day,'YYYY-MM-DD') AS day,observed_at AS "observedAt",total_usdt::float8 AS "totalUsdt",total_brl::float8 AS "totalBrl" FROM cp_portfolio_history WHERE user_id=$1 AND scope_key=ANY($2::text[]) AND day BETWEEN $3::date AND $4::date ORDER BY day`,[user,[...new Set(scopes.map(x=>x.key))],prevDay(start),today])).rows;
  const group=s=>({id:s.id,name:s.name,exchange:s.exchange,coverage:s.coverage,...calculate(rows.filter(x=>x.scope_key===s.key),start,today)});

@@ -16,7 +16,7 @@ router.get('/onboarding',wrap(async req=>{
 }));
 const wallet=require('../services/walletCalendar');
 router.get('/wallet-performance',security.limit('wallet-performance',20,60),wrap(req=>require('../services/walletPerformance').report(req.user.id,req.query.period||'month')));
-router.get('/wallet-scopes',security.limit('wallet-scopes',30,60,300),wrap(async req=>({scopes:(await wallet.scopes(req.user.id)).map(({id,name,exchange,coverage})=>({id,name,exchange,coverage}))})));
+router.get('/wallet-scopes',security.limit('wallet-scopes',30,60,300),wrap(async req=>({scopes:(await wallet.scopes(req.user.id)).map(({id,name,exchange,coverage,legacySpot,canImport,archived})=>({id,name,exchange,coverage,legacySpot:!!legacySpot,canImport:!!canImport,archived:!!archived}))})));
 router.get('/wallet-calendar',security.limit('wallet-calendar',30,60,300),wrap(req=>wallet.calendar(req.user.id,req.query.month||localMonth(),req.query.scope||'all',req.query.refresh==='1')));
 router.post('/wallet-import',security.limit('wallet-import',3,900,15),wrap(req=>wallet.importBinance(req.user.id,req.body.scope)));
 router.put('/wallet-goal',security.limit('wallet-goal',15,60),wrap(async req=>({goal:await wallet.saveGoal(req.user.id,req.body)})));

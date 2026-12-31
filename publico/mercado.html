@@ -19,13 +19,14 @@
 </script>
 <link rel="stylesheet" href="/css/spot-market.css?v=20261230-17">
 <link rel="stylesheet" href="/css/position-chart-orders.css?v=20261231-11">
+<link rel="stylesheet" href="/css/spot-opportunity-picker.css?v=20261231-1">
 <script defer src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="/js/market-page.js?v=20261224-1"></script>
 <script defer src="/js/position-chart-orders.js?v=20261231-9"></script>
 <script defer src="/js/price-alert-panel.js?v=20261230-6"></script>
 <script defer src="/js/chart-trade-markers.js?v=20261231-4"></script>
 <script defer src="/js/spot-order-allocation.js?v=20261231-1"></script>
-<script defer src="/js/spot-market.js?v=20261231-28"></script>
+<script defer src="/js/spot-market.js?v=20261231-29"></script>
 </head>
 <body class="market-page">
 <header class="sm-page-header">
@@ -173,12 +174,27 @@
         </form>
       </article>
       <article class="sm-card sm-opportunity" id="smOpportunityPanel">
-        <div class="sm-card-head"><div><h3>Compra por primeiro alvo</h3><p>Um capital, vários pares. Somente uma tentativa de compra real por grupo.</p></div><button type="button" class="sm-btn" id="smOpportunityRefresh">Atualizar</button></div>
+        <div class="sm-card-head"><div><h3>Compra por primeiro alvo</h3><p>Vários alvos, uma única tentativa de compra real.</p></div><button type="button" class="sm-btn" id="smOpportunityRefresh">Atualizar</button></div>
         <p id="smOpportunityAccount" class="sm-muted">Selecione uma API Binance Spot.</p>
-        <details class="sm-form-disclosure" id="smOpportunitySettings"><summary>Configurar capital e preços-alvo <span id="smOpportunityDraftCount" class="sm-workspace-count" hidden>—</span></summary>
+        <details class="sm-form-disclosure" id="smOpportunitySettings"><summary>Configurar alvos <span id="smOpportunityDraftCount" class="sm-workspace-count" hidden>—</span></summary>
         <form id="smOpportunityForm" autocomplete="off">
           <div class="sm-opportunity-active-summary" id="smOpportunityActiveSummary" hidden></div>
-          <div class="sm-opportunity-funding-toolbar" id="smOpportunityFundingToolbar" hidden><button type="button" class="sm-btn" id="smOpportunityEditCapital">Configurar capital / ordem de compra</button><button type="button" class="sm-btn" id="smOpportunityCloseCapital" hidden>Fechar configuração</button></div>
+          <div class="sm-opportunity-funding-toolbar" id="smOpportunityFundingToolbar" hidden><button type="button" class="sm-btn" id="smOpportunityEditCapital">Editar capital e vínculo</button><button type="button" class="sm-btn" id="smOpportunityCloseCapital" hidden>Voltar aos alvos</button></div>
+          <section id="smOpportunityTargetPicker" class="sm-opp-picker" aria-label="Selecionar preços-alvo">
+            <div class="sm-card-head sm-opportunity-targets"><h3>Escolher preço-alvo</h3><button type="button" class="sm-btn" id="smOpportunityChart">Ver gráfico ↑</button></div>
+            <label>Moeda <select id="smOpportunityPair" aria-label="Moeda do alvo"><option value="">Selecione o par</option></select></label>
+            <div class="sm-opp-quote"><span>Preço atual <strong id="smOpportunityCurrent">—</strong></span><small id="smOpportunityCurrentBrl" class="sm-brl">—</small></div>
+            <div class="sm-opp-presets" aria-label="Escolher uma mínima como alvo">
+              <button type="button" class="sm-btn sm-opp-preset" data-low-hours="24" disabled><span>Mínima 24h</span><strong>—</strong><small>—</small></button>
+              <button type="button" class="sm-btn sm-opp-preset" data-low-hours="48" disabled><span>Mínima 48h</span><strong>—</strong><small>—</small></button>
+              <button type="button" class="sm-btn sm-opp-preset" data-low-hours="72" disabled><span>Mínima 72h</span><strong>—</strong><small>—</small></button>
+              <button type="button" class="sm-btn sm-opp-preset" data-low-hours="168" disabled><span>Mínima 7 dias</span><strong>—</strong><small>—</small></button>
+            </div>
+            <div class="sm-opp-manual"><label>Outro preço (USDT)<input id="smOpportunityCustomPrice" inputmode="decimal" maxlength="40" placeholder="Digite o preço"></label><button type="button" class="sm-btn sm-opp-add" id="smOpportunityAdd" disabled>+ Adicionar alvo</button></div>
+            <p id="smOpportunityPickerStatus" class="sm-muted" role="status">Escolha uma mínima ou informe o preço.</p>
+            <div class="sm-opp-draft-head"><h3 id="smOpportunityTargetHeading">Alvos selecionados</h3><span class="sm-muted">1 por moeda</span></div>
+            <div id="smOpportunityRows"></div>
+          </section>
           <div id="smOpportunityCreateFields">
           <div class="sm-opportunity-funding" aria-label="Saldo Binance Spot em USDT">
             <div><span>Saldo total USDT</span><strong id="smFundingTotal">—</strong><small id="smFundingTotalBrl" class="sm-brl">—</small></div>
@@ -188,23 +204,24 @@
           </div>
           <p class="sm-muted" id="smFundingStatus" role="status">Consultando saldo Spot e ordens abertas...</p>
           <div class="sm-opportunity-fields"><label>Capital total (USDT)<input id="smOpportunityBudget" inputmode="decimal" maxlength="40" placeholder="0,00"><small id="smOpportunityBrl" class="sm-brl">—</small></label><label id="smOpportunityHoursLabel">Validade<select id="smOpportunityHours"><option value="1">1 hora</option><option value="6">6 horas</option><option value="24" selected>24 horas</option><option value="72">72 horas</option></select></label></div>
-          <div class="sm-opportunity-link">
-            <div class="sm-card-head"><div><h3>Usar saldo de compra aberta</h3><p>Escolha uma compra limite Binance sem execução para reaproveitar seu capital reservado. Uma única ordem elegível é pré-selecionada, sem autorizar cancelamento. Outras ordens e proteções permanecem intactas.</p></div><button type="button" class="sm-btn" id="smOpportunityFindOrders" disabled>Buscar ordens abertas</button></div>
+          <details class="sm-opportunity-link" id="smOpportunityLinkSettings"><summary id="smOpportunityLinkSummary">Vincular compra aberta (opcional)</summary>
+            <div class="sm-card-head"><p class="sm-muted">Reaproveitar capital de uma compra não executada.</p><button type="button" class="sm-btn" id="smOpportunityFindOrders" disabled>Buscar ordens</button></div>
             <label>Ordem a substituir<select id="smOpportunityLinked" disabled><option value="">Nenhuma · usar apenas saldo livre</option></select></label>
             <p class="sm-muted" id="smOpportunityLinkedStatus">Sem ordem vinculada.</p>
             <label class="sm-opportunity-consent" id="smOpportunityCancelLabel" hidden><input type="checkbox" id="smOpportunityCancelConsent"> Autorizo cancelar somente esta ordem se outro alvo vencer, antes de comprar a nova moeda.</label>
-            <label class="sm-opportunity-consent"><input type="checkbox" id="smOpportunityAutoLink"> Se houver uma única compra limite elegível sem execução, autorizo vinculá-la automaticamente e cancelá-la somente quando outro alvo vencer. Se não houver, usar saldo livre.</label>
-            <p class="sm-muted">Com várias compras elegíveis, escolha uma. Compras parcialmente executadas e ordens de venda/proteção não são substituídas. A detecção é periódica.</p>
-          </div>
+            <label class="sm-opportunity-consent"><input type="checkbox" id="smOpportunityAutoLink"> Autorizo vínculo automático de uma única compra não executada e seu cancelamento se outro alvo vencer. Sem ordem elegível, usar saldo livre.</label>
+            <p class="sm-muted">Com várias ordens elegíveis, escolha uma. Vendas, proteções e compras parciais não são substituídas.</p>
+          </details>
           <div id="smOpportunityFundingEditActions" hidden>
             <label class="sm-opportunity-consent"><input type="checkbox" id="smOpportunityFundingConsent"> Autorizo o novo capital e as condições de vínculo para o grupo real já ativo. Alterações podem disparar compra se um alvo já tiver sido atingido.</label>
             <button type="button" id="smOpportunitySaveCapital" class="sm-buy-button" disabled>Salvar capital e ordem vinculada</button>
           </div>
           </div>
-          <div class="sm-card-head sm-opportunity-targets"><h3 id="smOpportunityTargetHeading">Preços-alvo · sem limite fixo</h3><button type="button" class="sm-btn" id="smOpportunityAdd" disabled>Adicionar par atual</button></div>
-          <div id="smOpportunityRows"></div>
-          <p class="sm-muted">Use o botão + no gráfico para marcar o preço de cada moeda. O primeiro alvo observado com preço igual ou menor vence; em empate, vale a ordem desta lista. A ordem vinculada tem prioridade se executar total ou parcialmente.</p>
-          <p class="sm-risk">Sem vínculo, usa saldo livre. Com vínculo, a compra aberta permanece ativa; se outro alvo atingir primeiro, o servidor só tenta cancelá-la se estiver totalmente sem execução e confirma o cancelamento antes de verificar o saldo liberado. Se a ordem original executar qualquer quantidade, o grupo encerra sem nova compra. A nova compra é limite imediata (IOC), nunca acima do alvo. Pode executar parcialmente ou não executar; os outros alvos não serão reativados. A consulta é periódica e pode perder oscilações rápidas. Alvos já atingidos podem disparar assim que o grupo for ativado ou os novos alvos forem confirmados.</p>
+          <p class="sm-opp-warning" id="smOpportunityImmediateWarning">Compra real: um alvo já atingido pode disparar imediatamente após confirmação. Limitada ao preço-alvo; pode não executar.</p>
+          <details class="sm-opp-rules"><summary>Como funciona · execução e riscos</summary>
+            <p class="sm-muted">Vence o primeiro preço observado igual ou menor ao alvo. Em empate, vale a ordem da lista. A compra vinculada tem prioridade se executar qualquer quantidade.</p>
+            <p class="sm-risk">Sem vínculo, usa saldo livre. Com vínculo, a compra aberta permanece ativa; se outro alvo atingir primeiro, o servidor só tenta cancelá-la se estiver totalmente sem execução e confirma o cancelamento antes de verificar o saldo liberado. Se a ordem original executar qualquer quantidade, o grupo encerra sem nova compra. A nova compra é limite imediata (IOC), nunca acima do alvo. Pode executar parcialmente ou não executar; os outros alvos não serão reativados. A consulta é periódica e pode perder oscilações rápidas. Alvos já atingidos podem disparar assim que o grupo for ativado ou os novos alvos forem confirmados.</p>
+          </details>
           <label class="sm-opportunity-consent"><input type="checkbox" id="smOpportunityConsent"> <span id="smOpportunityConsentText">Autorizo uma tentativa de compra real automática no valor de até o capital informado, nesta conta.</span></label>
           <button type="submit" class="sm-buy-button" id="smOpportunityArm" disabled>Ativar grupo de compra real</button>
         </form>

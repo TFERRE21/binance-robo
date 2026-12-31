@@ -1,5 +1,5 @@
 'use strict';
-const db=require('./db'),history=require('./portfolioHistory'),reader=require('./portfolioReader'),{monthRange,localMonth,validateGoal}=require('./controlRules'),{finite,dayKey,prevDay,makeCalendar}=require('./walletCalendarRules');
+const db=require('./db'),history=require('./portfolioHistory'),reader=require('./portfolioReader'),{monthRange,localMonth,validateGoal}=require('./controlRules'),{finite,dayKey,prevDay,makeCalendar,recentChanges,historicalCutoff}=require('./walletCalendarRules');
 const safe=(message,status=400)=>Object.assign(Error(message),{safe:true,status});
 let schema;
 function ensure(){if(!schema)schema=history.ensure().then(()=>db.query(`CREATE TABLE IF NOT EXISTS cp_wallet_goals(
@@ -22,12 +22,28 @@ async function calendar(user,month=localMonth(),id='all',refresh=false){
  if(!scope){if(!list.length)return {...makeCalendar(month,[]),scopes:[],scope:null,goal:null,refreshStatus:'none'};throw safe('Selecione uma API ativa.',404);}
  let refreshStatus=null;
  if(refresh&&!scope.archived){try{const p=await reader.portfolio(user);const checked=scope.raw.every(a=>p.accounts.some(x=>String(x.id)===String(a.id)&&x.exchange===a.exchange&&x.read&&(scope.legacySpot?x.spotComplete&&Number.isFinite(x.spotTotalUsdt):x.complete&&Number.isFinite(x.totalUsdt))));refreshStatus=checked&&p.history!==null?'ok':'partial';}catch(_){refreshStatus='unavailable';}}
- const [samples,flows,goal]=await Promise.all([
-  db.query(`SELECT TO_CHAR(day,'YYYY-MM-DD') AS day,observed_at AS "observedAt",total_usdt::float8 AS "totalUsdt",total_brl::float8 AS "totalBrl",source FROM cp_portfolio_history WHERE user_id=$1 AND scope_key=$2 AND day>=$3::date-1 AND day<$4::date ORDER BY day`,[user,scope.key,m.start,m.next]),
+ const now=Date.now(),today=dayKey(now);
+ // For the default consolidated view, also retrieve the old comparable Spot
+ // series under its original hash. The two scopes are never joined in a
+ // calculation or written back as a single balance series.
+ const legacy=scope.legacySpot?null:list.find(s=>s.legacySpot&&s.key===history.scopeKey(scope.raw,{legacySpot:true}));
+ const [samples,flows,goal,first]=await Promise.all([
+  db.query(`SELECT TO_CHAR(day,'YYYY-MM-DD') AS day,observed_at AS "observedAt",total_usdt::float8 AS "totalUsdt",total_brl::float8 AS "totalBrl",source FROM cp_portfolio_history WHERE user_id=$1 AND scope_key=$2 AND day>=$3::date-8 AND day<$4::date ORDER BY day`,[user,scope.key,m.start,m.next]),
   db.query(`SELECT TO_CHAR(day,'YYYY-MM-DD') AS day,start_at AS "startAt",end_at AS "endAt",net_usdt::float8 AS "netUsdt" FROM cp_wallet_flows WHERE user_id=$1 AND scope_key=$2 AND day>=$3 AND day<$4`,[user,scope.key,m.start,m.next]),
-  db.query('SELECT currency,target::float8 AS target FROM cp_wallet_goals WHERE user_id=$1 AND scope_key=$2 AND month=$3',[user,scope.key,m.start])
+  db.query('SELECT currency,target::float8 AS target FROM cp_wallet_goals WHERE user_id=$1 AND scope_key=$2 AND month=$3',[user,scope.key,m.start]),
+  legacy?db.query(`SELECT TO_CHAR(MIN(day),'YYYY-MM-DD') AS day FROM cp_portfolio_history WHERE user_id=$1 AND scope_key=$2`,[user,scope.key]):Promise.resolve({rows:[]})
  ]);
- return {...makeCalendar(month,samples.rows,flows.rows),scope:publicScope(scope),scopes:list.map(publicScope),goal:goal.rows[0]||null,refreshStatus};
+ let historical=null;
+ if(legacy){
+  const cutoff=historicalCutoff(today,first.rows[0]?.day);
+  const [oldSamples,oldFlows]=await Promise.all([
+   db.query(`SELECT TO_CHAR(day,'YYYY-MM-DD') AS day,observed_at AS "observedAt",total_usdt::float8 AS "totalUsdt",total_brl::float8 AS "totalBrl",source FROM cp_portfolio_history WHERE user_id=$1 AND scope_key=$2 AND day>=$3::date-8 AND day<$4::date AND day<$5::date ORDER BY day`,[user,legacy.key,m.start,m.next,cutoff]),
+   db.query(`SELECT TO_CHAR(day,'YYYY-MM-DD') AS day,start_at AS "startAt",end_at AS "endAt",net_usdt::float8 AS "netUsdt" FROM cp_wallet_flows WHERE user_id=$1 AND scope_key=$2 AND day>=$3 AND day<$4 AND day<$5::date`,[user,legacy.key,m.start,m.next,cutoff])
+  ]);
+  const old=makeCalendar(month,oldSamples.rows,oldFlows.rows,now);
+  historical={...old,scope:publicScope(legacy),cutoff,recent:month===today.slice(0,7)?recentChanges(oldSamples.rows,today):null};
+ }
+ return {...makeCalendar(month,samples.rows,flows.rows,now),scope:publicScope(scope),scopes:list.map(publicScope),goal:goal.rows[0]||null,refreshStatus,recent:month===today.slice(0,7)?recentChanges(samples.rows,today):null,historical};
 }
 async function saveGoal(user,b){await ensure();const m=monthRange(b.month),s=await selected(user,b.scope),g=validateGoal(b);await db.query(`INSERT INTO cp_wallet_goals(user_id,scope_key,month,currency,target) VALUES($1,$2,$3,$4,$5) ON CONFLICT(user_id,scope_key,month) DO UPDATE SET currency=EXCLUDED.currency,target=EXCLUDED.target`,[user,s.key,m.start,g.currency,g.target]);return g;}
 async function removeGoal(user,month,id){await ensure();const s=await selected(user,id);await db.query('DELETE FROM cp_wallet_goals WHERE user_id=$1 AND scope_key=$2 AND month=$3',[user,s.key,monthRange(month).start]);}

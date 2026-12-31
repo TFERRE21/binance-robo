@@ -23,3 +23,11 @@ test('one alert per proximity episode, rearm only with full observations and coo
  a=transition(a.seen,[far],now+8*3600000);assert.equal(a.seen.BTCUSDT.near,false);
  a=transition(a.seen,[hit],now+8*3600000+1);assert.equal(a.hits.length,1);
 });
+
+test('test notification uses the threshold rule with a fictional quote and unambiguous label',()=>{
+ const msg=require('../backend/services/nearMinimaAlerts').testPayload(now);
+ assert.match(msg.title,/TESTE/);assert.match(msg.body,/fictícia/);
+ assert.match(msg.body,/DEMO\/USDT.*0,50%/);
+ assert.match(msg.body,/Nenhuma operação/);
+ assert.equal(msg.url,'/mercado.html#smNearLowPanel');
+});

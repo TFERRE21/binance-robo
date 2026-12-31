@@ -16,9 +16,9 @@
 <script defer src="/js/insights.js?v=20261231-wallet2"></script>
 <script defer src="/js/exchange-manager.js?v=20261228-1"></script>
 <script defer src="/js/manual-spot-orders.js?v=20261225-4"></script>
-<link rel="stylesheet" href="/css/position-chart-orders.css?v=20261231-8">
-<script src="/js/chart-trade-markers.js?v=20261231-1"></script>
-<script defer src="/js/position-chart-orders.js?v=20261231-8"></script>
+<link rel="stylesheet" href="/css/position-chart-orders.css?v=20261231-9">
+<script src="/js/chart-trade-markers.js?v=20261231-2"></script>
+<script defer src="/js/position-chart-orders.js?v=20261231-9"></script>
 <script defer src="/js/price-alert-panel.js?v=20261230-6"></script>
 <link rel="stylesheet" href="/css/position-history.css?v=20261229-1">
 <script defer src="/js/position-history.js?v=20261229-1"></script>
@@ -3339,7 +3339,7 @@ function disposeOperationChart(){
   const previous=operationSocket;
   operationSocket=null;
   if(previous){previous.onopen=null;previous.onmessage=null;previous.onclose=null;previous.onerror=null;closeSocket(previous);}
-  if(operationTVChart?.chart){try{operationTVChart.chart.remove()}catch{}}
+  if(operationTVChart?.chart){globalThis.cpChartFills.disposeRail(operationTVChart.candles);try{operationTVChart.chart.remove()}catch{}}
   operationTVChart=null;
   operationCurrentPriceLine=null;operationEntryPriceLine=null;operationTakeProfitLines=[];
   const el=document.getElementById("operationChartTV");if(el)el.innerHTML="";
@@ -3532,12 +3532,12 @@ function syncOperationPriceLines(state,price){
     }
   }
   for(const [key,line] of state.lines){
-    if(!specs.has(key)){try{series.removePriceLine(line)}catch{}state.lines.delete(key);}
+    if(!specs.has(key)){try{globalThis.cpChartFills.removeLine(series,line)}catch{}state.lines.delete(key);}
   }
   for(const [key,spec] of specs){
     const options=globalThis.cpChartFills.priceLine({...spec,lineWidth:1,axisLabelVisible:true,lineVisible:true});
     if(state.lines.has(key))state.lines.get(key).applyOptions(options);
-    else state.lines.set(key,series.createPriceLine(options));
+    else state.lines.set(key,globalThis.cpChartFills.createLine(series,options));
   }
   operationEntryPriceLine=state.lines.get("entry")||null;
   operationCurrentPriceLine=state.lines.get("current")||null;
@@ -3723,6 +3723,7 @@ async function loadOpenOperationChart(symbol,force=false){
     state.op=operationPositionData.get(cleanSymbol)||state.op;
     state.priceFormat=chartPriceFormat(state.op?.priceTickSize,rows);
     operationTVChart=makeTVChart("operationChartTV",document.getElementById("operationChartTV")?.clientHeight||460);
+    globalThis.cpChartFills.attachRail(operationTVChart.candles,operationTVChart.chart,document.getElementById("operationChartOrderHost"));
     operationTVChart.candles.applyOptions({priceFormat:state.priceFormat,lastValueVisible:false,priceLineVisible:false});
     operationTVChart.candles.setData(candles);operationTVChart.volume.setData(volumes);
     state.rows=rows;state.lastCandle=candles.at(-1);state.lastVolume=volumes.at(-1)?.value;

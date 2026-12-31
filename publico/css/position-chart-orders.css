@@ -114,3 +114,28 @@
 .cp-chart-fill-readout{color:var(--ink,var(--sm-text,#172436));background:color-mix(in srgb,var(--surface,var(--sm-surface,#fff)) 85%,transparent);border-left:2px solid var(--line,var(--sm-border,#d5dde7));padding:5px 9px;margin:4px 0;font-size:12px;font-weight:650;line-height:1.4;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .cp-chart-fill-readout[hidden]{display:none!important}
 @media(max-width:600px){.cp-chart-fill-strip{gap:4px 9px}.cp-chart-fill-readout{font-size:11px}}
+
+/* A slim left rail for price labels: candle pane and right price scale stay clear. */
+#operationChartOrderHost{--cp-chart-left-width:clamp(100px,19%,185px);overflow:hidden}
+#operationChartOrderHost #operationChartTV,#operationChartOrderHost #smChart{width:calc(100% - var(--cp-chart-left-width));margin-left:var(--cp-chart-left-width)}
+#operationChartOrderHost .cp-chart-order-cursor{left:var(--cp-chart-left-width);border-top-color:#c69b2e;opacity:.78}
+#operationChartOrderHost .cp-chart-order-plus{left:3px;right:auto;width:calc(var(--cp-chart-left-width) - 25px);max-width:none;justify-content:flex-start;gap:4px;padding:3px;min-height:32px;border-radius:6px}
+#operationChartOrderHost .cp-chart-order-level{flex:1;text-align:left;font-size:11px;white-space:normal;overflow-wrap:anywhere}
+#operationChartOrderHost .cp-chart-order-plus-icon{width:20px;height:20px;font-size:18px}
+#operationChartOrderHost .cp-chart-order-menu{left:4px;right:auto;width:min(270px,calc(100% - 8px))}
+.cp-chart-level-rail{position:absolute;inset:0 auto 0 0;width:var(--cp-chart-left-width);z-index:1;pointer-events:none;background:color-mix(in srgb,var(--surface,var(--sm-surface,#fff)) 93%,transparent);border-right:1px solid var(--line,var(--sm-border,#dce2e9));box-sizing:border-box}
+.cp-chart-level-links{position:absolute;left:0;top:0;width:100%;pointer-events:none;overflow:visible}
+.cp-chart-level-tag{position:absolute;left:3px;width:calc(100% - 25px);box-sizing:border-box;padding:3px 4px;border-radius:5px;border-left:2px solid var(--cp-level-color,#64748b);background:color-mix(in srgb,var(--cp-level-color,#64748b) 14%,var(--surface,var(--sm-surface,#fff)));color:var(--ink,var(--sm-text,#172436));font:650 10px/1.25 Arial,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;pointer-events:auto}
+.cp-chart-level-more{position:absolute;left:3px;right:23px;font-size:10px;line-height:16px;color:var(--muted,var(--sm-muted,#637184));pointer-events:auto}
+#operationChartOrderHost .cp-chart-level-rail [hidden]{display:none!important}
+@media(max-width:600px),(pointer:coarse){
+  #operationChartOrderHost{--cp-chart-left-width:clamp(100px,29%,140px)}
+  #operationChartOrderHost .cp-chart-order-plus{min-height:44px;gap:3px}
+  #operationChartOrderHost .cp-chart-order-plus-icon{width:22px;height:25px;font-size:20px}
+  #operationChartOrderHost .cp-chart-order-level,#operationChartOrderHost .cp-chart-order-percent{font-size:10px}
+  .cp-chart-level-tag{font-size:10px;padding:3px}
+}
+@media(max-width:600px){
+  #operationChartOrderHost .cp-chart-order-plus{flex-direction:column;align-items:flex-start;gap:2px}
+  #operationChartOrderHost .cp-chart-order-level{width:100%}
+}

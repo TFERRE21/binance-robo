@@ -39,7 +39,117 @@
   function priceLine(options){
     return {...options,color:alpha(options.color,.56),axisLabelColor:alpha(options.color,.76),lineWidth:1};
   }
-  const api={build,readout,priceLine};
+  // A dedicated left gutter keeps price titles outside the candle pane. Native
+  // lines and numeric right-axis labels remain at their exact prices.
+  const rails=new WeakMap(),wrapped=new WeakMap();
+  function layoutRail(items,height,gap=3){
+    const candidates=items.filter(x=>Number.isFinite(x.y)&&x.y>=0&&x.y<=height&&x.height>0);
+    const total=xs=>xs.reduce((s,x)=>s+x.height,0)+Math.max(0,xs.length-1)*gap;
+    let kept=[...candidates],hidden=[];
+    if(total(kept)>height){
+      const priority=[...kept].sort((a,b)=>(b.priority||0)-(a.priority||0)||a.y-b.y);
+      kept=[];const available=Math.max(0,height-19);
+      for(const x of priority){if(total([...kept,x])<=available)kept.push(x);else hidden.push(x);}
+      height=available;
+    }
+    kept.sort((a,b)=>a.y-b.y);
+    const placed=[];let end=0;
+    for(const item of kept){
+      const top=Math.max(end,Math.min(height-item.height,item.y-item.height/2),0);
+      placed.push({...item,top});end=top+item.height+gap;
+    }
+    for(let i=placed.length-1;i>=0;i--){
+      const limit=i===placed.length-1?height:placed[i+1].top-gap;
+      placed[i].top=Math.min(placed[i].top,limit-placed[i].height);
+    }
+    return {placed,hidden};
+  }
+  function paneHeight(chart,host){
+    const size=Number(chart.timeScale?.().height?.());
+    return Math.max(0,host.clientHeight-(Number.isFinite(size)&&size>0?size:24));
+  }
+  function attachRail(series,chart,host){
+    if(!host?.ownerDocument||!series?.priceToCoordinate||!chart||typeof requestAnimationFrame!=='function')return;
+    disposeRail(series);
+    const doc=host.ownerDocument,layer=doc.createElement('div'),svg=doc.createElementNS('http://www.w3.org/2000/svg','svg');
+    layer.className='cp-chart-level-rail';layer.setAttribute('aria-label','Níveis de preço do gráfico');
+    svg.classList.add('cp-chart-level-links');svg.setAttribute('aria-hidden','true');layer.append(svg);
+    const overflow=doc.createElement('span');overflow.className='cp-chart-level-more';overflow.hidden=true;layer.append(overflow);
+    host.append(layer);
+    const rail={series,chart,host,layer,svg,overflow,entries:new Map(),cursor:null,frame:0,last:0,signature:''};
+    rails.set(series,rail);
+    const tick=now=>{
+      if(rails.get(series)!==rail)return;
+      if(!host.isConnected){disposeRail(series);return;}
+      rail.frame=requestAnimationFrame(tick);
+      // Pan, scale, resize and live candles can all change the coordinate.
+      // Only poll the visible plot, and skip unchanged DOM/connector updates.
+      if(now-rail.last<50||!host.clientWidth||!host.clientHeight)return;
+      rail.last=now;
+      try{renderRail(rail);}catch(_){/* The underlying native chart/lines stay intact. */}
+    };
+    rail.frame=requestAnimationFrame(tick);
+  }
+  function setRailCursor(series,getCursor){
+    const rail=rails.get(series);if(rail){rail.cursor=typeof getCursor==='function'?getCursor:null;rail.signature='';}
+  }
+  function disposeRail(series){
+    const rail=rails.get(series);if(!rail)return;
+    rails.delete(series);cancelAnimationFrame(rail.frame);rail.layer.remove();
+  }
+  function renderRail(rail){
+    const {series,chart,host,layer,svg,entries,overflow}=rail,height=paneHeight(chart,host),width=layer.clientWidth;
+    if(height<24||width<30)return;
+    const items=[];
+    for(const e of entries.values()){
+      const y=series.priceToCoordinate(Number(e.options.price)),visible=e.options.lineVisible!==false&&e.options.axisLabelVisible!==false&&!!e.options.title&&Number.isFinite(y)&&y>=0&&y<=height-2;
+      if(!visible){e.node.hidden=true;continue;}
+      e.node.hidden=false;
+      items.push({node:e.node,y,height:e.node.offsetHeight||22,color:e.options.color,title:e.options.title,priority:/^ATUAL|^COMPRA|^ENTRADA|^VENDA/.test(e.options.title)?2:1});
+    }
+    const cursor=rail.cursor?.(height);
+    if(cursor&&Number.isFinite(cursor.y))items.push({...cursor,priority:100,cursor:true});
+    const {placed,hidden}=layoutRail(items,height-2);
+    const visible=new Set(placed.map(x=>x.node));
+    for(const x of items)if(!visible.has(x.node))x.node.hidden=true;
+    overflow.hidden=!hidden.length;overflow.textContent=hidden.length?'+'+hidden.length+' níveis':'';
+    overflow.title=hidden.map(x=>x.title||'Preço selecionado').join('\n');overflow.style.top=Math.max(0,height-18)+'px';
+    const signature=JSON.stringify([width,height,placed.map(x=>[x.y,x.top,x.height,x.color,x.title,x.cursor])]);
+    // The element itself can be recreated even at the same price, so always
+    // position it; only rebuild SVG paths when the layout really changes.
+    for(const x of placed){x.node.hidden=false;x.node.style.top=(x.cursor?x.top+x.height/2:x.top)+'px';x.onPlace?.();}
+    if(signature===rail.signature)return;
+    rail.signature=signature;svg.setAttribute('viewBox','0 0 '+width+' '+height);svg.style.height=height+'px';
+    const paths=placed.map(x=>{
+      const path=host.ownerDocument.createElementNS('http://www.w3.org/2000/svg','path'),middle=x.top+x.height/2;
+      path.setAttribute('d','M '+Math.max(0,width-21)+' '+middle+' L '+(width-4)+' '+x.y+' H '+width);
+      path.setAttribute('stroke',x.color||'#b28b2d');path.setAttribute('stroke-width','1');path.setAttribute('fill','none');return path;
+    });
+    svg.replaceChildren(...paths);
+  }
+  function updateLevel(entry,options){
+    entry.options={...entry.options,...options};const o=entry.options;
+    entry.node.textContent=o.title||'';entry.node.title=(o.title||'')+' · '+String(o.price);
+    entry.node.style.setProperty('--cp-level-color',o.color||'#64748b');
+    entry.native.applyOptions({...options,title:''});
+  }
+  function createLine(series,options){
+    const rail=rails.get(series);
+    if(!rail)return series.createPriceLine(options);
+    // Blank the native title, not the numeric price on the right axis.
+    const native=series.createPriceLine({...options,title:''}),node=rail.host.ownerDocument.createElement('div');
+    node.className='cp-chart-level-tag';node.hidden=true;rail.layer.append(node);
+    const entry={native,node,options:{},rail};
+    const line={applyOptions:o=>updateLevel(entry,o),options:()=>({...entry.options})};
+    wrapped.set(line,entry);rail.entries.set(line,entry);updateLevel(entry,options);return line;
+  }
+  function removeLine(series,line){
+    const entry=wrapped.get(line);
+    if(!entry)return series.removePriceLine(line);
+    entry.rail.entries.delete(line);entry.node.remove();wrapped.delete(line);
+    return series.removePriceLine(entry.native);
+  }
+  const api={build,readout,priceLine,layoutRail,paneHeight,attachRail,disposeRail,setRailCursor,createLine,removeLine};
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.cpChartFills=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

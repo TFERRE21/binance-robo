@@ -28,3 +28,41 @@ test('Binance open order read returns both sides of real limit orders, excludes 
  const x=await trader.openBuys('XRPUSDT');
  assert.equal(requests,1);assert.equal(x.orders.length,1);assert.equal(x.orders[0].id,'1');assert.equal(x.sellOrders.length,1);assert.equal(x.sellOrders[0].id,'2');assert.equal(x.sellOrders[0].remaining,'8');assert.equal(x.partial,true);
 });
+
+const {layoutRail,paneHeight,attachRail,disposeRail,setRailCursor,createLine,removeLine}=require('../publico/js/chart-trade-markers');
+test('left labels avoid overlap, retain actual price y, and prioritize the selected price on a small screen',()=>{
+ const xs=[{title:'MIN 24H',y:100,height:23},{title:'MIN 48H',y:102,height:23},{title:'MIN 7D',y:103,height:23},{title:'Preço',y:101,height:36,priority:100}];
+ const x=layoutRail(xs,200);
+ assert.equal(x.placed.length,4);assert.deepEqual(x.placed.map(r=>r.y),[100,101,102,103]);
+ assert.ok(x.placed.every((r,i)=>r.top>=0&&r.top+r.height<=200&&(!i||r.top>=x.placed[i-1].top+x.placed[i-1].height+3)));
+ assert.equal(x.hidden.length,0);
+ const mobile=layoutRail(xs.map(x=>({...x,y:x.y-60})),90);assert.ok(mobile.placed.some(r=>r.title==='Preço'));assert.ok(mobile.hidden.length>0);
+ assert.equal(layoutRail([{y:-1,height:20},{y:201,height:20}],200).placed.length,0);
+ assert.equal(paneHeight({timeScale:()=>({height:()=>27})},{clientHeight:350}),323);
+});
+test('rail keeps native horizontal prices exact, removes native titles only when attached, and follows changed scale',()=>{
+ const oldRAF=global.requestAnimationFrame,oldCAF=global.cancelAnimationFrame;
+ let callbacks=new Map(),n=0;
+ global.requestAnimationFrame=fn=>{callbacks.set(++n,fn);return n;};
+ global.cancelAnimationFrame=id=>callbacks.delete(id);
+ function step(now){const callbacksNow=[...callbacks.values()];callbacks.clear();callbacksNow.forEach(fn=>fn(now));}
+ function element(){return {children:[],style:{setProperty(k,v){this[k]=v;}},classList:{add(){}},attrs:{},setAttribute(k,v){this.attrs[k]=v;},append(...nodes){nodes.forEach(x=>{x.parent=this;this.children.push(x);});},replaceChildren(...nodes){this.children=nodes;},remove(){if(this.parent)this.parent.children=this.parent.children.filter(e=>e!==this);},offsetHeight:22,clientWidth:150,hidden:false};}
+ const host=Object.assign(element(),{isConnected:true,clientWidth:720,clientHeight:350,ownerDocument:{createElement:element,createElementNS:element}});
+ let shift=0,removed=null;const lines=[];
+ const series={priceToCoordinate:p=>p+shift,createPriceLine(o){const l={opts:o,applyOptions(o){this.opts={...this.opts,...o}}};lines.push(l);return l;},removePriceLine:l=>{removed=l;}};
+ const chart={timeScale:()=>({height:()=>25})};
+ try{
+  attachRail(series,chart,host);const rail=host.children[0],svg=rail.children[0];
+  const line=createLine(series,{price:100,title:'COMPRA EXECUTADA',color:'#15805e',axisLabelVisible:true});
+  assert.equal(lines[0].opts.title,'');assert.equal(lines[0].opts.price,100);assert.equal(lines[0].opts.axisLabelVisible,true);
+  const cursor=element();setRailCursor(series,()=>({node:cursor,y:101+shift,height:34,color:'#c69b2e',title:'Preço selecionado'}));
+  step(60);assert.equal(svg.children.length,2);assert.match(svg.children[0].attrs.d,/100 H 150$/);
+  shift=50;step(120);assert.match(svg.children[0].attrs.d,/150 H 150$/);
+  line.applyOptions({price:120,title:'VENDA ABERTA'});step(180);assert.equal(lines[0].opts.price,120);assert.equal(lines[0].opts.title,'');assert.equal(rail.children[2].textContent,'VENDA ABERTA');
+  removeLine(series,line);step(240);assert.equal(removed,lines[0]);assert.equal(svg.children.length,1);
+  disposeRail(series);assert.equal(host.children.length,0);assert.equal(callbacks.size,0);
+ }finally{
+  disposeRail(series);global.requestAnimationFrame=oldRAF;global.cancelAnimationFrame=oldCAF;
+ }
+ const fallback=createLine(series,{price:90,title:'REFERÊNCIA'});assert.equal(fallback.opts.title,'REFERÊNCIA');
+});

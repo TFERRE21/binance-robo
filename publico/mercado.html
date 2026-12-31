@@ -18,13 +18,14 @@
 })();
 </script>
 <link rel="stylesheet" href="/css/spot-market.css?v=20261230-17">
-<link rel="stylesheet" href="/css/position-chart-orders.css?v=20261231-10">
+<link rel="stylesheet" href="/css/position-chart-orders.css?v=20261231-11">
 <script defer src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="/js/market-page.js?v=20261224-1"></script>
 <script defer src="/js/position-chart-orders.js?v=20261231-9"></script>
 <script defer src="/js/price-alert-panel.js?v=20261230-6"></script>
 <script defer src="/js/chart-trade-markers.js?v=20261231-3"></script>
-<script defer src="/js/spot-market.js?v=20261231-25"></script>
+<script defer src="/js/spot-order-allocation.js?v=20261231-1"></script>
+<script defer src="/js/spot-market.js?v=20261231-26"></script>
 </head>
 <body class="market-page">
 <header class="sm-page-header">
@@ -154,8 +155,14 @@
         <div class="sm-balance"><div><span>Disponível para comprar</span><strong id="smQuoteBalance">—</strong><small id="smQuoteBalanceBrl" class="sm-brl">—</small></div><div><span>Saldo do ativo</span><strong id="smBaseBalance">—</strong><small id="smBaseBalanceBrl" class="sm-brl">—</small></div><button type="button" class="sm-btn" id="smBalanceRefresh">Atualizar saldo</button></div>
         <div class="sm-types" role="group" aria-label="Tipo de compra"><button type="button" data-type="MARKET" aria-pressed="true">A mercado</button><button type="button" data-type="LIMIT" aria-pressed="false">Preço limite</button></div>
         <form id="smBuyForm" autocomplete="off">
-          <div id="smMarketFields"><label>Valor da compra <span class="sm-unit" data-quote></span><input id="smBudget" inputmode="decimal" placeholder="0,00" maxlength="40"><small id="smBudgetBrl" class="sm-brl">—</small></label><div id="smPercentages" class="sm-percentages"><button type="button" data-pct="25">25%</button><button type="button" data-pct="50">50%</button><button type="button" data-pct="75">75%</button><button type="button" data-pct="100">100%</button></div></div>
+          <div id="smMarketFields"><label>Valor da compra <span class="sm-unit" data-quote></span><input id="smBudget" inputmode="decimal" placeholder="0,00" maxlength="40"><small id="smBudgetBrl" class="sm-brl">—</small></label></div>
           <div id="smLimitFields" class="sm-limit-fields" hidden><label>Preço limite <span class="sm-unit" data-quote></span><input id="smPrice" inputmode="decimal" placeholder="Preço por unidade" maxlength="40"><small id="smPriceBrl" class="sm-brl">—</small></label><label>Quantidade <span class="sm-unit" data-base></span><input id="smQuantity" inputmode="decimal" placeholder="Quantidade" maxlength="40"><small id="smQuantityBrl" class="sm-brl">—</small></label></div>
+          <div class="sm-allocation">
+            <div class="sm-allocation-heading"><label for="smAllocationRange">Percentual do saldo livre</label><output id="smAllocationPercent" for="smAllocationRange">0%</output></div>
+            <input type="range" id="smAllocationRange" min="0" max="100" step="1" value="0" disabled aria-describedby="smAllocationStatus">
+            <div id="smPercentages" class="sm-percentages" role="group" aria-label="Percentuais rápidos"><button type="button" data-pct="0" aria-pressed="false" disabled>0%</button><button type="button" data-pct="25" aria-pressed="false" disabled>25%</button><button type="button" data-pct="50" aria-pressed="false" disabled>50%</button><button type="button" data-pct="75" aria-pressed="false" disabled>75%</button><button type="button" data-pct="100" aria-pressed="false" disabled>100%</button></div>
+            <div class="sm-allocation-summary"><span id="smAllocationStatus">Consulte o saldo disponível para usar a barra.</span><span class="sm-allocation-value"><b id="smAllocationAmount">—</b><small id="smAllocationBrl" class="sm-brl">—</small></span></div>
+          </div>
           <div class="sm-order-estimate"><span id="smEstimateLabel">Quantidade estimada</span><div class="sm-money-stack"><b id="smEstimate">—</b><small id="smEstimateBrl" class="sm-brl">—</small></div></div>
           <p id="smMarketRules" class="sm-muted">Os limites e incrementos são definidos pela corretora.</p>
           <div class="sm-status" id="smBuyStatus" role="status"></div>

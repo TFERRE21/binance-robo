@@ -19,14 +19,15 @@
 </script>
 <link rel="stylesheet" href="/css/spot-market.css?v=20261230-17">
 <link rel="stylesheet" href="/css/position-chart-orders.css?v=20261231-11">
-<link rel="stylesheet" href="/css/spot-opportunity-picker.css?v=20261231-1">
+<link rel="stylesheet" href="/css/spot-opportunity-picker.css?v=20261231-2">
 <script defer src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="/js/market-page.js?v=20261224-1"></script>
 <script defer src="/js/position-chart-orders.js?v=20261231-9"></script>
 <script defer src="/js/price-alert-panel.js?v=20261230-6"></script>
 <script defer src="/js/chart-trade-markers.js?v=20261231-4"></script>
 <script defer src="/js/spot-order-allocation.js?v=20261231-1"></script>
-<script defer src="/js/spot-market.js?v=20261231-29"></script>
+<script defer src="/js/spot-market.js?v=20261231-30"></script>
+<script defer src="/js/near-minima-alerts.js?v=20261231-1"></script>
 </head>
 <body class="market-page">
 <header class="sm-page-header">
@@ -83,6 +84,7 @@
   </article>
   <article class="sm-card sm-radar sm-near-low sm-workspace-panel" id="smNearLowPanel" hidden aria-labelledby="smNearLowTitle">
     <div class="sm-card-head"><div><h3 id="smNearLowTitle">Top 30 mundial · próximas das mínimas</h3><p id="smNearLowStatus" role="status">Consultando o Top 30 mundial...</p></div><div class="sm-low-filter"><label for="smNearLowPeriod">Janela</label><select id="smNearLowPeriod"><option value="all">Todas as mínimas</option><option value="24">24h</option><option value="48">48h</option><option value="72">72h</option><option value="168">7 dias</option></select><button type="button" id="smNearLowRefresh" class="sm-btn">Atualizar</button></div></div>
+    <div class="sm-near-alert"><div><strong>Alertas no celular</strong><small>Binance · até 1% acima das mínimas de 24h, 48h, 72h ou 7 dias</small><span id="smNearAlertStatus" role="status">Verificando alertas…</span></div><div class="sm-near-alert-actions"><button type="button" class="sm-btn" id="smNearAlertToggle" disabled>Ativar alertas</button><a href="/index.html#notificationsCard">Configurar aparelho</a></div></div>
     <div id="smNearLowRows" class="sm-radar-rows"></div>
     <div class="sm-pages sm-near-low-pages" id="smNearLowPages" hidden><button type="button" class="sm-btn" id="smNearLowPrev" disabled>Anterior</button><span id="smNearLowPage">—</span><button type="button" class="sm-btn" id="smNearLowNext" disabled>Próxima</button></div>
     <details class="sm-method"><summary>Critérios da seleção e cálculo</summary><p class="sm-muted sm-radar-note">Somente ativos das posições 1 a 30 do ranking global de capitalização do CoinGecko, com par USDT na corretora e identidade e capitalização verificadas. Stablecoins, moedas fiduciárias tokenizadas e duplicatas comuns são excluídas: as posições excluídas ou indisponíveis não são preenchidas com ativos de posição 31 ou inferior. O número de elegíveis pode ser menor que 30; cada card mostra a posição mundial original. O painel indica a hora do ranking, inclusive quando usa dados anteriores. Exibe pares até 1% acima de uma mínima móvel de 24h, 48h, 72h ou 7 dias. RSI, tendência e reação de alta de 15m nos pares elegíveis, quando há candles suficientes; volume de 24h. Na Binance, janelas longas são arredondadas ao minuto; nas demais corretoras são aproximações por candles de 1h. Reação de alta: último candle fechado acima do anterior e da MA7, com RSI entre 35 e 70. Não confirma reversão. Proximidade da mínima não indica que o preço voltará a subir.</p></details>
@@ -174,14 +176,16 @@
         </form>
       </article>
       <article class="sm-card sm-opportunity" id="smOpportunityPanel">
-        <div class="sm-card-head"><div><h3>Compra por primeiro alvo</h3><p>Vários alvos, uma única tentativa de compra real.</p></div><button type="button" class="sm-btn" id="smOpportunityRefresh">Atualizar</button></div>
+        <div class="sm-card-head"><div><h3>Compra por primeiro alvo</h3><p>Escolha os preços. O primeiro alvo atingido dispara uma tentativa de compra.</p></div><button type="button" class="sm-btn" id="smOpportunityRefresh">Atualizar</button></div>
         <p id="smOpportunityAccount" class="sm-muted">Selecione uma API Binance Spot.</p>
-        <details class="sm-form-disclosure" id="smOpportunitySettings"><summary>Configurar alvos <span id="smOpportunityDraftCount" class="sm-workspace-count" hidden>—</span></summary>
+        <div class="sm-opportunity-active-summary" id="smOpportunityActiveSummary" hidden></div>
+        <p class="sm-status" id="smOpportunityStatus" role="status"></p>
+        <div class="sm-opportunity-history" id="smOpportunityGroups"></div>
+        <div class="sm-opportunity-funding-toolbar" id="smOpportunityFundingToolbar" hidden><button type="button" class="sm-btn" id="smOpportunityEditCapital">Editar capital</button><button type="button" class="sm-btn" id="smOpportunityCloseCapital" hidden>Voltar aos alvos</button></div>
+        <details class="sm-form-disclosure sm-opp-config" id="smOpportunitySettings"><summary><span id="smOpportunityConfigSummary">+ Configurar compra</span> <span id="smOpportunityDraftCount" class="sm-workspace-count" hidden>—</span></summary>
         <form id="smOpportunityForm" autocomplete="off">
-          <div class="sm-opportunity-active-summary" id="smOpportunityActiveSummary" hidden></div>
-          <div class="sm-opportunity-funding-toolbar" id="smOpportunityFundingToolbar" hidden><button type="button" class="sm-btn" id="smOpportunityEditCapital">Editar capital e vínculo</button><button type="button" class="sm-btn" id="smOpportunityCloseCapital" hidden>Voltar aos alvos</button></div>
           <section id="smOpportunityTargetPicker" class="sm-opp-picker" aria-label="Selecionar preços-alvo">
-            <div class="sm-card-head sm-opportunity-targets"><h3>Escolher preço-alvo</h3><button type="button" class="sm-btn" id="smOpportunityChart">Ver gráfico ↑</button></div>
+            <div class="sm-card-head sm-opportunity-targets"><h3>1. Escolha os preços-alvo</h3><button type="button" class="sm-btn" id="smOpportunityChart">Ver gráfico ↑</button></div>
             <label>Moeda <select id="smOpportunityPair" aria-label="Moeda do alvo"><option value="">Selecione o par</option></select></label>
             <div class="sm-opp-quote"><span>Preço atual <strong id="smOpportunityCurrent">—</strong></span><small id="smOpportunityCurrentBrl" class="sm-brl">—</small></div>
             <div class="sm-opp-presets" aria-label="Escolher uma mínima como alvo">
@@ -196,6 +200,7 @@
             <div id="smOpportunityRows"></div>
           </section>
           <div id="smOpportunityCreateFields">
+          <h3 class="sm-opp-step">2. Capital e validade</h3>
           <div class="sm-opportunity-funding" aria-label="Saldo Binance Spot em USDT">
             <div><span>Saldo total USDT</span><strong id="smFundingTotal">—</strong><small id="smFundingTotalBrl" class="sm-brl">—</small></div>
             <div><span>Saldo livre</span><strong id="smFundingFree">—</strong><small id="smFundingFreeBrl" class="sm-brl">—</small></div>
@@ -226,8 +231,7 @@
           <button type="submit" class="sm-buy-button" id="smOpportunityArm" disabled>Ativar grupo de compra real</button>
         </form>
         </details>
-        <p class="sm-status" id="smOpportunityStatus" role="status"></p>
-        <div class="sm-opportunity-history" id="smOpportunityGroups"></div>
+        <details class="sm-opp-rules" id="smOpportunityHistoryDetails" hidden><summary>Histórico de grupos</summary><div class="sm-opportunity-history" id="smOpportunityHistory"></div></details>
         <a href="/index.html#notificationsCard" class="sm-muted">Ativar ou testar notificações no celular</a>
       </article>
       <article class="cp-price-alert-panel" id="cpChartAlerts" aria-labelledby="cpChartAlertHeading">

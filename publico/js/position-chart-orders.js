@@ -3,6 +3,8 @@
   'use strict';
   const $=id=>document.getElementById(id);
   const lineStyle=opts=>globalThis.cpChartFills?.priceLine(opts)||opts;
+  const createLine=(series,opts)=>globalThis.cpChartFills?globalThis.cpChartFills.createLine(series,opts):series.createPriceLine(opts);
+  const removeLine=(series,line)=>globalThis.cpChartFills?globalThis.cpChartFills.removeLine(series,line):series.removePriceLine(line);
   function chartPrice(raw,format){
     const tick=Number(format?.minMove),precision=Number(format?.precision);
     if(!Number.isFinite(raw)||raw<=0||!Number.isFinite(tick)||tick<=0||!Number.isInteger(precision)||precision<0||precision>18)return null;
@@ -82,9 +84,9 @@
   }
   function updateTrigger(){
     const ready=live()&&!!selected&&!busy&&!submitting;
-    trigger().disabled=!ready;trigger().hidden=!selected||!live();
+    trigger().disabled=!ready;trigger().hidden=!selected||!live()||selected.offscreen===true;
     trigger().setAttribute('aria-expanded',String(menuOpen()));
-    $('operationChartOrderLine').hidden=!ready||!menuOpen();
+    $('operationChartOrderLine').hidden=!selected||!live()||selected.offscreen===true;
     if(selected&&live())updateLevelLabel();
   }
   function selectedLevel(raw,y){
@@ -101,6 +103,18 @@
     $('operationChartOrderLine').style.top=exactY+'px';
     updateTrigger();
     return true;
+  }
+  function railCursor(height){
+    if(!live()||!selected)return null;
+    const y=attachment.series.priceToCoordinate(Number(selected.price));
+    const visible=Number.isFinite(y)&&y>=0&&y<=height-2;
+    selected.offscreen=!visible;
+    trigger().hidden=!visible;$('operationChartOrderLine').hidden=!visible;
+    const host=$('operationChartOrderHost'),axis=axisWidth()+'px';
+    if(host.style.getPropertyValue('--cp-chart-axis-width')!==axis)host.style.setProperty('--cp-chart-axis-width',axis);
+    if(!visible){if(menuOpen())closeMenu();return null;}
+    selected.y=y;$('operationChartOrderLine').style.top=y+'px';
+    return {node:trigger(),y,height:trigger().offsetHeight||34,color:'#c69b2e',title:'Preço selecionado',onPlace:()=>{if(menuOpen())positionMenu();}};
   }
   function crosshair(param){
     if(!live()||menuOpen()||dialog?.open||!param?.point||!Number.isFinite(param.point.y)||param.point.y<0)return;
@@ -147,7 +161,8 @@
     if(!selected||!menuOpen())return;
     const height=$('operationChartOrderHost').clientHeight;
     const menuHeight=menu().offsetHeight||300;
-    const below=selected.y+22,above=selected.y-menuHeight-22;
+    const anchor=Number.parseFloat(trigger().style.top)||selected.y,half=(trigger().offsetHeight||34)/2+4;
+    const below=anchor+half,above=anchor-menuHeight-half;
     const top=below+menuHeight<=height-4?below:above>=4?above:Math.max(4,Math.min(height-menuHeight-4,below));
     menu().style.top=top+'px';
   }
@@ -199,9 +214,9 @@
     if(!menuOpen()||!selected||!live())return;
     const price=selected.price;
     try{
-      if(references.has(price)){attachment.series.removePriceLine(references.get(price));references.delete(price);menuStatus('Linha removida.');}
+      if(references.has(price)){removeLine(attachment.series,references.get(price));references.delete(price);menuStatus('Linha removida.');}
       else{if(references.size>=20)throw Error('Remova uma linha antes de adicionar outra.');
-        references.set(price,attachment.series.createPriceLine(lineStyle({price:Number(price),title:'REFERÊNCIA',color:'#8a789e',lineStyle:2,lineWidth:1,axisLabelVisible:true})));menuStatus('Linha de referência traçada neste gráfico.');}
+        references.set(price,createLine(attachment.series,lineStyle({price:Number(price),title:'REFERÊNCIA',color:'#8a789e',lineStyle:2,lineWidth:1,axisLabelVisible:true})));menuStatus('Linha de referência traçada neste gráfico.');}
       updateMenu();
     }catch(e){menuStatus(e.message||'Não foi possível alterar a linha.',true);}
   }
@@ -209,10 +224,10 @@
     if(!live())return;
     const enabled=exchange(attachment)==='binance'&&quote(attachment)==='USDT'&&attachment.allowAlert!==false;
     const wanted=new Map(enabled?savedAlerts.filter(a=>!a.triggeredAt&&a.symbol===attachment.symbol&&Number.isFinite(Number(a.target))&&Number(a.target)>0&&['above','below'].includes(a.direction)).map(a=>[String(a.id),a]):[]);
-    for(const [id,line] of alertLines)if(!wanted.has(id)){try{attachment.series.removePriceLine(line);}catch(_){}alertLines.delete(id);}
+    for(const [id,line] of alertLines)if(!wanted.has(id)){try{removeLine(attachment.series,line);}catch(_){}alertLines.delete(id);}
     for(const [id,a] of wanted){
       const opts=lineStyle({price:Number(a.target),title:'ALERTA '+(a.direction==='above'?'↑':'↓'),color:'#9a6acd',lineStyle:2,lineWidth:1,axisLabelVisible:true});
-      try{if(alertLines.has(id))alertLines.get(id).applyOptions(opts);else alertLines.set(id,attachment.series.createPriceLine(opts));}catch(_){}
+      try{if(alertLines.has(id))alertLines.get(id).applyOptions(opts);else alertLines.set(id,createLine(attachment.series,opts));}catch(_){}
     }
   }
   function setPriceAlerts(rows){savedAlerts=Array.isArray(rows)?rows:[];syncAlertLines();}
@@ -232,14 +247,14 @@
     finally{alertPending=false;if(menuOpen())updateMenu();}
   }
   function clearLine(){
-    if(draft){try{draft.series.removePriceLine(draft.line);}catch(_){}draft=null;}
+    if(draft){try{removeLine(draft.series,draft.line);}catch(_){}draft=null;}
   }
   function showLine(c,price){
     if(!valid(c)||!positive(price))return clearLine();
     const options={price:Number(decimal(price)),title:(c.mode==='simulation'?'SIMULAÇÃO ':'PRÉVIA ')+orderName(c).toUpperCase(),color:c.side==='BUY'?'#087c61':'#ad344e',lineStyle:2,lineWidth:2,axisLabelVisible:true};
     try{
       if(draft?.series===c.chart.series)draft.line.applyOptions(options);
-      else{clearLine();draft={series:c.chart.series,line:c.chart.series.createPriceLine(options)};}
+      else{clearLine();draft={series:c.chart.series,line:createLine(c.chart.series,options)};}
     }catch(_){clearLine();}
   }
   function message(text,error=false){
@@ -523,15 +538,17 @@
   }
   function detach(){
     if(attachment){
+      globalThis.cpChartFills?.setRailCursor(attachment.series,null);
       attachment.chart.unsubscribeClick?.(click);attachment.chart.unsubscribeCrosshairMove?.(crosshair);
-      for(const line of references.values())try{attachment.series.removePriceLine(line);}catch(_){}
-      for(const line of alertLines.values())try{attachment.series.removePriceLine(line);}catch(_){}
+      for(const line of references.values())try{removeLine(attachment.series,line);}catch(_){}
+      for(const line of alertLines.values())try{removeLine(attachment.series,line);}catch(_){}
     }
     references.clear();alertLines.clear();clearLine();attachment=null;selected=null;closeMenu();
     if(dialog?.open&&!submitting)close();
   }
   function attach(c){
     detach();attachment=c;syncAlertLines();
+    globalThis.cpChartFills?.setRailCursor(c.series,railCursor);
     c.chart.subscribeClick?.(click);c.chart.subscribeCrosshairMove?.(crosshair);
     // The most recent real price is the initial accessible target. Hover/click
     // moves it; a tap on mobile also selects a level without submitting anything.

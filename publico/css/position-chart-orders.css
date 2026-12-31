@@ -143,3 +143,23 @@
   #operationChartOrderHost .cp-chart-order-level,#operationChartOrderHost .cp-chart-order-percent{font-size:10px}
   .cp-chart-level-tag{font-size:10px;padding:2px 3px;opacity:.8}
 }
+
+/* Spot purchase: shared allocation controls for market and limit drafts. */
+#smBuyForm .sm-allocation{margin:12px 0 4px;padding:10px 12px;border:1px solid var(--sm-border);border-radius:8px;background:var(--sm-subtle);min-width:0}
+#smBuyForm .sm-allocation-heading,#smBuyForm .sm-allocation-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+#smBuyForm .sm-allocation-heading label{margin:0;font-size:12px;color:var(--sm-muted);font-weight:650}
+#smBuyForm .sm-allocation-heading output{font-weight:750;color:var(--sm-text);font-variant-numeric:tabular-nums}
+#smBuyForm #smAllocationRange{display:block;appearance:none;-webkit-appearance:none;width:100%;height:34px;min-height:34px;padding:0;margin:0;background:transparent;border:0;accent-color:var(--sm-green);cursor:pointer}
+#smBuyForm #smAllocationRange::-webkit-slider-runnable-track{height:5px;border-radius:5px;background:linear-gradient(to right,var(--sm-green) 0 var(--sm-allocation-fill,0%),var(--sm-border) var(--sm-allocation-fill,0%) 100%)}
+#smBuyForm #smAllocationRange::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:20px;height:20px;border:2px solid var(--sm-surface);border-radius:50%;background:var(--sm-green);box-shadow:0 0 0 1px var(--sm-green);margin-top:-7.5px}
+#smBuyForm #smAllocationRange::-moz-range-track{height:5px;border-radius:5px;background:var(--sm-border)}
+#smBuyForm #smAllocationRange::-moz-range-progress{height:5px;border-radius:5px;background:var(--sm-green)}
+#smBuyForm #smAllocationRange::-moz-range-thumb{width:18px;height:18px;border:2px solid var(--sm-surface);border-radius:50%;background:var(--sm-green);box-shadow:0 0 0 1px var(--sm-green)}
+#smBuyForm #smAllocationRange:disabled{opacity:.5;cursor:not-allowed}
+#smBuyForm #smPercentages{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:2px 0 8px}
+#smBuyForm #smPercentages button{padding:5px 2px;min-height:32px;font-size:12px}
+#smBuyForm #smPercentages button[aria-pressed="true"]:not(:disabled){border-color:var(--sm-green);color:var(--sm-green);background:var(--sm-green-bg);font-weight:750}
+#smBuyForm .sm-allocation-summary{align-items:flex-start;font-size:11px;color:var(--sm-muted);overflow-wrap:anywhere}
+#smBuyForm .sm-allocation-value{display:flex;flex-direction:column;align-items:flex-end;text-align:right;font-variant-numeric:tabular-nums;min-width:0}
+#smBuyForm .sm-allocation-value b{color:var(--sm-text);font-size:12px}
+@media(max-width:600px){#smBuyForm .sm-allocation{padding:9px 10px}#smBuyForm #smPercentages button{min-height:42px}#smBuyForm #smAllocationRange{height:42px}#smBuyForm .sm-allocation-heading label{font-size:12px}}

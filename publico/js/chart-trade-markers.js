@@ -39,8 +39,8 @@
   function priceLine(options){
     return {...options,color:alpha(options.color,.56),axisLabelColor:alpha(options.color,.76),lineWidth:1};
   }
-  // A dedicated left gutter keeps price titles outside the candle pane. Native
-  // lines and numeric right-axis labels remain at their exact prices.
+  // Compact floating labels on the left; no width is reserved for them. Native
+  // price lines and the right axis remain at their exact prices.
   const rails=new WeakMap(),wrapped=new WeakMap();
   function layoutRail(items,height,gap=3){
     const candidates=items.filter(x=>Number.isFinite(x.y)&&x.y>=0&&x.y<=height&&x.height>0);
@@ -76,8 +76,13 @@
     svg.classList.add('cp-chart-level-links');svg.setAttribute('aria-hidden','true');layer.append(svg);
     const overflow=doc.createElement('span');overflow.className='cp-chart-level-more';overflow.hidden=true;layer.append(overflow);
     host.append(layer);
-    const rail={series,chart,host,layer,svg,overflow,entries:new Map(),cursor:null,frame:0,last:0,signature:''};
+    const inspect=param=>{
+      const x=param?.point?.x;
+      if(host.dataset)host.dataset.cpChartInspecting=String(Number.isFinite(x)&&x>=0&&x<layer.clientWidth+4);
+    };
+    const rail={series,chart,host,layer,svg,overflow,entries:new Map(),cursor:null,frame:0,last:0,signature:'',inspect};
     rails.set(series,rail);
+    chart.subscribeCrosshairMove?.(inspect);
     const tick=now=>{
       if(rails.get(series)!==rail)return;
       if(!host.isConnected){disposeRail(series);return;}
@@ -95,7 +100,8 @@
   }
   function disposeRail(series){
     const rail=rails.get(series);if(!rail)return;
-    rails.delete(series);cancelAnimationFrame(rail.frame);rail.layer.remove();
+    rails.delete(series);cancelAnimationFrame(rail.frame);rail.chart.unsubscribeCrosshairMove?.(rail.inspect);
+    if(rail.host.dataset)delete rail.host.dataset.cpChartInspecting;rail.layer.remove();
   }
   function renderRail(rail){
     const {series,chart,host,layer,svg,entries,overflow}=rail,height=paneHeight(chart,host),width=layer.clientWidth;
@@ -114,7 +120,10 @@
     for(const x of items)if(!visible.has(x.node))x.node.hidden=true;
     overflow.hidden=!hidden.length;overflow.textContent=hidden.length?'+'+hidden.length+' níveis':'';
     overflow.title=hidden.map(x=>x.title||'Preço selecionado').join('\n');overflow.style.top=Math.max(0,height-18)+'px';
-    const signature=JSON.stringify([width,height,placed.map(x=>[x.y,x.top,x.height,x.color,x.title,x.cursor])]);
+    // Match each connector to the actual compact element width, not a
+    // full-width label block. The last point remains at the actual price.
+    const start=x=>Math.min(width-8,Math.max(0,Number.isFinite(x.node.offsetWidth)?x.node.offsetWidth+4:width-21));
+    const signature=JSON.stringify([width,height,placed.map(x=>[x.y,x.top,x.height,x.color,x.title,x.cursor,start(x)])]);
     // The element itself can be recreated even at the same price, so always
     // position it; only rebuild SVG paths when the layout really changes.
     for(const x of placed){x.node.hidden=false;x.node.style.top=(x.cursor?x.top+x.height/2:x.top)+'px';x.onPlace?.();}
@@ -122,7 +131,8 @@
     rail.signature=signature;svg.setAttribute('viewBox','0 0 '+width+' '+height);svg.style.height=height+'px';
     const paths=placed.map(x=>{
       const path=host.ownerDocument.createElementNS('http://www.w3.org/2000/svg','path'),middle=x.top+x.height/2;
-      path.setAttribute('d','M '+Math.max(0,width-21)+' '+middle+' L '+(width-4)+' '+x.y+' H '+width);
+      const left=start(x),end=Math.min(width,left+12);
+      path.setAttribute('d','M '+left+' '+middle+' L '+(end-3)+' '+x.y+' H '+end);
       path.setAttribute('stroke',x.color||'#b28b2d');path.setAttribute('stroke-width','1');path.setAttribute('fill','none');return path;
     });
     svg.replaceChildren(...paths);

@@ -85,7 +85,7 @@
     else if(state.exchange==='binance'){a.href='https://www.binance.com/pt-BR/my/settings/api-management';a.textContent='Ativar negociação na Binance ↗';show('smApiHelpText','Na Binance, edite a chave e habilite negociação Spot/Margem. Use o IP autorizado do servidor; não habilite saques. Volte e clique em Verificar.');}
     else{a.href='/index.html?manageApis=external#dashboardAccount';a.textContent='Gerenciar API no CriptoPro ↗';show('smApiHelpText','Revise a permissão Spot e o IP autorizado na corretora. Não habilite saques. Volte e clique em Verificar.');}
   }
-  function clearAnalysis(){state.analysisEpoch++;state.analysis=null;for(const line of state.analysisLines)state.candles?.removePriceLine(line);state.analysisLines=[];$('smAnalysis').hidden=true;$('smAnalyze').disabled=!state.chartData.length;state.analysisBusy=false;}
+  function clearAnalysis(){state.analysisEpoch++;state.analysis=null;for(const line of state.analysisLines)globalThis.cpChartFills.removeLine(state.candles,line);state.analysisLines=[];$('smAnalysis').hidden=true;$('smAnalyze').disabled=!state.chartData.length;state.analysisBusy=false;}
   function renderAnalysis(d){
     const a=d.analysis,p=state.pair;if(!a||!p)return;const dest=$('smAnalysisMetrics');dest.replaceChildren();
     const val=(label,v,cls='',monetary=false)=>{const n=el('div');n.append(el('span','sm-muted',label),el('b',cls,monetary?fmt(v)+' '+p.quote:v));if(monetary)n.append(el('small','sm-brl',brl(v,p.quote)));dest.append(n);};
@@ -96,7 +96,7 @@
   }
   async function runAnalysis(){
     if(!state.pair||state.analysisBusy||!state.chartData.length)return;clearAnalysis();const epoch=state.analysisEpoch,selection=state.selectionEpoch;state.analysisBusy=true;$('smAnalyze').disabled=true;$('smAnalysis').hidden=false;show('smAnalysisTitle','Analisando gráfico');show('smAnalysisStatus','Calculando indicadores com candles fechados...');$('smAnalysisMetrics').replaceChildren();show('smAnalysisText','');
-    try{const d=await api('/analysis','POST',{exchange:state.exchange,symbol:state.pair.id,interval:state.interval});if(epoch!==state.analysisEpoch||selection!==state.selectionEpoch)return;state.analysis=d;renderAnalysis(d);const a=d.analysis;if(a.scenario&&state.candles){for(const [price,color,title] of [[a.scenario.entry,'#c19730','ENTRADA COND.'],[a.scenario.target,'#10a884','ALVO HIPOTÉTICO'],[a.scenario.stop,'#d34e66','INVALIDAÇÃO']])state.analysisLines.push(state.candles.createPriceLine(globalThis.cpChartFills.priceLine({price,color,title,lineWidth:1,lineStyle:2,axisLabelVisible:true})));}}
+    try{const d=await api('/analysis','POST',{exchange:state.exchange,symbol:state.pair.id,interval:state.interval});if(epoch!==state.analysisEpoch||selection!==state.selectionEpoch)return;state.analysis=d;renderAnalysis(d);const a=d.analysis;if(a.scenario&&state.candles){for(const [price,color,title] of [[a.scenario.entry,'#c19730','ENTRADA COND.'],[a.scenario.target,'#10a884','ALVO HIPOTÉTICO'],[a.scenario.stop,'#d34e66','INVALIDAÇÃO']])state.analysisLines.push(globalThis.cpChartFills.createLine(state.candles,globalThis.cpChartFills.priceLine({price,color,title,lineWidth:1,lineStyle:2,axisLabelVisible:true})));}}
     catch(e){if(epoch===state.analysisEpoch)show('smAnalysisStatus',e.message);}
     finally{if(epoch===state.analysisEpoch){state.analysisBusy=false;$('smAnalyze').disabled=!state.chartData.length;}}
   }
@@ -504,7 +504,7 @@
     return key&&state.openBuyKey===key&&!state.openBuyError&&state.openBuyData&&$('smShowOpenBuys').checked?[...openBuyGroups(state.openBuyData.orders),...openBuyGroups(state.openBuyData.sellOrders,'SELL')]:[];
   }
   function clearOpenBuyLines(){
-    for(const entry of state.openBuyLines.values())try{entry.series.removePriceLine(entry.line);}catch(_){}
+    for(const entry of state.openBuyLines.values())try{globalThis.cpChartFills.removeLine(entry.series,entry.line);}catch(_){}
     state.openBuyLines.clear();
   }
   function openBuyTitle(group){
@@ -516,12 +516,12 @@
     const key=fillContextKey(),enabled=$('smShowOpenBuys').checked,d=key&&state.openBuyKey===key&&!state.openBuyError?state.openBuyData:null;
     const groups=currentOpenBuyGroups(),desired=new Map(state.chartData.length&&state.candles?groups.map(g=>[g.side+":"+String(g.price),g]):[]);
     for(const [id,entry] of state.openBuyLines){
-      if(!desired.has(id)||entry.series!==state.candles){try{entry.series.removePriceLine(entry.line);}catch(_){}state.openBuyLines.delete(id);}
+      if(!desired.has(id)||entry.series!==state.candles){try{globalThis.cpChartFills.removeLine(entry.series,entry.line);}catch(_){}state.openBuyLines.delete(id);}
     }
     for(const [id,g] of desired){
       const title=openBuyTitle(g),options=globalThis.cpChartFills.priceLine({price:g.price,color:g.side==='SELL'?'#c74d60':'#3188c7',lineWidth:1,lineStyle:2,axisLabelVisible:true,title});
       const old=state.openBuyLines.get(id);
-      try{if(!old){const line=state.candles.createPriceLine(options);state.openBuyLines.set(id,{series:state.candles,line,title});}
+      try{if(!old){const line=globalThis.cpChartFills.createLine(state.candles,options);state.openBuyLines.set(id,{series:state.candles,line,title});}
         else if(old.title!==title){old.line.applyOptions(options);old.title=title;}
       }catch(_){}
     }
@@ -534,7 +534,7 @@
     return LOW_WINDOWS.filter(w=>$('smShowLow'+w.h+'h').checked).map(w=>({...w,level:lowLevel(state.pair,state.quote,w.h)})).filter(w=>w.level);
   }
   function clearLow24hLine(){
-    for(const old of state.lowLines.values())try{old.series.removePriceLine(old.line);}catch(_){}
+    for(const old of state.lowLines.values())try{globalThis.cpChartFills.removeLine(old.series,old.line);}catch(_){}
     state.lowLines.clear();state.low24hLine=null;
   }
   function renderLow24h(){
@@ -542,15 +542,15 @@
     // When periods share a price, draw one line naming all coincident windows.
     for(const w of currentLowLevels()){const key=String(w.level.price);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(w);}
     const desired=new Map([...groups.values()].map(ws=>[ws.map(w=>w.h).join(','),ws]));
-    for(const [key,old] of state.lowLines)if(!desired.has(key)||old.series!==state.candles){try{old.series.removePriceLine(old.line);}catch(_){}state.lowLines.delete(key);}
+    for(const [key,old] of state.lowLines)if(!desired.has(key)||old.series!==state.candles){try{globalThis.cpChartFills.removeLine(old.series,old.line);}catch(_){}state.lowLines.delete(key);}
     for(const [key,ws] of desired){
       const first=ws[0],level=first.level,title='MÍNIMA '+ws.map(w=>w.label.toUpperCase()).join('/')+' · '+pct(level.relative);
       const options=globalThis.cpChartFills.priceLine({price:level.price,color:first.color,lineWidth:1,lineStyle:2,axisLabelVisible:true,title});
       try{
         const old=state.lowLines.get(key);
-        if(!old)state.lowLines.set(key,{series:state.candles,line:state.candles.createPriceLine(options),price:level.price,title});
+        if(!old)state.lowLines.set(key,{series:state.candles,line:globalThis.cpChartFills.createLine(state.candles,options),price:level.price,title});
         else if(old.price!==level.price||old.title!==title){old.line.applyOptions(options);old.price=level.price;old.title=title;}
-      }catch(_){const old=state.lowLines.get(key);if(old)try{old.series.removePriceLine(old.line);}catch(__){}state.lowLines.delete(key);}
+      }catch(_){const old=state.lowLines.get(key);if(old)try{globalThis.cpChartFills.removeLine(old.series,old.line);}catch(__){}state.lowLines.delete(key);}
     }
     for(const w of LOW_WINDOWS){
       const enabled=$('smShowLow'+w.h+'h').checked,level=lowLevel(state.pair,state.quote,w.h),target=$('smLow'+w.h+'Target');
@@ -566,7 +566,7 @@
     addOpportunityTarget(state.pair,fmt(level.raw));
   }
   const POSITION_TTL=90000,POSITION_REFRESH=30000;
-  function clearPositionLine(){const old=state.positionLine;if(old)try{old.series.removePriceLine(old.line);}catch(_){}state.positionLine=null;}
+  function clearPositionLine(){const old=state.positionLine;if(old)try{globalThis.cpChartFills.removeLine(old.series,old.line);}catch(_){}state.positionLine=null;}
   function syncPositionContext(){
     const key=fillContextKey();
     if(key!==state.positionKey){clearPositionLine();state.positionKey=key;state.positionData=null;state.positionRequest=null;state.positionCheckedAt=0;state.positionError=false;state.positionRefreshPending=false;}
@@ -602,7 +602,7 @@
     if(!entry)return;
     const f=currentPositionFinancials(),d=currentPosition(),title=(f.hasExecution?(d?.costMethod==='LATEST_BUY_MATCH'?'COMPRA EXECUTADA':'COMPRA MÉDIA EXEC.'):d?.costMethod?'CUSTO MÉDIO EST.':'CUSTO MÉDIO')+(f.roi!==null?' · P/L '+pct(f.roi):'');
     const options=globalThis.cpChartFills.priceLine({price:entry,color:'#15966c',lineWidth:1,lineStyle:2,axisLabelVisible:true,title});
-    try{if(!state.positionLine)state.positionLine={line:state.candles.createPriceLine(options),series:state.candles,price:entry,title};
+    try{if(!state.positionLine)state.positionLine={line:globalThis.cpChartFills.createLine(state.candles,options),series:state.candles,price:entry,title};
       else if(state.positionLine.price!==entry||state.positionLine.title!==title){state.positionLine.line.applyOptions(options);state.positionLine.price=entry;state.positionLine.title=title;}
     }catch(_){clearPositionLine();}
   }
@@ -711,6 +711,7 @@
   function chartInit(){if(state.chart)return true;if(!window.LightweightCharts){show('smChartEmpty','Biblioteca de gráficos indisponível. Atualize a página.');return false;}
     const host=$('smChart');state.chart=window.LightweightCharts.createChart(host,{...chartOptions(),width:host.clientWidth,height:host.clientHeight,handleScale:true,handleScroll:true,crosshair:{mode:0}});
     state.candles=state.chart.addCandlestickSeries({autoscaleInfoProvider:openBuyAutoscale,upColor:'#0b9c79',downColor:'#d34e66',borderUpColor:'#0b9c79',borderDownColor:'#d34e66',wickUpColor:'#0b9c79',wickDownColor:'#d34e66'});
+    globalThis.cpChartFills.attachRail(state.candles,state.chart,$('operationChartOrderHost'));
     state.maSeries=['#c59a28','#d76c9c','#947de3'].map(color=>state.chart.addLineSeries({color,lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,visible:$('smMaToggle').checked}));
     state.volume=state.chart.addHistogramSeries({priceFormat:{type:'volume'},priceScaleId:'',priceLineVisible:false,lastValueVisible:false});
     state.volume.priceScale().applyOptions({scaleMargins:{top:.84,bottom:0}});state.chart.priceScale('right').applyOptions({scaleMargins:{top:.08,bottom:.19}});
@@ -849,12 +850,12 @@
     return changed;
   }
   const opportunityLabels={ARMED:'Aguardando alvo',SWITCHING:'Confirmando cancelamento da ordem vinculada',UNKNOWN:'Aguardando confirmação — não reenviar',FILLED:'Compra executada',PARTIAL:'Compra parcial',NO_FILL:'Sem execução',FAILED:'Recusada',CANCELLED:'Cancelado',EXPIRED:'Expirado'};
-  function clearOpportunityLines(){for(const entry of opp.lines)try{entry.series.removePriceLine(entry.line);}catch(_){}opp.lines=[];}
+  function clearOpportunityLines(){for(const entry of opp.lines)try{globalThis.cpChartFills.removeLine(entry.series,entry.line);}catch(_){}opp.lines=[];}
   function renderOpportunityLines(){
     clearOpportunityLines();if(!state.candles||!state.chartData.length||opp.key!==oppKey()||!opp.loaded)return;
     for(const g of opp.groups.filter(g=>g.state==='ARMED'))for(const t of g.targets.filter(t=>t.symbol===state.pair?.id)){
       const price=Number(t.price);if(!Number.isFinite(price)||price<=0)continue;
-      try{opp.lines.push({series:state.candles,line:state.candles.createPriceLine(globalThis.cpChartFills.priceLine({price,title:'ALVO DO GRUPO',color:'#c98a26',lineWidth:1,lineStyle:2,axisLabelVisible:true}))});}catch(_){}
+      try{opp.lines.push({series:state.candles,line:globalThis.cpChartFills.createLine(state.candles,globalThis.cpChartFills.priceLine({price,title:'ALVO DO GRUPO',color:'#c98a26',lineWidth:1,lineStyle:2,axisLabelVisible:true}))});}catch(_){}
     }
   }
   function syncOpportunityAccount(){

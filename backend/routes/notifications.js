@@ -152,4 +152,16 @@ router.post("/test", authMiddleware, async (req,res) => {
   }
 });
 
+const nearMinima = require("../services/nearMinimaAlerts");
+router.get("/near-minima",authMiddleware,async(req,res)=>{
+  try{return res.json({success:true,...await nearMinima.status(req.user.id)});}
+  catch(_){return res.status(503).json({success:false,message:"Alertas de mínimas indisponíveis."});}
+});
+router.put("/near-minima",authMiddleware,async(req,res)=>{
+  if(req.body?.enabled===true&&!canOperate(req.userAccess))return res.status(403).json({success:false,message:"Acesso operacional encerrado."});
+  try{return res.json({success:true,...await nearMinima.setEnabled(req.user.id,req.body?.enabled)});}
+  catch(e){return res.status(e.status===400?400:503).json({success:false,message:e.status===400?e.message:"Não foi possível atualizar os alertas."});}
+});
+nearMinima.run();
+
 module.exports = router;

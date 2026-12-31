@@ -1,5 +1,6 @@
 'use strict';
 // Read-only announcement calendar. It is deliberately independent of the order engine.
+const {createMarketData}=require('./spotMarketData');
 const ORIGIN='https://www.binance.com',SOURCE=ORIGIN+'/en/support/announcement/list/48';
 const LIST='/bapi/apex/v1/public/apex/cms/article/list/query?type=1&pageNo=1&pageSize=50&catalogId=48';
 const DAY=86400000,TTL=5*60000,RETRY=60000,MAX_BYTES=4*1024*1024;
@@ -107,16 +108,17 @@ function splitLatest(items,now){
  const upcoming=[],recent=[];
  for(const raw of all.values()){
   const item=raw.status==='scheduled'&&raw.scheduledAt<=now?{...raw,status:'elapsed'}:raw;
-  if(item.status==='scheduled')upcoming.push(item);
+  if(['listed','inactive'].includes(item.status))recent.push(item);
+  else if(item.status==='scheduled')upcoming.push(item);
   else if(item.status==='elapsed'){
-   if(item.scheduledAt>=now-7*DAY)recent.push(item);
+   if(item.scheduledAt>=now-30*DAY)recent.push(item);
   }else if(item.publishedAt==null||item.publishedAt>=now-30*DAY)upcoming.push(item);
  }
  upcoming.sort((a,b)=>(a.scheduledAt??Infinity)-(b.scheduledAt??Infinity)||(b.publishedAt||0)-(a.publishedAt||0));
- recent.sort((a,b)=>b.scheduledAt-a.scheduledAt);
+ recent.sort((a,b)=>Number(b.status==='listed')-Number(a.status==='listed')||(b.listedAt??b.scheduledAt??b.publishedAt??0)-(a.listedAt??a.scheduledAt??a.publishedAt??0));
  return {upcoming,recent};
 }
-function createCalendar({fetcher=fetch,now=()=>Date.now()}={}){
+function createCalendar({fetcher=fetch,now=()=>Date.now(),market=createMarketData({fetcher,now})}={}){
  let cached=null,lastAttempt=0,pending=null;
  async function request(url,accept){
   const res=await fetcher(url,{headers:{Accept:accept,'Accept-Language':'en-US,en;q=0.9',lang:'en',Referer:SOURCE},redirect:'error',signal:AbortSignal.timeout(8000)});
@@ -146,29 +148,83 @@ function createCalendar({fetcher=fetch,now=()=>Date.now()}={}){
   if(plain.length<30)throw Error('Missing announcement body');
   return plain;
  }
- async function refresh(){
-  const at=now(),raw=await list();
-  const relevant=raw.filter(a=>kind(a.title)&&symbols(a.title).length);
-  // The official list is newest-first. Release times are used where available.
-  relevant.sort((a,b)=>a.publishedAt!=null&&b.publishedAt!=null?b.publishedAt-a.publishedAt:0);
-  let partial=relevant.length>20;const parsed=[];
-  // Keep request bursts bounded, including for multiple administrators/tabs.
-  for(let i=0;i<Math.min(20,relevant.length);i+=4){
-   const chunk=relevant.slice(i,Math.min(i+4,20));
-   const results=await Promise.all(chunk.map(async a=>{
-    if(['postponed','cancelled'].includes(kind(a.title)))return parse(a,'',at);
-    try{return parse(a,await detail(a),at);}catch(_){partial=true;return parse(a,'',at);}
-   }));parsed.push(...results.flat());
+ // Independently reconcile announcement symbols with the live Spot catalog. The
+ // catalog contains only TRADING + isSpotTradingAllowed pairs; prices are display-only.
+ // Never turn dates, announcements or this display status into trading signals.
+ async function reconcile(announcements,previous,at){
+  const prior=new Map((previous?.rows||[]).map(x=>[x.symbol,x]));
+  const unique=[...new Map([...announcements].reverse().map(x=>[x.symbol,x])).values()].reverse();
+  let catalog;
+  try{catalog=await market.catalog('binance');if(!Array.isArray(catalog))throw Error('Invalid Spot catalog');}
+  catch(_){
+   return {marketStatus:previous?.marketUpdatedAt?'stale':'unavailable',marketUpdatedAt:previous?.marketUpdatedAt??null,rows:unique.map(x=>{
+    const old=prior.get(x.symbol);
+    return old&&['listed','inactive'].includes(old.status)?{...x,...Object.fromEntries(['status','tradingPairs','marketPair','listedAt','listedAtSource','price','priceBrl','change24h','marketCheckedAt'].map(k=>[k,old[k]])),marketStatus:'stale'}:{...x,marketStatus:'unavailable'};
+   })};
   }
-  return {status:partial?'partial':'ok',updatedAt:at,source:SOURCE,rows:parsed};
+  const positive=v=>v!=null&&Number.isFinite(Number(v))&&Number(v)>0;
+  const rate=catalog.find(p=>p.id==='USDTBRL')?.ticker?.last;
+  const rows=[];
+  for(let i=0;i<unique.length;i+=4){
+   const batch=await Promise.all(unique.slice(i,i+4).map(async x=>{
+    const old=prior.get(x.symbol);
+    const pairs=catalog.filter(p=>p.base===x.symbol).sort((a,b)=>Number(b.quote==='USDT')-Number(a.quote==='USDT')||a.id.localeCompare(b.id));
+    if(!pairs.length){
+     // A previously confirmed listing is historical, not a future listing, even if halted.
+     if(old&&['listed','inactive'].includes(old.status))return {...x,status:'inactive',marketStatus:'verified',marketCheckedAt:at,tradingPairs:[],marketPair:old.marketPair,listedAt:old.listedAt,listedAtSource:old.listedAtSource};
+     return {...x,marketStatus:'verified',marketCheckedAt:at};
+    }
+    const p=pairs[0],marketPair=p.base+'/'+p.quote;
+    let listedAt=null,listedAtSource=null;
+    try{
+     const first=await market.firstBinanceCandle(p.id);
+     if(Number.isFinite(first)&&first>0&&first<=at){listedAt=first;listedAtSource='first_candle';}
+    }catch(_){}
+    if(!listedAt&&old?.marketPair===marketPair&&old.listedAtSource==='first_candle'){listedAt=old.listedAt;listedAtSource=old.listedAtSource;}
+    if(!listedAt&&x.scheduledAt>0&&x.scheduledAt<=at){listedAt=x.scheduledAt;listedAtSource='announced';}
+    const price=positive(p.ticker?.last)?Number(p.ticker.last):null;
+    const priceBrl=price===null?null:p.quote==='BRL'?price:p.quote==='USDT'&&positive(rate)?price*Number(rate):null;
+    const change24h=price!==null&&Number.isFinite(p.ticker?.change)?p.ticker.change:null;
+    return {...x,status:'listed',tradingPairs:pairs.map(p=>p.base+'/'+p.quote),marketPair,listedAt,listedAtSource,price,priceBrl,change24h,marketStatus:'verified',marketCheckedAt:at};
+   }));
+   rows.push(...batch);
+  }
+  return {marketStatus:'ok',marketUpdatedAt:at,rows};
  }
- function view(snapshot,status=snapshot.status){return {status,updatedAt:snapshot.updatedAt,source:SOURCE,...splitLatest(snapshot.rows,now())};}
+ async function refresh(){
+  const at=now();let parsed=[],partial=false,announcementStatus='ok',updatedAt=at;
+  try{
+   const raw=await list();
+   const relevant=raw.filter(a=>kind(a.title)&&symbols(a.title).length);
+   // The official list is newest-first. Release times are used where available.
+   relevant.sort((a,b)=>a.publishedAt!=null&&b.publishedAt!=null?b.publishedAt-a.publishedAt:0);
+   partial=relevant.length>20;
+   for(let i=0;i<Math.min(20,relevant.length);i+=4){
+    const chunk=relevant.slice(i,Math.min(i+4,20));
+    const results=await Promise.all(chunk.map(async a=>{
+     if(['postponed','cancelled'].includes(kind(a.title)))return parse(a,'',at);
+     try{return parse(a,await detail(a),at);}catch(_){partial=true;return parse(a,'',at);}
+    }));parsed.push(...results.flat());
+   }
+   announcementStatus=partial?'partial':'ok';
+  }catch(_){
+   parsed=cached?.announcements||[];updatedAt=cached?.updatedAt??null;
+   announcementStatus=cached?'stale':'unavailable';
+  }
+  // Even an announcement outage must not prevent us from detecting that a cached
+  // upcoming token has started trading.
+  const live=await reconcile(parsed,cached,at);
+  const status=announcementStatus==='ok'&&live.marketStatus==='ok'?'ok':announcementStatus==='ok'?'partial':announcementStatus;
+  return {status,announcementStatus,updatedAt,checkedAt:at,source:SOURCE,announcements:parsed,...live};
+ }
+ function view(snapshot){return {status:snapshot.status,announcementStatus:snapshot.announcementStatus,updatedAt:snapshot.updatedAt,marketStatus:snapshot.marketStatus,marketUpdatedAt:snapshot.marketUpdatedAt,source:SOURCE,...splitLatest(snapshot.rows,now())};}
+ function unavailable(){return {status:'unavailable',announcementStatus:'unavailable',updatedAt:null,marketStatus:'unavailable',marketUpdatedAt:null,source:SOURCE,upcoming:[],recent:[]};}
  async function get(){
-  if(cached&&now()-cached.updatedAt<TTL)return view(cached);
+  if(cached&&now()-cached.checkedAt<(cached.status==='ok'?TTL:RETRY))return view(cached);
   if(pending)return pending;
-  if(lastAttempt&&now()-lastAttempt<RETRY)return cached?view(cached,'stale'):{status:'unavailable',updatedAt:null,source:SOURCE,upcoming:[],recent:[]};
+  if(lastAttempt&&now()-lastAttempt<RETRY)return cached?view(cached):unavailable();
   lastAttempt=now();
-  pending=refresh().then(s=>{cached=s;return view(s);}).catch(()=>cached?view(cached,'stale'):{status:'unavailable',updatedAt:null,source:SOURCE,upcoming:[],recent:[]}).finally(()=>{pending=null;});
+  pending=refresh().then(s=>{cached=s;return view(s);}).finally(()=>{pending=null;});
   return pending;
  }
  return {get};

@@ -79,35 +79,62 @@ $('paperMode').onclick=()=>setMode('paper');$('realMode').onclick=()=>setMode('r
 $('paperSettings').onclick=()=>{const p=(data?.paper||[]).find(s=>s.buys&&s.sells&&s.listing.observedMs>=1800000)||(data?.paper||[])[0];if(p){apply(p.config.listing.settings);$('actionStatus').textContent='Parâmetros do teste carregados.';}};
 // Schedule data is informational; it never triggers a purchase.
 let calendarData=null,calendarBusy=false;
-const calendarLabels={scheduled:'Prevista',postponed:'Adiada',cancelled:'Cancelada',unconfirmed:'Horário a confirmar',elapsed:'Horário alcançado'};
+const calendarLabels={scheduled:'Prevista',postponed:'Adiada',cancelled:'Cancelada',unconfirmed:'Horário a confirmar',elapsed:'Abertura não confirmada',listed:'Em negociação',inactive:'Spot indisponível'};
 const calendarDate=t=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',year:'numeric'}).format(t);
 const calendarTime=t=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(t);
 function countdown(t){const ms=t-Date.now();if(ms<=0)return 'Horário previsto alcançado';const minutes=Math.ceil(ms/60000),d=Math.floor(minutes/1440),h=Math.floor(minutes%1440/60),m=minutes%60;return 'Faltam '+(d?d+'d ':'')+(h?h+'h ':'')+m+'min';}
 function calendarCard(item,first=false,stale=false){
  const reached=item.status==='scheduled'&&item.scheduledAt<=Date.now(),st=reached?'elapsed':item.status;
- const card=el('article','','calendar-card'+(first&&st==='scheduled'&&!stale?' next':''));
- const top=el('div','','calendar-card-top');top.append(el('strong',item.symbol),el('span',calendarLabels[st]||'A confirmar','pill '+(st==='scheduled'&&!stale?'good':st==='cancelled'?'bad':'caution')));card.append(top);
- const datetime=el('div','','calendar-date');
- if(Number.isFinite(item.scheduledAt)&&item.scheduledAt>0){datetime.append(el('strong',calendarDate(item.scheduledAt)),el('span',calendarTime(item.scheduledAt)+' BRT'));card.append(datetime);
- if(st==='scheduled'){const c=el('div',countdown(item.scheduledAt),'calendar-countdown');c.dataset.time=item.scheduledAt;card.append(c);}else card.append(el('small','Horário previsto, abertura não confirmada.','muted'));
- }else card.append(el('div',st==='postponed'?'Nova data ainda não divulgada':st==='cancelled'?'Listagem cancelada':'Sem horário verificado','muted'));
- card.append(el('div',item.pairs?.length?item.pairs.join(' · '):'Pares a confirmar','calendar-pairs'));
- if(item.pairs?.length&&!item.pairs.includes(item.symbol+'/USDT'))card.append(el('div','Sem par USDT identificado no anúncio.','muted'));
+ const live=st==='listed'&&item.marketStatus==='verified'&&!stale;
+ const card=el('article','','calendar-card'+(live?' listed':first&&st==='scheduled'&&!stale?' next':''));
+ const top=el('div','','calendar-card-top');
+ const badge=st==='listed'&&!live?'Já listada · dados anteriores':calendarLabels[st]||'A confirmar';
+ top.append(el('strong',item.symbol),el('span',badge,'pill '+(live||st==='scheduled'&&!stale?'good':st==='cancelled'?'bad':'caution')));card.append(top);
+ if(st==='listed'||st==='inactive'){
+  if(item.marketPair)card.append(el('div',item.marketPair,'calendar-pair'));
+  if(st==='listed'){
+   const price=el('div','','calendar-quote');
+   price.append(el('strong',item.price!=null?num(item.price,8)+' '+(item.marketPair?.split('/')[1]||''):'Cotação indisponível'),el('span',item.change24h!=null?pct(item.change24h)+' · 24h':'24h —',tone(item.change24h)));
+   card.append(price);
+   if(item.priceBrl!=null)card.append(el('small','≈ R$ '+num(item.priceBrl,8),'muted'));
+   if(!live)card.append(el('small','Última confirmação: '+date(item.marketCheckedAt),'muted'));
+  }
+  if(Number.isFinite(item.listedAt)&&item.listedAt>0){
+   card.append(el('small',item.listedAtSource==='first_candle'?'Primeiro candle do par':'Horário anunciado (abertura confirmada)','muted'));
+   const datetime=el('div','','calendar-date');datetime.append(el('strong',calendarDate(item.listedAt)),el('span',calendarTime(item.listedAt)+' BRT'));card.append(datetime);
+  }else card.append(el('small','Data inicial não verificada.','muted'));
+  if(item.tradingPairs?.length)card.append(el('div','Pares Spot: '+item.tradingPairs.join(' · '),'calendar-pairs'));
+  if(st==='listed'&&!item.tradingPairs?.includes(item.symbol+'/USDT'))card.append(el('small','Sem par USDT confirmado.','muted'));
+  if(st==='inactive')card.append(el('small','Já negociada; nenhum par Spot ativo na última consulta.','muted'));
+ }else{
+  const datetime=el('div','','calendar-date');
+  if(Number.isFinite(item.scheduledAt)&&item.scheduledAt>0){
+   datetime.append(el('strong',calendarDate(item.scheduledAt)),el('span',calendarTime(item.scheduledAt)+' BRT'));card.append(datetime);
+   if(st==='scheduled'){const c=el('div',countdown(item.scheduledAt),'calendar-countdown');c.dataset.time=item.scheduledAt;card.append(c);}else card.append(el('small','Horário previsto passou; abertura não confirmada.','muted'));
+  }else card.append(el('div',st==='postponed'?'Nova data ainda não divulgada':st==='cancelled'?'Listagem cancelada':'Sem horário verificado','muted'));
+  card.append(el('div',item.pairs?.length?item.pairs.join(' · '):'Pares a confirmar','calendar-pairs'));
+  if(item.marketStatus!=='verified'||stale)card.append(el('small','Disponibilidade Spot não verificada agora.','muted'));
+ }
  const a=el('a','Conferir anúncio oficial ↗');if(/^https:\/\/www\.binance\.com\/en\/support\/announcement\/detail\/[a-f0-9]{32}$/i.test(item.url)){a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';a.title=item.title;card.append(a);}return card;
 }
 function renderCalendar(){
  if(!calendarData)return;
- const d=calendarData,stale=d.status==='stale'||d.status==='partial'||d.status==='unavailable',rows=(d.upcoming||[]),future=rows.filter(x=>x.status!=='scheduled'||x.scheduledAt>Date.now()),past=[...(d.recent||[]),...rows.filter(x=>x.status==='scheduled'&&x.scheduledAt<=Date.now()).map(x=>({...x,status:'elapsed'}))].sort((a,b)=>b.scheduledAt-a.scheduledAt);
- $('upcomingCards').replaceChildren(...future.map((x,i)=>calendarCard(x,i===0,stale)));
- $('recentCards').replaceChildren(...past.map(x=>calendarCard(x,false,stale)));$('calendarHistory').hidden=!past.length;$('recentCount').textContent='('+past.length+')';
- $('calendarStatus').textContent={ok:'Atualizado',partial:'Consulta parcial',stale:'Dados anteriores',unavailable:'Indisponível'}[d.status]||'A confirmar';$('calendarStatus').className='pill '+(stale?'caution':'good');
- const message=d.status==='unavailable'?'Não foi possível consultar a Binance agora. Nenhuma previsão foi gerada.':d.status==='stale'?'A atualização falhou. Confira os dados anteriores no anúncio oficial.':d.status==='partial'?'Alguns anúncios não puderam ser verificados. Confira a fonte oficial.':future.length?'':'Nenhuma próxima listagem Spot com horário encontrado nos anúncios consultados.';
+ const d=calendarData,marketStale=d.marketStatus!=='ok',rows=(d.upcoming||[]);
+ const future=rows.filter(x=>x.status==='scheduled'&&x.scheduledAt>Date.now());
+ const listed=(d.recent||[]).filter(x=>x.status==='listed');
+ const other=[...(d.recent||[]).filter(x=>x.status!=='listed'),...rows.filter(x=>x.status!=='scheduled'||x.scheduledAt<=Date.now()).map(x=>x.status==='scheduled'?{...x,status:'elapsed'}:x)].sort((a,b)=>(b.scheduledAt??b.publishedAt??0)-(a.scheduledAt??a.publishedAt??0));
+ $('listedCards').replaceChildren(...listed.map(x=>calendarCard(x,false,marketStale)));$('listedSection').hidden=!listed.length;$('listedCount').textContent='('+listed.length+')';
+ $('upcomingCards').replaceChildren(...future.map((x,i)=>calendarCard(x,i===0,marketStale||d.announcementStatus==='stale')));$('upcomingCount').textContent='('+future.length+')';
+ $('recentCards').replaceChildren(...other.map(x=>calendarCard(x,false,marketStale)));$('calendarHistory').hidden=!other.length;$('recentCount').textContent='('+other.length+')';
+ const stale=d.status!=='ok'||marketStale;
+ $('calendarStatus').textContent={ok:'Atualizado',partial:'Consulta parcial',stale:'Anúncios anteriores',unavailable:'Agenda indisponível'}[d.status]||'A confirmar';$('calendarStatus').className='pill '+(stale?'caution':'good');
+ const message=marketStale?'Consulta Spot indisponível; nenhuma nova negociação foi confirmada.':d.status==='unavailable'?'Anúncios indisponíveis. Não há previsão verificada.':d.status==='stale'?'Anúncios anteriores; confira a fonte oficial.':!future.length?'Nenhuma próxima listagem com data confirmada nos anúncios consultados.':'';
  $('calendarEmpty').textContent=message;$('calendarEmpty').hidden=!message;
- $('calendarUpdated').textContent=d.updatedAt?'Última consulta: '+date(d.updatedAt)+' · atualização automática a cada 5 min':'Aguardando nova consulta.';
+ $('calendarUpdated').textContent=(d.marketUpdatedAt?'Spot: '+date(d.marketUpdatedAt):'Spot: sem consulta')+' · '+(d.updatedAt?'Anúncios: '+date(d.updatedAt):'Anúncios indisponíveis')+' · atualização a cada 5 min';
 }
 async function loadCalendar(){
  if(calendarBusy||!data)return;calendarBusy=true;$('refreshCalendar').disabled=true;
- try{calendarData=await api('/upcoming');renderCalendar();}catch(e){if(calendarData){calendarData.status='stale';renderCalendar();}else{$('calendarStatus').textContent='Indisponível';$('calendarStatus').className='pill caution';$('calendarEmpty').hidden=false;$('calendarEmpty').textContent='Não foi possível consultar a agenda. Tente atualizar.';}}
+ try{calendarData=await api('/upcoming');renderCalendar();}catch(e){if(calendarData){calendarData.status='stale';calendarData.marketStatus='stale';renderCalendar();}else{$('calendarStatus').textContent='Indisponível';$('calendarStatus').className='pill caution';$('calendarEmpty').hidden=false;$('calendarEmpty').textContent='Não foi possível consultar a agenda. Tente atualizar.';}}
  finally{calendarBusy=false;$('refreshCalendar').disabled=false;}
 }
 $('refreshCalendar').onclick=loadCalendar;

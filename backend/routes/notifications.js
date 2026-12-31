@@ -162,6 +162,13 @@ router.put("/near-minima",authMiddleware,async(req,res)=>{
   try{return res.json({success:true,...await nearMinima.setEnabled(req.user.id,req.body?.enabled)});}
   catch(e){return res.status(e.status===400?400:503).json({success:false,message:e.status===400?e.message:"Não foi possível atualizar os alertas."});}
 });
+router.post("/near-minima/test",authMiddleware,async(req,res)=>{
+  if(!canOperate(req.userAccess))return res.status(403).json({success:false,message:"Acesso operacional encerrado."});
+  try{
+    const result=await nearMinima.sendTest(req.user.id);
+    return res.json({...result,message:result.success?"Provedor aceitou o teste. Confira seu celular.":"Nenhum envio aceito. Confira o vínculo do aparelho e as preferências."});
+  }catch(e){const code=[400,429].includes(e.status)?e.status:503;return res.status(code).json({success:false,message:code===503?"Teste indisponível.":e.message});}
+});
 nearMinima.run();
 
 module.exports = router;

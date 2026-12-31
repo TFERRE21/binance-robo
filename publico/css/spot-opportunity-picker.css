@@ -36,3 +36,6 @@
 #smOpportunityPanel .sm-opportunity-group-targets .sm-opportunity-result{gap:8px;padding:10px 0}
 #smOpportunityPanel .sm-opportunity-funding-toolbar{margin-top:8px}
 @media(max-width:650px){.sm-near-alert{align-items:stretch;flex-direction:column}.sm-near-alert-actions{grid-template-columns:1fr 1fr;align-items:center}.sm-near-alert-actions button{min-height:44px}#smOpportunityPanel .sm-opportunity-target-actions button{min-height:40px}#smOpportunityPanel .sm-opp-config>summary{min-height:44px}}
+
+#smNearAlertTestStatus{font-size:12px;color:var(--sm-text)}#smNearAlertTestStatus[hidden]{display:none}
+@media(max-width:650px){.sm-near-alert-actions a{grid-column:1/-1;text-align:center}}

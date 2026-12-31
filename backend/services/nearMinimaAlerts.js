@@ -46,7 +46,7 @@ async function ensure(){
  const {db,notice}=services();
  if(!schema)schema=(async()=>{await notice.ensureSchema();await db.query(`CREATE TABLE IF NOT EXISTS cp_near_low_preferences (
  user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,enabled BOOLEAN NOT NULL DEFAULT FALSE,seen JSONB NOT NULL DEFAULT '{}',
- last_checked_at TIMESTAMPTZ,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);})().catch(e=>{schema=null;throw e;});
+ last_checked_at TIMESTAMPTZ,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);await db.query('ALTER TABLE cp_near_low_preferences ADD COLUMN IF NOT EXISTS last_test_at TIMESTAMPTZ');})().catch(e=>{schema=null;throw e;});
  return schema;
 }
 async function status(userId){
@@ -60,6 +60,36 @@ async function setEnabled(userId,enabled){
  await db.query(`INSERT INTO cp_near_low_preferences(user_id,enabled) VALUES($1,$2)
  ON CONFLICT(user_id) DO UPDATE SET enabled=$2,updated_at=NOW(),seen=CASE WHEN cp_near_low_preferences.enabled=$2 THEN cp_near_low_preferences.seen ELSE '{}'::jsonb END,last_checked_at=CASE WHEN cp_near_low_preferences.enabled=$2 THEN cp_near_low_preferences.last_checked_at ELSE NULL END`,[userId,enabled]);
  return status(userId);
+}
+// Exercise the same rule and delivery path as the live monitor, using a
+// clearly fictional quote rather than an actual market recommendation.
+function testPayload(now=Date.now()){
+ const sample={id:'DEMOUSDT',ticker:{last:100.50,low:100}};
+ const hit=transition({},[observe(sample,{},now)],now).hits[0];
+ if(!hit)throw Error('Regra de proximidade falhou no teste.');
+ const data=payload([hit]);
+ return {...data,title:'CriptoPro · TESTE de alerta de mínima',body:'Amostra fictícia: '+data.body+' · Teste de entrega. Nenhuma operação foi executada.',tag:'near-low-test-'+now};
+}
+async function deliver(id,item,data,{notice,native,inbox},canSend){
+ const [web,mobile]=canSend?await Promise.all([notice.sendPush(id,data).catch(()=>({sent:false,reason:'provider_error'})),native.send(id,'market',{payload:data}).catch(()=>({sent:false,reason:'provider_error'}))]):[{sent:false,reason:'push_disabled'},{sent:false,reason:'disabled'}];
+ await Promise.allSettled([inbox.outcome(id,item,web),inbox.channelOutcome(id,item,{native:mobile})]);
+ return {web,mobile};
+}
+async function sendTest(userId){
+ await ensure();
+ const svc=services(),{db,notice,inbox}=svc;
+ const pref=await notice.getPreferences(userId);
+ if(!pref?.market_alert||!pref?.push_enabled)throw Object.assign(Error('Habilite os alertas de mercado e as notificações push em Minha conta.'),{status:400});
+ // Atomically reserve one test per minute, across processes. No opt-in
+ // preference or market alert history is changed by the test.
+ const reserved=await db.query(`INSERT INTO cp_near_low_preferences(user_id,last_test_at) VALUES($1,NOW())
+ ON CONFLICT(user_id) DO UPDATE SET last_test_at=NOW() WHERE cp_near_low_preferences.last_test_at IS NULL OR cp_near_low_preferences.last_test_at<NOW()-INTERVAL '1 minute'
+ RETURNING user_id`,[userId]);
+ if(!reserved.rows.length)throw Object.assign(Error('Aguarde um minuto para repetir o teste.'),{status:429});
+ const data=testPayload(),item=await inbox.add(userId,'test',data,'near-low-test:'+crypto.randomUUID());
+ const {web,mobile}=await deliver(userId,item,data,svc,true);
+ const webCount=web.sent?Number(web.count||1):0,nativeCount=mobile.sent?Number(mobile.count||1):0;
+ return {success:webCount+nativeCount>0,webCount,nativeCount,webReason:web.reason||null,nativeReason:mobile.reason||null,inboxSaved:!!item,receiptIds:web.receipts||[]};
 }
 async function tick(){
  if(busy)return;busy=true;let conn,locked=false;
@@ -100,11 +130,10 @@ async function tick(){
    const enabled=(await db.query('SELECT enabled FROM cp_near_low_preferences WHERE user_id=$1',[id])).rows[0]?.enabled;
    const pref=await notice.getPreferences(id);
    const canSend=enabled&&pref?.market_alert&&pref?.push_enabled;
-   const [web,mobile]=canSend?await Promise.all([notice.sendPush(id,data).catch(()=>({sent:false,reason:'provider_error'})),native.send(id,'market',{payload:data}).catch(()=>({sent:false,reason:'provider_error'}))]):[{sent:false,reason:'push_disabled'},{sent:false,reason:'disabled'}];
-   await inbox.outcome(id,item,web);await inbox.channelOutcome(id,item,{native:mobile});
+   await deliver(id,item,data,{notice,native,inbox},canSend);
   }));
  }catch(e){console.warn('[NEAR MINIMA] consulta indisponível',e.message);}
  finally{if(conn){if(locked)await conn.query('SELECT pg_advisory_unlock(72954125)').catch(()=>{});conn.release();}busy=false;}
 }
 function run(){if(!timer)timer=setInterval(tick,INTERVAL).unref();return timer;}
-module.exports={selectTopPairs,observe,transition,payload,status,setEnabled,run,tick};
+module.exports={selectTopPairs,observe,transition,payload,testPayload,status,setEnabled,sendTest,run,tick};

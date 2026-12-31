@@ -347,15 +347,10 @@
       const stats=el('div','sm-near-low-stats');
       const capital=el('div','sm-low-cap');capital.append(el('small','sm-muted','Cap. US$ '+compact(meta(p).marketCap)),el('small','sm-muted','Vol. 24h: '+compact(p.ticker.volume)+' USDT'));stats.append(capital);
       const current=el('div','sm-low-price-row sm-low-current');current.append(el('small','sm-muted','Atual'),el('b','',fmt(p.ticker.last)+' USDT'),brlNode(p.ticker.last,'USDT'));stats.append(current);
-      const grouped=new Map();
-      for(const w of levels){
-        const key=fmt(w.level.raw);
-        if(!grouped.has(key))grouped.set(key,{value:w.level.raw,distance:w.level.distance,labels:[]});
-        grouped.get(key).labels.push(w.label+(w.level.source==='hourly'?' (aprox.)':''));
-      }
-      for(const g of grouped.values()){
-        const cell=el('div','sm-low-price-row');
-        cell.append(el('small','sm-muted','Mínima '+g.labels.join(' / ')+' · '+(g.distance===0?'na mínima':pct(g.distance)+' acima')),el('b','',fmt(g.value)+' USDT'),brlNode(g.value,'USDT'));stats.append(cell);
+      // Each window retains its own price and label, even for equal minima.
+      for(const w of [...levels].sort((a,b)=>a.h-b.h)){
+        const cell=el('div','sm-low-price-row'),level=w.level;
+        cell.append(el('small','sm-muted','Mínima '+w.label+(level.source==='hourly'?' (aprox.)':'')+' · '+(level.distance===0?'na mínima':pct(level.distance)+' acima')),el('b','',fmt(level.raw)+' USDT'),brlNode(level.raw,'USDT'));stats.append(cell);
       }
       const dedicated=state.lowSignals.get(p.id)?.metric;const signal=dedicated?.expiresAt>Date.now()?dedicated:(state.radar?.metrics||state.radar?.rows||[]).find(r=>r.symbol===p.id&&r.expiresAt>Date.now());
       stats.append(el('small',signal?.reaction||signal?.favorable?'sm-green sm-low-indicator':'sm-muted sm-low-indicator',signal?'RSI 15m: '+Number(signal.rsi).toFixed(1)+' · '+signal.trend+(signal.reaction?' · Reação de alta':signal.favorable?' · Sinal altista':' · Sem reação de alta confirmada'):'RSI 15m: não analisado'));
@@ -576,18 +571,22 @@
     state.lowLines.clear();state.low24hLine=null;
   }
   function renderLow24h(){
-    const groups=new Map();
-    // When periods share a price, draw one line naming all coincident windows.
-    for(const w of currentLowLevels()){const key=String(w.level.price);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(w);}
-    const desired=new Map([...groups.values()].map(ws=>[ws.map(w=>w.h).join(','),ws]));
+    // Each period has an independent label anchored to the true price.
+    // Draw only one native line/axis value at an identical price; the other
+    // labels use the left rail and connectors, never a shifted price.
+    const desired=new Map(),nativePrices=new Set();
+    for(const w of currentLowLevels()){
+      const price=w.level.price,primary=!nativePrices.has(price);
+      nativePrices.add(price);desired.set(w.h,{w,primary});
+    }
     for(const [key,old] of state.lowLines)if(!desired.has(key)||old.series!==state.candles){try{globalThis.cpChartFills.removeLine(old.series,old.line);}catch(_){}state.lowLines.delete(key);}
-    for(const [key,ws] of desired){
-      const first=ws[0],level=first.level,title='MÍNIMA '+ws.map(w=>w.label.toUpperCase()).join('/')+' · '+pct(level.relative);
-      const options=globalThis.cpChartFills.priceLine({price:level.price,color:first.color,lineWidth:1,lineStyle:2,axisLabelVisible:true,title});
+    for(const [key,{w,primary}] of desired){
+      const level=w.level,title='MÍNIMA '+w.label.toUpperCase()+' · '+fmt(level.raw)+' · '+pct(level.relative);
+      const options=globalThis.cpChartFills.priceLine({price:level.price,color:w.color,lineWidth:1,lineStyle:2,lineVisible:primary,axisLabelVisible:primary,railLabelVisible:true,title});
       try{
         const old=state.lowLines.get(key);
-        if(!old)state.lowLines.set(key,{series:state.candles,line:globalThis.cpChartFills.createLine(state.candles,options),price:level.price,title});
-        else if(old.price!==level.price||old.title!==title){old.line.applyOptions(options);old.price=level.price;old.title=title;}
+        if(!old)state.lowLines.set(key,{series:state.candles,line:globalThis.cpChartFills.createLine(state.candles,options),price:level.price,title,primary});
+        else if(old.price!==level.price||old.title!==title||old.primary!==primary){old.line.applyOptions(options);old.price=level.price;old.title=title;old.primary=primary;}
       }catch(_){const old=state.lowLines.get(key);if(old)try{globalThis.cpChartFills.removeLine(old.series,old.line);}catch(__){}state.lowLines.delete(key);}
     }
     for(const w of LOW_WINDOWS){

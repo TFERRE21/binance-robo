@@ -71,5 +71,16 @@ test('visible title and criteria clearly explain no backfill',()=>{
  assert.match(page,/Top 30 mundial · próximas das mínimas/);
  assert.match(page,/posições 1 a 30 do ranking global/);
  assert.match(page,/não são preenchidas com ativos de posição 31/);
- assert.match(page,/spot-market\.js\?v=20261231-27/);
+ assert.match(page,/spot-market\.js\?v=[^"]+/);
+});
+
+test('near-low cards keep individual window rows even at the same exact minimum',()=>{
+ const x=setup();
+ x.add('TRX',9,{last:100.5,low:100});
+ const record={low:'100',updatedAt:Date.now(),source:'rolling'};
+ x.state.lowWindows.set('TRXUSDT',{levels:{48:record,72:record,168:record}});
+ x.renderNearLows();
+ const rows=x.$('smNearLowRows').children[0].children[1].children.filter(n=>n.cls==='sm-low-price-row');
+ assert.deepEqual(rows.map(n=>n.children[0].textContent.split(' · ')[0]),['Mínima 24h','Mínima 48h','Mínima 72h','Mínima 7 dias']);
+ assert.ok(rows.every(n=>n.children[1].textContent==='100 USDT'));
 });

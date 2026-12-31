@@ -112,7 +112,7 @@
   const ctx=()=>({exchange:state.exchange,accountId:state.account,symbol:state.pair?.id||''});
   const same=c=>c.exchange===state.exchange&&c.accountId===state.account&&c.symbol===state.pair?.id;
   function enabled(){return !!(state.pair&&state.account&&selectedAccount()&&exchangeEnabled()&&state.balances&&state.quote&&state.pair[state.type==='MARKET'?'market':'limit']&&!state.submitting&&!state.previewBusy);}
-  function updateButton(){$('smPreview').disabled=!enabled();$('smPercentages').querySelectorAll('button').forEach(b=>b.disabled=!state.balances);updateChartActions();}
+  function updateButton(){$('smPreview').disabled=!enabled();renderAllocation();updateChartActions();}
   async function api(path,method='GET',body){
     return requestPanel(endpoints+path,{method,...(body!==undefined?{body:JSON.stringify(body)}:{})});
   }
@@ -128,7 +128,7 @@
     if(!r.ok||!d.success){const e=new Error(d.message||'Consulta indisponível.');e.code=d.code;throw e;}return d;
   }
   function invalidatePreview(){state.formEpoch++;if(!state.submitting){state.preview=null;$('smConsent').checked=false;$('smConfirm').disabled=true;if($('smConfirmDialog').open)$('smConfirmDialog').close();}}
-  function cleanForm(){invalidatePreview();['smBudget','smPrice','smQuantity'].forEach(id=>$(id).value='');notice('smBuyStatus');updateEstimate();}
+  function cleanForm(){state.allocationPercent=null;invalidatePreview();['smBudget','smPrice','smQuantity'].forEach(id=>$(id).value='');notice('smBuyStatus');updateEstimate();}
   function updateAccountOptions(){
     const list=state.accounts.filter(a=>a.exchange===state.exchange);const previous=state.account;
     const select=$('smAccount');select.replaceChildren();
@@ -423,26 +423,58 @@
   function renderBalance(){const p=state.pair,b=state.balances;show('smQuoteBalance',b&&p?fmt(b.quote)+' '+p.quote:'—');show('smBaseBalance',b&&p?fmt(b.base)+' '+p.base:'—');showBrl('smQuoteBalanceBrl',b?.quote,p?.quote);showBrl('smBaseBalanceBrl',b&&state.quote?Number(b.base)*Number(state.quote.last):null,p?.quote);updateButton();updateEstimate();}
   async function loadBalances(){
     void loadPosition(true);
-    const c=ctx(),epoch=++state.balanceEpoch;state.balances=null;renderBalance();
+    const c=ctx(),epoch=++state.balanceEpoch;state.balances=null;state.allocationPercent=null;renderBalance();
     if(!c.accountId||!c.symbol)return;
     try{const d=await api('/balances?'+qs(c));if(epoch!==state.balanceEpoch||!same(c))return;state.balances=d.balances;updateApiHelp();notice('smBuyStatus');if(!exchangeEnabled())notice('smBuyStatus','Compras reais ainda não liberadas para esta corretora.');renderBalance();
       if(c.exchange==='binance'&&state.pair?.quote==='USDT'&&!activeGroup()&&opp.funding&&fundingUnits(opp.funding.free)!==fundingUnits(state.balances?.quote))void loadEligibleOrders();}
     catch(e){if(epoch!==state.balanceEpoch||!same(c))return;notice('smBuyStatus',e.message,true);updateApiHelp(e.message);renderBalance();}
   }
   function setType(type){const p=state.pair;if(!['MARKET','LIMIT'].includes(type)||type===state.type)return;if(p&&!p[type==='MARKET'?'market':'limit'])return;
-    state.type=type;invalidatePreview();$('smMarketFields').hidden=type!=='MARKET';$('smLimitFields').hidden=type!=='LIMIT';root.querySelectorAll('[data-type]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.type===type)));
+    state.type=type;state.allocationPercent=null;invalidatePreview();$('smMarketFields').hidden=type!=='MARKET';$('smLimitFields').hidden=type!=='LIMIT';root.querySelectorAll('[data-type]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.type===type)));
     if(type==='LIMIT'&&!$('smPrice').value&&state.quote)$('smPrice').value=fmt(state.quote.last);renderRules();updateEstimate();
   }
   const decimalInput=id=>$(id).value.trim().replace(',','.');
   const toNumber=id=>{const v=decimalInput(id);return /^\d+(?:\.\d+)?$/.test(v)?Number(v):NaN;};
   function updateEstimate(){const p=state.pair;let value=null;const market=state.type==='MARKET';show('smEstimateLabel',market?'Quantidade estimada':'Total estimado');
     if(market&&state.quote&&toNumber('smBudget')>0)value=toNumber('smBudget')/Number(state.quote.last);if(!market&&toNumber('smPrice')>0&&toNumber('smQuantity')>0)value=toNumber('smPrice')*toNumber('smQuantity');
-    show('smEstimate',p&&value!==null&&Number.isFinite(value)?Number(value).toLocaleString('pt-BR',{maximumFractionDigits:12})+' '+(market?p.base:p.quote):'—');showBrl('smEstimateBrl',market?(toNumber('smBudget')||null):value,p?.quote);showBrl('smBudgetBrl',toNumber('smBudget'),p?.quote);showBrl('smPriceBrl',toNumber('smPrice'),p?.quote);showBrl('smQuantityBrl',state.quote?toNumber('smQuantity')*Number(state.quote.last):null,p?.quote);updateButton();}
-  function percentBudget(pct){if(!state.balances||!state.pair)return;try{
-    const scale=10n**18n,dec=v=>{const x=fmt(v);if(!/^\d+(?:\.\d{1,18})?$/.test(x))throw Error();const [a,b='']=x.split('.');return BigInt(a)*scale+BigInt(b.padEnd(18,'0'));};
-    const n=dec(state.balances.quote)*BigInt(pct)/100n,step=state.pair.quoteStep?dec(state.pair.quoteStep):1n,v=step>0n?n-n%step:n;
-    $('smBudget').value=String(v/scale)+'.'+String(v%scale).padStart(18,'0').replace(/0+$/,'');$('smBudget').value=$('smBudget').value.replace(/\.$/,'');invalidatePreview();updateEstimate();
-  }catch(_){notice('smBuyStatus','Informe o valor manualmente.',true);}}
+    show('smEstimate',p&&value!==null&&Number.isFinite(value)?Number(value).toLocaleString('pt-BR',{maximumFractionDigits:12})+' '+(market?p.base:p.quote):'—');showBrl('smEstimateBrl',market?(toNumber('smBudget')||null):value,p?.quote);showBrl('smBudgetBrl',toNumber('smBudget'),p?.quote);showBrl('smPriceBrl',toNumber('smPrice'),p?.quote);showBrl('smQuantityBrl',toNumber('smPrice')>0?toNumber('smQuantity')*toNumber('smPrice'):null,p?.quote);updateButton();}
+  const allocationInput=()=>({type:state.type,pair:state.pair,balance:state.balances?.quote,price:decimalInput('smPrice'),last:state.quote?.last});
+  const allocationField=()=>state.type==='MARKET'?'smBudget':'smQuantity';
+  function renderAllocation(){
+    const helper=globalThis.cpSpotAllocation,range=$('smAllocationRange'),p=state.pair;
+    const result=helper?.describe(allocationInput(),decimalInput(allocationField()))||{error:'Barra indisponível. Informe o valor manualmente.'};
+    const blocked=!!result.error||state.submitting||state.previewBusy;
+    const chosen=state.allocationPercent;
+    const percent=result.error?0:chosen??result.percent;
+    range.disabled=blocked;range.value=String(Math.min(100,Math.max(0,Math.round(percent))));
+    range.style.setProperty('--sm-allocation-fill',range.value+'%');
+    range.setAttribute('aria-valuetext',percent.toLocaleString('pt-BR',{maximumFractionDigits:1})+'% do saldo livre');
+    show('smAllocationPercent',percent.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%');
+    $('smPercentages').querySelectorAll('button').forEach(b=>{b.disabled=blocked;b.setAttribute('aria-pressed',String(!result.error&&Number(b.dataset.pct)===percent));});
+    show('smAllocationAmount',result.error?'—':fmt(result.used)+' '+p.quote);
+    showBrl('smAllocationBrl',result.error?null:result.used,p?.quote);
+    const rounded=chosen!=null&&!result.error&&Math.abs(chosen-result.percent)>0.05;
+    const message=result.error||result.warning||(rounded?'Uso efetivo: '+result.percent.toLocaleString('pt-BR',{maximumFractionDigits:1})+'% (ajustado aos limites do par).':'Valor da ordem pelo saldo selecionado.');
+    show('smAllocationStatus',message);
+    $('smAllocationStatus').classList.toggle('sm-red',!!result.warning);
+  }
+  function percentBudget(pct){
+    if(state.submitting||state.previewBusy)return;
+    const result=globalThis.cpSpotAllocation?.select(allocationInput(),Number(pct));
+    if(!result||result.error){renderAllocation();return;}
+    state.allocationPercent=Number(pct);
+    $(allocationField()).value=result.value;
+    invalidatePreview();updateEstimate();
+  }
+  function allocationEdited(id){
+    invalidatePreview();
+    if(id==='smPrice'&&state.type==='LIMIT'&&state.allocationPercent!=null){
+      const result=globalThis.cpSpotAllocation?.select(allocationInput(),state.allocationPercent);
+      if(result&&!result.error)$('smQuantity').value=result.value;
+      else $('smQuantity').value='';
+    }else if(id!=='smPrice'){state.allocationPercent=null;}
+    updateEstimate();
+  }
   function chartOptions(){const style=getComputedStyle(root);const c=k=>style.getPropertyValue(k).trim();return {layout:{background:{type:'solid',color:c('--sm-surface')},textColor:c('--sm-muted'),fontSize:11},grid:{vertLines:{color:c('--sm-border')+'65'},horzLines:{color:c('--sm-border')+'65'}},rightPriceScale:{borderColor:c('--sm-border')},timeScale:{borderColor:c('--sm-border'),timeVisible:true,secondsVisible:false},localization:{locale:'pt-BR',timeFormatter:t=>new Date(t*1000).toLocaleString('pt-BR')}};}
   function fillContextKey(){const c=ctx();return c.exchange==='binance'&&c.symbol&&selectedAccount()?[c.exchange,c.accountId,c.symbol].join(':'):'';}
   function fillMarkers(fills,candles,interval){return globalThis.cpChartFills.build(fills,candles,interval);}
@@ -1131,8 +1163,9 @@
   setView(localStorage.getItem('cp_spot_view')||'full');
   $('smFit').addEventListener('click',()=>{state.chart?.timeScale().fitContent();state.chart?.priceScale('right').applyOptions({autoScale:true});});
   root.querySelectorAll('[data-type]').forEach(b=>b.addEventListener('click',()=>setType(b.dataset.type)));
-  root.querySelectorAll('[data-pct]').forEach(b=>b.addEventListener('click',()=>percentBudget(b.dataset.pct)));
-  ['smBudget','smPrice','smQuantity'].forEach(id=>$(id).addEventListener('input',()=>{invalidatePreview();updateEstimate();}));
+  $('smPercentages').querySelectorAll('[data-pct]').forEach(b=>b.addEventListener('click',()=>percentBudget(b.dataset.pct)));
+  $('smAllocationRange').addEventListener('input',e=>percentBudget(e.target.value));
+  ['smBudget','smPrice','smQuantity'].forEach(id=>$(id).addEventListener('input',()=>allocationEdited(id)));
   $('smBuyForm').addEventListener('submit',preview);
   $('smConfirmClose').addEventListener('click',()=>{if(!state.submitting)invalidatePreview();});
   $('smConfirmDialog').addEventListener('cancel',e=>{if(state.submitting)e.preventDefault();else invalidatePreview();});

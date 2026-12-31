@@ -408,7 +408,7 @@
       else if(state.pairs.length){const requested=initial&&ex==='binance'?new URLSearchParams(location.search).get('symbol'):null;const first=state.pairs.find(p=>p.id===requested&&p.quote==='USDT')||state.pairs.find(p=>p.base==='BTC'&&p.quote==='USDT')||state.pairs[0];selectPair(first);}
       else{renderPairs();clearPair('Nenhum par Spot disponível.');}
     }catch(e){if(epoch!==state.catalogEpoch)return;state.lowCatalogError=true;renderNearLows();if(!state.pairs.length)$('smPairs').replaceChildren(el('p','sm-empty',e.message));show('smTapeTime','Última consulta indisponível');$('smTapeDot').classList.remove('sm-tape-connected');notice('smAccountNotice',e.message,true);}
-    finally{if(epoch===state.catalogEpoch){state.catalogBusy=false;$('smNearLowRefresh').disabled=false;}}
+    finally{if(epoch===state.catalogEpoch){state.catalogBusy=false;$('smNearLowRefresh').disabled=false;refreshOpportunityQuotes();}}
   }
   function clearMarketVisual(message){
     state.quote=null;state.lastSnapshot=0;state.lastBook=null;state.lastTrades=null;
@@ -787,7 +787,7 @@
     const pending=state.pendingChartBuy;if(pending){state.pendingChartBuy=null;if(same(pending)&&pending.epoch===state.selectionEpoch&&pending.expiresAt>Date.now())quickOrder('BUY');}
 
   }
-  function renderTicker(t){state.quote=t||null;renderLow24h();renderOpportunityPicker();renderPosition();window.cpChartOrders?.refreshPrice?.();if(!t){show('smLast','—');show('smChange','—');$('smChange').className='sm-change';['smHigh','smLow','smVolume','smSpreadPrice','smLastBrl','smHighBrl','smLowBrl','smVolumeBrl','smSpreadPriceBrl'].forEach(id=>show(id,'—'));renderBalance();updateEstimate();return;}
+  function renderTicker(t){state.quote=t||null;renderLow24h();renderOpportunityPicker();refreshOpportunityQuotes();renderPosition();window.cpChartOrders?.refreshPrice?.();if(!t){show('smLast','—');show('smChange','—');$('smChange').className='sm-change';['smHigh','smLow','smVolume','smSpreadPrice','smLastBrl','smHighBrl','smLowBrl','smVolumeBrl','smSpreadPriceBrl'].forEach(id=>show(id,'—'));renderBalance();updateEstimate();return;}
     show('smLast',fmt(t.last));show('smChange',pct(t.change));$('smChange').className='sm-change '+color(t.change);show('smHigh',fmt(t.high));show('smLow',fmt(t.low));show('smVolume',compact(t.volume)+' '+state.pair.quote);show('smSpreadPrice',fmt(t.last));for(const [id,v] of [['smLastBrl',t.last],['smHighBrl',t.high],['smLowBrl',t.low],['smVolumeBrl',t.volume],['smSpreadPriceBrl',t.last]])showBrl(id,v,state.pair.quote);renderBalance();updateEstimate();
   }
   function renderBook(book){state.lastBook=book;for(const [id,side,red] of [['smAsks','asks',true],['smBids','bids',false]]){
@@ -1114,6 +1114,47 @@
     if(!active&&!opp.eligibleReq&&(!opp.eligibleLoaded||Date.now()-opp.fundingFetchedAt>15000))void loadEligibleOrders();
     return true;
   }
+  // Distance from the last observed market quote, not from the target base.
+  // Reaching a quote never implies that the real order has executed.
+  function opportunityQuoteDistance(target,current){
+    if(target==null||target===''||current==null||current==='')return null;
+    const t=Number(target),c=Number(current);
+    if(!Number.isFinite(t)||!Number.isFinite(c)||t<=0||c<=0)return null;
+    if(c<=t)return {reached:true,percent:0};
+    return {reached:false,percent:(c-t)/c*100};
+  }
+  function activeTargetQuote(symbol,now=Date.now()){
+    if(state.exchange!=='binance')return null;
+    const valid=(q,at)=>q?.last!=null&&Number.isFinite(Number(q.last))&&Number(q.last)>0&&Number.isFinite(at)&&at>0&&at<=now+5000&&now-at<60000;
+    const catalog=state.pairs.find(p=>p.id===symbol&&p.quote==='USDT')?.ticker;
+    const freshCatalog=!state.lowCatalogError&&valid(catalog,state.lowCatalogAt);
+    const freshSnapshot=state.pair?.id===symbol&&state.pair?.quote==='USDT'&&valid(state.quote,state.lastSnapshot);
+    if(freshSnapshot&&(!freshCatalog||state.lastSnapshot>=state.lowCatalogAt))return state.quote;
+    return freshCatalog?catalog:null;
+  }
+  function updateOpportunityQuoteRow(line){
+    const raw=activeTargetQuote(line.dataset.opportunityQuoteSymbol)?.last;
+    const distance=opportunityQuoteDistance(line.dataset.opportunityQuoteTarget,raw);
+    const current=line.querySelector('.sm-opp-live-price'),conversion=line.querySelector('.sm-opp-live-brl'),gap=line.querySelector('.sm-opp-live-gap');
+    current.textContent=distance?fmt(raw)+' USDT':'—';
+    conversion.textContent=distance?brl(raw,'USDT'):'Cotação indisponível';
+    gap.className='sm-opp-live-gap'+(distance?.reached?' sm-opp-live-reached':distance&&distance.percent<=1?' sm-opp-live-near':'');
+    gap.textContent=!distance?'—':distance.reached?'0,00% · No alvo':distance.percent<0.01?'< 0,01%':distance.percent.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
+    gap.title=distance?.reached?'Cotação no alvo ou abaixo. A execução ainda precisa ser confirmada.':'Queda percentual necessária a partir da cotação atual.';
+  }
+  function refreshOpportunityQuotes(){
+    $('smOpportunityGroups').querySelectorAll('[data-opportunity-quote-symbol]').forEach(updateOpportunityQuoteRow);
+  }
+  function activeOpportunityQuoteRow(line,t){
+    line.classList.add('sm-opp-live-row');line.dataset.opportunityQuoteSymbol=t.symbol;line.dataset.opportunityQuoteTarget=String(t.price);
+    const metric=(label,node,small)=>{const box=el('div','sm-opp-live-metric');box.append(el('small','sm-opp-live-label',label),node);if(small)box.append(small);return box;};
+    const identity=el('div','sm-opp-live-identity');identity.append(el('b','',t.symbol.replace(/USDT$/,'/USDT')),el('small','sm-opp-live-label','Aguardando'));
+    line.append(identity,
+      metric('Preço-alvo',el('strong','sm-opp-target-price',fmt(t.price)+' USDT'),brlNode(t.price,'USDT')),
+      metric('Preço agora',el('b','sm-opp-live-price','—'),el('small','sm-opp-live-brl','—')),
+      metric('Falta cair',el('b','sm-opp-live-gap','—')));
+    updateOpportunityQuoteRow(line);
+  }
   function renderOpportunityGroups(){
     const box=$('smOpportunityGroups'),history=$('smOpportunityHistory');box.replaceChildren();history.replaceChildren();
     for(const g of opp.groups){
@@ -1123,7 +1164,8 @@
       card.append(head);if(g.linkedOrder){const o=g.linkedOrder;card.append(el('p','sm-muted','Ordem vinculada #'+o.orderId+' · '+o.symbol.replace(/USDT$/,'/USDT')+' a '+fmt(o.price)+' USDT · '+(g.winner?.source?'Executou primeiro':g.state==='ARMED'?'Mantida até outro alvo vencer':g.state==='SWITCHING'?'Verificando cancelamento':'Consulte situação na corretora')));}
       const targetList=el('div','sm-opportunity-group-targets');
       for(const t of g.targets){const line=el('div','sm-opportunity-result'),status=g.winner?(g.winner.symbol===t.symbol?' · Alvo vencedor':' · Desativado'):g.state==='ARMED'?' · Aguardando':' · Encerrado';
-        line.append(el('span','',t.symbol.replace(/USDT$/,'/USDT')),el('strong','',fmt(t.price)+' USDT'+status));
+        if(g.state==='ARMED'&&!g.winner)activeOpportunityQuoteRow(line,t);
+        else line.append(el('span','',t.symbol.replace(/USDT$/,'/USDT')),el('strong','',fmt(t.price)+' USDT'+status));
         const actions=el('div','sm-opportunity-target-actions'),p=state.pairs.find(p=>p.id===t.symbol);
         if(p){const b=el('button','sm-btn','Gráfico');b.type='button';b.onclick=()=>{selectPair(p);$('smChartStatus').scrollIntoView({behavior:'smooth',block:'center'});};actions.append(b);}
         if(g.state==='ARMED'){const b=el('button','sm-btn sm-opportunity-cancel-target','Cancelar alvo');b.type='button';b.disabled=opp.busy;b.setAttribute('aria-label','Cancelar apenas alvo '+t.symbol);b.onclick=()=>void cancelOpportunityTarget(g.id,t.symbol);actions.append(b);}
@@ -1273,9 +1315,10 @@
   if(window.IntersectionObserver){new IntersectionObserver(entries=>{state.visible=entries.some(e=>e.isIntersecting);root.dataset.marketVisible=String(state.visible);if(state.visible){start();if(Date.now()-state.lastSnapshot>7000)void loadSnapshot();}},{rootMargin:'100px'}).observe(root);}
   else{state.visible=true;root.dataset.marketVisible='true';start();}
   start();
-  setInterval(()=>{if(state.started&&state.visible&&!document.hidden)void loadSnapshot();if(state.preview&&Date.now()>=state.preview.expires){$('smConfirm').disabled=true;notice('smConfirmationStatus','A prévia expirou. Feche e revise a ordem novamente.',true);}},6000);
+  setInterval(()=>{if(state.started&&state.visible&&!document.hidden){refreshOpportunityQuotes();void loadSnapshot();}if(state.preview&&Date.now()>=state.preview.expires){$('smConfirm').disabled=true;notice('smConfirmationStatus','A prévia expirou. Feche e revise a ordem novamente.',true);}},6000);
   setInterval(()=>{if(state.started&&state.visible&&!document.hidden){void loadCatalog();void loadRates();if(state.analysis)renderAnalysis(state.analysis);}},15000);
   setInterval(()=>{if(state.started&&state.visible&&!document.hidden){void loadChartFills();void loadChartOpenBuys();void loadOpportunities();void loadPosition();}},30000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.started){refreshOpportunityQuotes();void loadCatalog();}});
   setInterval(()=>{if(!document.hidden){void loadNews();void loadAssets();}},180000);
   setInterval(()=>{if(state.started&&state.visible&&!document.hidden)void loadRadar();},120000);
 })();

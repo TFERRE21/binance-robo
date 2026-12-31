@@ -10,7 +10,7 @@ function setup(){
  function el(tag,cls='',text=''){return {tag,cls,textContent:String(text),children:[],append(...items){this.children.push(...items);},replaceChildren(...items){this.children=items;},addEventListener(){}};}
  function $(id){if(!nodes.has(id))nodes.set(id,el('div'));return nodes.get(id);}
  const now=Date.now(),state={assetStatus:'ok',assets:new Map(),assetUpdatedAt:now,lowCatalogAt:now,lowCatalogError:false,catalogEpoch:1,exchange:'binance',lowPage:0,lowPeriod:'all',pairs:[],pair:null,lowWindows:new Map(),lowSignals:new Map()};
- const box={state,$,el,renderLow24h:()=>{},show:(id,text)=>$(id).textContent=String(text),meta:p=>state.assets.get(p.base)||{},fmt:String,compact:String,pct:v=>v.toFixed(2)+'%',brlNode:()=>el('small','','BRL'),time:()=> '12:34:56',qs:o=>new URLSearchParams(o).toString(),api:async(url)=>{calls.push(url);return {rows:[]};}};
+ const box={state,$,el,renderLow24h:()=>{},renderOpportunityPicker:()=>{},show:(id,text)=>$(id).textContent=String(text),meta:p=>state.assets.get(p.base)||{},fmt:String,compact:String,pct:v=>v.toFixed(2)+'%',brlNode:()=>el('small','','BRL'),time:()=> '12:34:56',qs:o=>new URLSearchParams(o).toString(),api:async(url)=>{calls.push(url);return {rows:[]};}};
  vm.createContext(box);
  vm.runInContext(constants+logic+'\nthis.apiFns={topNearLowPairs,nearLowRows,renderNearLows,loadLowWindows,loadNearLowSignals};',box);
  function add(base,rank,{quote='USDT',cap=1e9,name=base,last=100.5,low=100,id=base+quote}={}){

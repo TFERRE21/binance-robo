@@ -18,7 +18,7 @@ function setup(fetcher){
   class Socket{constructor(url){this.url=url;sockets.push(this);}close(){this.closed=true;}}
   const ctx=vm.createContext({
     selectedAccountId:"7",operationChartSymbol:"",operationChartInterval:"15m",operationTVChart:null,operationSocket:null,operationCurrentPriceLine:null,operationEntryPriceLine:null,operationTakeProfitLines:[],usdBrl:5.7,usdBrlSource:"binance",
-    document:{getElementById,querySelectorAll:()=>cards},WebSocket:Socket,
+    document:{getElementById,querySelectorAll:()=>cards},WebSocket:Socket,URLSearchParams,cpChartFills:require("../publico/js/chart-trade-markers"),
     escapeHtml:String,moneyUSDT:x=>"US$ "+x.toFixed(2),moneyBRL:x=>"R$ "+x.toFixed(2),percent:x=>x.toFixed(2)+"%",console:{warn(){}},
     closeSocket:ws=>ws?.close(),refreshPositionMarketVariations:async()=>{},
     tvRows:rows=>rows.map(r=>({time:r[0]/1000,open:+r[1],high:+r[2],low:+r[3],close:+r[4]})),
@@ -36,7 +36,7 @@ function setup(fetcher){
   return {ctx,cards,els,charts,sockets};
 }
 const typicalFetch=async(url)=>{
-  if(url.includes("/trade-info"))return {};
+  if(url.includes("/fills"))return {};
   const u=new URL(url,"https://x.example");
   const symbol=u.searchParams.get("symbol"),interval=u.searchParams.get("interval");
   return data(symbol,interval,symbol==="PEPEUSDT"?"0.00000394":"2000.11");
@@ -80,7 +80,7 @@ test("actual incoming candle updates price and volume; wrong pair does not",asyn
 test("REST fallback refreshes actual bars when WebSocket not delivering",async()=>{
   let n=0;
   const {ctx,charts,els}=setup(async(url)=>{
-    if(url.includes("/trade-info"))return {};
+    if(url.includes("/fills"))return {};
     return data("PEPEUSDT","15m",++n===1?"0.00000394":"0.00000400");
   });
   await ctx.loadOpenOperationChart("PEPEUSDT");await ctx.refreshOperationCandles();
@@ -193,4 +193,41 @@ test("Open positions use real execution entry for display and fee-adjusted inves
  assert.equal(f.entry,1900);assert.equal(f.cost,1901);assert.equal(f.pnl,99);
  const sale=ctx.operationChartSale({sellOrders:[{price:2000,origQty:1,executedQty:0,type:"LIMIT",status:"NEW"}]},1900,f);
  assert.equal(sale.pnl,99);
+});
+
+test("positions use the authenticated account/pair fills, display actual execution details, and never mark pending orders",async()=>{
+ const ids=[];
+ const {ctx,charts,els}=setup(async url=>{
+   if(!url.includes("/fills"))return typicalFetch(url);
+   const p=new URL(url,"https://example.test").searchParams;ids.push([p.get("accountId"),p.get("symbol"),p.get("exchange")]);
+   return {success:true,accountId:"7",symbol:"PEPEUSDT",exchange:"binance",fills:[
+     {id:"1",side:"BUY",time:t+2000,price:"0.00000393",quantity:"1000"},
+     {id:"2",side:"SELL",time:t+3000,price:"0.00000394",quantity:"1000"},
+     {id:"3",side:"BUY",time:t-3000,price:"0.00000380",quantity:"1000"}
+   ]};
+ });
+ await ctx.loadOpenOperationChart("PEPEUSDT");await Promise.resolve();
+ assert.deepEqual(ids,[["7","PEPEUSDT","binance"]]);
+ assert.equal(charts[0].markers.length,2);
+ assert.equal(charts[0].markers[0].shape,"arrowUp");
+ assert.equal(charts[0].markers[1].shape,"arrowDown");
+ assert.match(els.get("operationFillStatus").textContent,/1 compra.*1 venda/);
+ const c=charts[0].bundle.candles;
+ charts[0].crosshair({time:t/1000,seriesData:new Map([[c,{open:.00000393,high:.00000394,low:.00000393,close:.00000394}]])});
+ assert.match(els.get("operationFillReadout").textContent,/0,00000393 USDT.*0,00000394 USDT/);
+ assert.equal(charts[0].lines[0].opts.lineWidth,1);
+ assert.match(charts[0].lines[0].opts.axisLabelColor,/rgba\(/);
+});
+test("late fills from another selected currency never leak into the newer chart",async()=>{
+ let finish;
+ const {ctx,charts}=setup(async url=>{
+   if(!url.includes("/fills"))return typicalFetch(url);
+   const symbol=new URL(url,"https://example.test").searchParams.get("symbol");
+   if(symbol==="PEPEUSDT")return new Promise(r=>finish=r);
+   return {success:true,exchange:"binance",accountId:"7",symbol,fills:[]};
+ });
+ await ctx.loadOpenOperationChart("PEPEUSDT");await ctx.loadOpenOperationChart("ETHUSDT");
+ finish({success:true,exchange:"binance",accountId:"7",symbol:"PEPEUSDT",fills:[{id:"1",side:"BUY",time:t+100,price:"0.0000039",quantity:"100"}]});
+ await Promise.resolve();
+ assert.equal(charts[1].markers.length,0);
 });

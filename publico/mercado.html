@@ -18,12 +18,13 @@
 })();
 </script>
 <link rel="stylesheet" href="/css/spot-market.css?v=20261230-17">
-<link rel="stylesheet" href="/css/position-chart-orders.css?v=20261230-7">
+<link rel="stylesheet" href="/css/position-chart-orders.css?v=20261231-8">
 <script defer src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="/js/market-page.js?v=20261224-1"></script>
-<script defer src="/js/position-chart-orders.js?v=20261230-8"></script>
+<script defer src="/js/position-chart-orders.js?v=20261231-8"></script>
 <script defer src="/js/price-alert-panel.js?v=20261230-6"></script>
-<script defer src="/js/spot-market.js?v=20261230-23"></script>
+<script defer src="/js/chart-trade-markers.js?v=20261231-1"></script>
+<script defer src="/js/spot-market.js?v=20261231-24"></script>
 </head>
 <body class="market-page">
 <header class="sm-page-header">
@@ -116,7 +117,7 @@
         <div class="sm-chart-disclosures"><details class="sm-chart-disclosure" id="smIndicatorSettings"><summary>Indicadores e marcações</summary>
         <div class="sm-indicator-bar"><label><input type="checkbox" id="smMaToggle" checked> Médias móveis</label><span id="smMa7">MA7 —</span><span id="smMa25">MA25 —</span><span id="smMa99">MA99 —</span></div>
         <div class="sm-fill-tools"><label><input type="checkbox" id="smShowFills" checked> Minhas execuções</label><span class="sm-green">▲ Compra</span><span class="sm-red">▼ Venda</span><button class="sm-btn" type="button" id="smFillRefresh">Atualizar histórico</button><span class="sm-muted" id="smFillStatus" role="status">Selecione uma conta Binance.</span></div>
-        <div class="sm-fill-tools sm-open-buy-tools"><label class="sm-open-buy-label"><input type="checkbox" id="smShowOpenBuys" checked> ━ Compras abertas</label><span id="smOpenBuyStatus" class="sm-muted" role="status">Selecione uma conta Binance e um par.</span></div>
+        <div class="sm-fill-tools sm-open-buy-tools"><label class="sm-open-buy-label"><input type="checkbox" id="smShowOpenBuys" checked> ━ Ordens limite abertas</label><span id="smOpenBuyStatus" class="sm-muted" role="status">Selecione uma conta Binance e um par.</span></div>
         </details><details class="sm-chart-disclosure" id="smMinimumSettings"><summary>Mínimas móveis · 24h / 48h / 72h / 7 dias</summary>
         <div class="sm-low-window-tools"><span class="sm-low-window-heading">Mínimas móveis</span> <span class="sm-muted sm-low-window-note">Linhas: distância do preço atual · janelas longas consultadas a cada ~2 min.</span><div class="sm-fill-tools sm-low24h-tools"><label class="sm-low24-label"><input type="checkbox" id="smShowLow24h" checked> ━ 24h</label><label class="sm-low48-label"><input type="checkbox" id="smShowLow48h" checked> ━ 48h</label><label class="sm-low72-label"><input type="checkbox" id="smShowLow72h" checked> ━ 72h</label><label class="sm-low168-label"><input type="checkbox" id="smShowLow168h" checked> ━ 7 dias</label></div><div class="sm-low-window-levels"><div class="sm-low-level"><span class="sm-muted" id="smLow24hStatus" role="status">24h · Aguardando cotação.</span><button type="button" class="sm-btn sm-low-target" id="smLow24Target" disabled>Usar como alvo</button></div><div class="sm-low-level"><span class="sm-muted" id="smLow48hStatus" role="status">48h · Aguardando cotação.</span><button type="button" class="sm-btn sm-low-target" id="smLow48Target" disabled>Usar como alvo</button></div><div class="sm-low-level"><span class="sm-muted" id="smLow72hStatus" role="status">72h · Aguardando cotação.</span><button type="button" class="sm-btn sm-low-target" id="smLow72Target" disabled>Usar como alvo</button></div><div class="sm-low-level"><span class="sm-muted" id="smLow168hStatus" role="status">7 dias · Aguardando cotação.</span><button type="button" class="sm-btn sm-low-target" id="smLow168Target" disabled>Usar como alvo</button></div></div></div>
         </details></div>
@@ -143,8 +144,9 @@
         </section>
         </div>
         <div id="smAnalysis" class="sm-analysis" hidden><div class="sm-card-head"><h3 id="smAnalysisTitle">Análise técnica</h3><button class="sm-btn" type="button" id="smClearAnalysis">Limpar</button></div><p id="smAnalysisStatus" class="sm-muted" role="status"></p><div id="smAnalysisMetrics" class="sm-analysis-grid"></div><p id="smAnalysisText"></p><p class="sm-risk">Cenário hipotético, sem garantia de execução ou lucro. Não é recomendação financeira; nenhuma ordem é enviada.</p></div>
+        <div id="smFillReadout" class="cp-chart-fill-readout" hidden></div>
         <div class="sm-chart-foot"><span id="smChartStatus" role="status">Sem cotação</span><span>Toque ou passe o cursor no preço e use + para negociar</span></div>
-        <details class="sm-fill-details" id="smFillDetails" hidden><summary id="smFillSummary">Execuções no período do gráfico</summary><div class="sm-fill-scroll"><table><thead><tr><th>Data / hora</th><th>Tipo</th><th>Preço executado</th><th>Quantidade</th></tr></thead><tbody id="smFillRows"></tbody></table></div><small class="sm-muted">Setas no candle da execução. Múltiplas execuções do mesmo lado no mesmo candle mostram o preço médio ponderado; confira os preços individuais aqui.</small></details>
+        <details class="sm-fill-details" id="smFillDetails" hidden><summary id="smFillSummary">Execuções no período do gráfico</summary><div class="sm-fill-scroll"><table><thead><tr><th>Data / hora</th><th>Tipo</th><th>Preço executado</th><th>Quantidade</th></tr></thead><tbody id="smFillRows"></tbody></table></div><small class="sm-muted">Setas marcam a vela da execução. Passe o cursor ou toque nela para ver o preço executado; múltiplas execuções mostram a média ponderada. Os preços individuais estão nesta tabela.</small></details>
       </article>
       <article class="sm-card sm-buy-card" id="smTradePanel">
         <div class="sm-card-head"><div><h3>Comprar <span id="smBuyAsset">Spot</span></h3><p id="smTradeAccount" class="sm-muted">Selecione uma conta cadastrada.</p></div><span class="sm-safe-label">Ordem real</span></div>

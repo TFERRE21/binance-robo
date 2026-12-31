@@ -16,8 +16,9 @@
 <script defer src="/js/insights.js?v=20261231-wallet2"></script>
 <script defer src="/js/exchange-manager.js?v=20261228-1"></script>
 <script defer src="/js/manual-spot-orders.js?v=20261225-4"></script>
-<link rel="stylesheet" href="/css/position-chart-orders.css?v=20261230-7">
-<script defer src="/js/position-chart-orders.js?v=20261230-7"></script>
+<link rel="stylesheet" href="/css/position-chart-orders.css?v=20261231-8">
+<script src="/js/chart-trade-markers.js?v=20261231-1"></script>
+<script defer src="/js/position-chart-orders.js?v=20261231-8"></script>
 <script defer src="/js/price-alert-panel.js?v=20261230-6"></script>
 <link rel="stylesheet" href="/css/position-history.css?v=20261229-1">
 <script defer src="/js/position-history.js?v=20261229-1"></script>
@@ -1438,6 +1439,11 @@ select.plan-locked{
           <p id="operationChartMenuStatus" role="status" aria-live="polite" hidden></p>
         </section>
       </div>
+      <div class="cp-chart-fill-strip">
+        <span class="cp-chart-fill-buy">▲ Compra executada</span><span class="cp-chart-fill-sell">▼ Venda executada</span>
+        <span id="operationFillStatus" class="cp-chart-fill-status">Selecione uma posição.</span><span class="cp-chart-fill-status">Toque ou passe o cursor na vela para ver o preço executado.</span>
+      </div>
+      <div id="operationFillReadout" class="cp-chart-fill-readout" hidden></div>
       <div class="operation-chart-footer">
         <div class="operation-chart-status" id="operationChartStatus">Aguardando confirmação da posição na Binance...</div>
         <button type="button" class="operation-chart-retry btn" onclick="retryOperationChart()">Atualizar gráfico</button>
@@ -3348,6 +3354,8 @@ function clearOperationChart(){
   if(price)price.textContent="—";
   if(ohlc)ohlc.textContent="—";
   clearOperationChartMetrics();
+  operationFillText("Selecione uma posição.");
+  renderOperationFillReadout(null);
   operationChartStatus("Aguardando confirmação da posição na Binance...");
 }
 function resetOperationAccount(account){
@@ -3514,7 +3522,7 @@ function syncOperationPriceLines(state,price){
     const limit=Number(order.price||0),trigger=Number(order.stopPrice||0);
     if(limit>0){
       const distance=price>0?((limit/price)-1)*100:null;
-      const label=order.robotTarget?"ALVO ROBÔ":"VENDA";
+      const label=order.robotTarget?"ALVO ROBÔ":order.status==="PARTIALLY_FILLED"?"VENDA PARCIAL":"VENDA ABERTA";
       specs.set("sell:"+key,{price:limit,title:label+(distance!==null?" "+percent(distance):""),color:"#c74d60",lineStyle:2});
     }
     if(trigger>0){
@@ -3527,7 +3535,7 @@ function syncOperationPriceLines(state,price){
     if(!specs.has(key)){try{series.removePriceLine(line)}catch{}state.lines.delete(key);}
   }
   for(const [key,spec] of specs){
-    const options={...spec,lineWidth:1,axisLabelVisible:true,lineVisible:true};
+    const options=globalThis.cpChartFills.priceLine({...spec,lineWidth:1,axisLabelVisible:true,lineVisible:true});
     if(state.lines.has(key))state.lines.get(key).applyOptions(options);
     else state.lines.set(key,series.createPriceLine(options));
   }
@@ -3535,26 +3543,48 @@ function syncOperationPriceLines(state,price){
   operationCurrentPriceLine=state.lines.get("current")||null;
   operationTakeProfitLines=[...state.lines].filter(([k])=>k.startsWith("sell:")).map(([,line])=>line);
 }
+function operationFillText(text){
+  const el=document.getElementById("operationFillStatus");if(el)el.textContent=text;
+}
+function renderOperationFillReadout(state,time=state?.fillHoverTime){
+  const el=document.getElementById("operationFillReadout");if(!el)return;
+  const format=v=>typeof v==="string"&&/^\d+(?:\.\d+)?$/.test(v)?v.replace(/(\.\d*?[1-9])0+$/,"$1").replace(/\.0+$/,"").replace(".",","):Number(v).toLocaleString("pt-BR",{maximumFractionDigits:18,useGrouping:false});
+  const text=state?globalThis.cpChartFills.readout(state.fillResult,time,"USDT",format):"";
+  el.textContent=text;el.hidden=!text;
+}
 function syncOperationMarkers(state){
   if(!currentOperationChart(state)||!operationTVChart?.candles||!state.rows.length)return;
-  const op=state.op||{},info=state.tradeInfo||{};
-  const buyMs=Number(op.robotBuyTime||info.lastBuy?.time||op.lastBuy?.time||0)||Date.parse(op.robotOpenedAt||"");
-  const sellMs=Number(info.lastSell?.time||op.lastSell?.time||0);
-  const period=state.interval.endsWith("m")?Number(state.interval.slice(0,-1))*60000:state.interval.endsWith("h")?Number(state.interval.slice(0,-1))*3600000:86400000;
-  const marker=(ms,side)=>{
-    // Never invent a purchase marker on a nearby candle when history is absent.
-    const candle=state.rows.find(row=>Number(row[0])<=ms&&ms<Number(row[0])+period);
-    if(!candle)return null;
-    return {time:Math.floor(Number(candle[0])/1000),position:side==="buy"?"belowBar":"aboveBar",color:side==="buy"?"#15966c":"#c74d60",shape:side==="buy"?"arrowUp":"arrowDown",text:side==="buy"?"COMPRA":"VENDA"};
-  };
-  const markers=[marker(buyMs,"buy"),marker(sellMs,"sell")].filter(Boolean).sort((a,b)=>a.time-b.time);
-  operationTVChart.candles.setMarkers(markers);
+  state.fillResult=globalThis.cpChartFills.build(state.fills||[],tvRows(state.rows),state.interval);
+  operationTVChart.candles.setMarkers(state.fillResult.markers);
+  renderOperationFillReadout(state);
+  if(state.fills){
+    const buys=state.fillResult.visible.filter(f=>f.side==="BUY").length,sells=state.fillResult.visible.length-buys;
+    const summary=buys||sells?buys+" compra(s) · "+sells+" venda(s) nos candles carregados":state.fills.length?"Sem execuções nos candles carregados. Amplie o período.":"Nenhuma execução retornada neste par.";
+    operationFillText(summary+(state.fillLimited?" · últimas 1.000 execuções":state.fillPartial?" · histórico parcial":"")+(state.fillError?" · atualização indisponível":""));
+  }else operationFillText(state.fillError?"Histórico de execuções indisponível.":"Consultando execuções da Binance…");
+}
+async function refreshOperationFills(state,force=false){
+  if(!currentOperationChart(state)||state.fillBusy||(!force&&Date.now()-(state.fillCheckedAt||0)<30000))return;
+  state.fillBusy=true;state.fillCheckedAt=Date.now();
+  try{
+    const params=new URLSearchParams({exchange:"binance",accountId:state.account,symbol:state.symbol});
+    const d=await apiFetch("/api/panel/spot-market/fills?"+params,{cache:"no-store"});
+    if(!currentOperationChart(state))return;
+    if(!d?.success||d.exchange!=="binance"||String(d.accountId)!==state.account||d.symbol!==state.symbol||!Array.isArray(d.fills))throw Error("Histórico inválido");
+    state.fills=d.fills;state.fillLimited=d.limited===true;state.fillPartial=d.partial===true;state.fillError=false;
+  }catch{
+    if(currentOperationChart(state))state.fillError=true;
+  }finally{
+    state.fillBusy=false;
+    if(currentOperationChart(state))syncOperationMarkers(state);
+  }
 }
 function updateOperationChartLive(op){
   const state=operationChartState;
   if(!state||!currentOperationChart(state)||String(op?.symbol||"")!==state.symbol)return;
   state.op=op;
   if(!operationTVChart?.chart)return;
+  void refreshOperationFills(state);
   const price=state.lastCandle?.close||Number(op.currentPrice||0);
   syncOperationPriceLines(state,price);
   setOperationPriceHeader(state,price);
@@ -3588,7 +3618,12 @@ function applyOperationCandle(state,candle,volume){
   if(state.lastCandle&&candle.time<state.lastCandle.time)return false;
   operationTVChart.candles.update(candle);
   operationTVChart.volume.update({time:candle.time,value:volume,color:candle.close>=candle.open?"rgba(22,199,132,.28)":"rgba(234,57,67,.28)"});
+  const newBar=state.lastCandle&&candle.time>state.lastCandle.time;
   state.lastCandle=candle;state.lastVolume=volume;
+  if(newBar&&candle.time*1000>Number(state.rows.at(-1)?.[0]||0)){
+    state.rows.push([candle.time*1000,candle.open,candle.high,candle.low,candle.close,volume]);
+    syncOperationMarkers(state);
+  }
   if(!state.crosshairActive)updateOperationOHLC(state,candle,volume);
   syncOperationPriceLines(state,candle.close);setOperationPriceHeader(state,candle.close);
   if(typeof window!=="undefined")window.cpChartOrders?.refreshPrice?.();
@@ -3678,6 +3713,7 @@ async function loadOpenOperationChart(symbol,force=false){
   if(price)price.textContent="—";
   if(ohlc)ohlc.textContent="—";
   clearOperationChartMetrics();
+  operationFillText("Consultando execuções da Binance…");renderOperationFillReadout(null);
   operationChartStatus("Carregando candles reais da Binance…");
   void refreshPositionMarketVariations();
   try{
@@ -3702,6 +3738,12 @@ async function loadOpenOperationChart(symbol,force=false){
       state.crosshairActive=!!candle;
       state.hoverCandle=candle||null;state.hoverVolume=volume;
       updateOperationOHLC(state,candle||state.lastCandle,candle?volume:state.lastVolume);
+      state.fillHoverTime=typeof param?.time==="number"?param.time:null;
+      renderOperationFillReadout(state);
+    });
+    operationTVChart.chart.subscribeClick?.(param=>{
+      if(!currentOperationChart(state))return;
+      state.fillHoverTime=typeof param?.time==="number"?param.time:null;renderOperationFillReadout(state);
     });
     // Show a comfortable recent view on desktop and mobile; fit button reveals all 300.
     const count=candles.length;
@@ -3709,9 +3751,8 @@ async function loadOpenOperationChart(symbol,force=false){
     else fitOperationChart();
     operationChartStatus("● Atualizado · dados reais da Binance","live");
     openOperationSocket(state);
-    // Report is optional: failure must not prevent the market chart.
-    void apiFetch("/api/panel/report/trade-info?account="+encodeURIComponent(account)+"&symbol="+encodeURIComponent(cleanSymbol))
-      .then(info=>{if(currentOperationChart(state)){state.tradeInfo=info;syncOperationMarkers(state);}}).catch(()=>{});
+    // Confirmed account-specific fills, separate from open-order price lines.
+    void refreshOperationFills(state,true);
   }catch(error){
     if(!currentOperationChart(state))return;
     state.loading=false;disposeOperationChart();operationChartRetryAt=Date.now()+5000;

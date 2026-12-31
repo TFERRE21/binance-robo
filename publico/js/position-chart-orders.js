@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const $=id=>document.getElementById(id);
+  const lineStyle=opts=>globalThis.cpChartFills?.priceLine(opts)||opts;
   function chartPrice(raw,format){
     const tick=Number(format?.minMove),precision=Number(format?.precision);
     if(!Number.isFinite(raw)||raw<=0||!Number.isFinite(tick)||tick<=0||!Number.isInteger(precision)||precision<0||precision>18)return null;
@@ -200,7 +201,7 @@
     try{
       if(references.has(price)){attachment.series.removePriceLine(references.get(price));references.delete(price);menuStatus('Linha removida.');}
       else{if(references.size>=20)throw Error('Remova uma linha antes de adicionar outra.');
-        references.set(price,attachment.series.createPriceLine({price:Number(price),title:'REFERÊNCIA',color:'#8a789e',lineStyle:2,lineWidth:1,axisLabelVisible:true}));menuStatus('Linha de referência traçada neste gráfico.');}
+        references.set(price,attachment.series.createPriceLine(lineStyle({price:Number(price),title:'REFERÊNCIA',color:'#8a789e',lineStyle:2,lineWidth:1,axisLabelVisible:true})));menuStatus('Linha de referência traçada neste gráfico.');}
       updateMenu();
     }catch(e){menuStatus(e.message||'Não foi possível alterar a linha.',true);}
   }
@@ -210,7 +211,7 @@
     const wanted=new Map(enabled?savedAlerts.filter(a=>!a.triggeredAt&&a.symbol===attachment.symbol&&Number.isFinite(Number(a.target))&&Number(a.target)>0&&['above','below'].includes(a.direction)).map(a=>[String(a.id),a]):[]);
     for(const [id,line] of alertLines)if(!wanted.has(id)){try{attachment.series.removePriceLine(line);}catch(_){}alertLines.delete(id);}
     for(const [id,a] of wanted){
-      const opts={price:Number(a.target),title:'ALERTA '+(a.direction==='above'?'↑':'↓'),color:'#9a6acd',lineStyle:2,lineWidth:1,axisLabelVisible:true};
+      const opts=lineStyle({price:Number(a.target),title:'ALERTA '+(a.direction==='above'?'↑':'↓'),color:'#9a6acd',lineStyle:2,lineWidth:1,axisLabelVisible:true});
       try{if(alertLines.has(id))alertLines.get(id).applyOptions(opts);else alertLines.set(id,attachment.series.createPriceLine(opts));}catch(_){}
     }
   }

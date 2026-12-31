@@ -94,3 +94,23 @@
 #cp-chart-order-dialog[data-mode="simulation"] #cpChartOrderBalance{border-color:#c59a28}
 #cp-chart-order-dialog #cpChartOrderProfit[data-direction="positive"]{color:var(--positive,#087c61)}
 #cp-chart-order-dialog #cpChartOrderProfit[data-direction="negative"]{color:var(--negative,#ad344e)}
+
+/* Translucent price cursor and compact fill captions; keep the trade menu/dialog opaque. */
+#operationChartOrderHost .cp-chart-order-plus{
+  background:color-mix(in srgb,var(--surface,var(--sm-surface,#fff)) 68%,transparent);
+  border-color:color-mix(in srgb,var(--line,var(--sm-border,#d5dde7)) 65%,transparent);
+  box-shadow:0 1px 4px #0c172b14;
+}
+#operationChartOrderHost .cp-chart-order-plus-icon{background:#e9bd40c4}
+#operationChartOrderHost .cp-chart-order-cursor{opacity:.48}
+#operationChartOrderHost .cp-chart-order-plus:focus-visible,
+#operationChartOrderHost .cp-chart-order-plus[aria-expanded="true"]{
+  background:var(--surface,var(--sm-surface,#fff));border-color:#d6a31c;
+}
+.cp-chart-fill-strip{display:flex;align-items:center;flex-wrap:wrap;gap:5px 12px;margin:7px 0 3px;font-size:11px;line-height:1.4}
+.cp-chart-fill-buy{color:var(--positive,var(--sm-green,#087c61));font-weight:700}
+.cp-chart-fill-sell{color:var(--negative,var(--sm-red,#ad344e));font-weight:700}
+.cp-chart-fill-status{color:var(--muted,var(--sm-muted,#637184))}
+.cp-chart-fill-readout{color:var(--ink,var(--sm-text,#172436));background:color-mix(in srgb,var(--surface,var(--sm-surface,#fff)) 85%,transparent);border-left:2px solid var(--line,var(--sm-border,#d5dde7));padding:5px 9px;margin:4px 0;font-size:12px;font-weight:650;line-height:1.4;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.cp-chart-fill-readout[hidden]{display:none!important}
+@media(max-width:600px){.cp-chart-fill-strip{gap:4px 9px}.cp-chart-fill-readout{font-size:11px}}

@@ -195,12 +195,12 @@ function normalizeBinanceFills(raw,symbol){
   return {fills:[...byId.values()].sort((a,b)=>a.time-b.time||a.id.localeCompare(b.id)),limited:raw.length>=1000,partial};
 }
 // Open limit buys are separate from fills and from locally saved previews.
-function normalizeBinanceOpenBuys(raw,symbol){
+function normalizeBinanceOpenBuys(raw,symbol,side="BUY"){
   if(!Array.isArray(raw))throw safe('Ordens abertas indisponíveis.',503);
   const byId=new Map();let partial=false;
   for(const row of raw){
     if(row?.symbol!==symbol){partial=true;continue;}
-    if(row.side!=='BUY'||!['LIMIT','LIMIT_MAKER'].includes(row.type)||!['NEW','PARTIALLY_FILLED'].includes(row.status))continue;
+    if(row.side!==side||!['LIMIT','LIMIT_MAKER'].includes(row.type)||!['NEW','PARTIALLY_FILLED'].includes(row.status))continue;
     try{
       const id=typeof row.orderId==='string'?row.orderId:Number.isSafeInteger(row.orderId)?String(row.orderId):'';
       if(!/^\d{1,30}$/.test(id))throw Error();
@@ -309,7 +309,8 @@ function createTrader(ex,creds,{fetcher=fetch,now=()=>Date.now()}={}){
   async function openBuys(symbol){
     if(ex!=='binance'||typeof symbol!=='string'||!/^[A-Z0-9]{2,30}$/.test(symbol))throw safe('Ordens abertas disponíveis para Binance Spot.');
     const raw=await request('/api/v3/openOrders','GET',{symbol});
-    return {...normalizeBinanceOpenBuys(raw,symbol),updatedAt:now()};
+    const buys=normalizeBinanceOpenBuys(raw,symbol),sells=normalizeBinanceOpenBuys(raw,symbol,'SELL');
+    return {...buys,sellOrders:sells.orders,partial:buys.partial||sells.partial,updatedAt:now()};
   }
   async function openLinkedBuys(){
     if(ex!=='binance')throw safe('Ordens vinculadas disponíveis na Binance Spot.');

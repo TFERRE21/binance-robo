@@ -108,10 +108,10 @@
     if(height<24||width<30)return;
     const items=[];
     for(const e of entries.values()){
-      const y=series.priceToCoordinate(Number(e.options.price)),visible=e.options.lineVisible!==false&&e.options.axisLabelVisible!==false&&!!e.options.title&&Number.isFinite(y)&&y>=0&&y<=height-2;
+      const y=series.priceToCoordinate(Number(e.options.price)),labelVisible=e.options.railLabelVisible??(e.options.lineVisible!==false&&e.options.axisLabelVisible!==false),visible=labelVisible&&!!e.options.title&&Number.isFinite(y)&&y>=0&&y<=height-2;
       if(!visible){e.node.hidden=true;continue;}
       e.node.hidden=false;
-      items.push({node:e.node,y,height:e.node.offsetHeight||22,color:e.options.color,title:e.options.title,priority:/^ATUAL|^COMPRA|^ENTRADA|^VENDA/.test(e.options.title)?2:1});
+      items.push({node:e.node,y,height:e.node.offsetHeight||22,color:e.options.color,title:e.options.title,priority:/^(?:ATUAL|COMPRA|ENTRADA|VENDA|MÍNIMA)/.test(e.options.title)?2:1});
     }
     const cursor=rail.cursor?.(height);
     if(cursor&&Number.isFinite(cursor.y))items.push({...cursor,priority:100,cursor:true});
@@ -141,13 +141,15 @@
     entry.options={...entry.options,...options};const o=entry.options;
     entry.node.textContent=o.title||'';entry.node.title=(o.title||'')+' · '+String(o.price);
     entry.node.style.setProperty('--cp-level-color',o.color||'#64748b');
-    entry.native.applyOptions({...options,title:''});
+    entry.native.applyOptions({...nativeLineOptions(options),title:''});
   }
+  // railLabelVisible is presentation-only, not a Lightweight Charts option.
+  function nativeLineOptions({railLabelVisible,...options}){return options;}
   function createLine(series,options){
     const rail=rails.get(series);
-    if(!rail)return series.createPriceLine(options);
+    if(!rail)return series.createPriceLine({...nativeLineOptions(options),...(options.railLabelVisible===true?{lineVisible:true,axisLabelVisible:true}:{})});
     // Blank the native title, not the numeric price on the right axis.
-    const native=series.createPriceLine({...options,title:''}),node=rail.host.ownerDocument.createElement('div');
+    const native=series.createPriceLine({...nativeLineOptions(options),title:''}),node=rail.host.ownerDocument.createElement('div');
     node.className='cp-chart-level-tag';node.hidden=true;rail.layer.append(node);
     const entry={native,node,options:{},rail};
     const line={applyOptions:o=>updateLevel(entry,o),options:()=>({...entry.options})};

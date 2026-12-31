@@ -19,7 +19,7 @@
 </script>
 <link rel="stylesheet" href="/css/spot-market.css?v=20261230-17">
 <link rel="stylesheet" href="/css/position-chart-orders.css?v=20261231-11">
-<link rel="stylesheet" href="/css/spot-opportunity-picker.css?v=20261231-2">
+<link rel="stylesheet" href="/css/spot-opportunity-picker.css?v=20261231-3">
 <script defer src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="/js/market-page.js?v=20261224-1"></script>
 <script defer src="/js/position-chart-orders.js?v=20261231-9"></script>
@@ -27,7 +27,7 @@
 <script defer src="/js/chart-trade-markers.js?v=20261231-4"></script>
 <script defer src="/js/spot-order-allocation.js?v=20261231-1"></script>
 <script defer src="/js/spot-market.js?v=20261231-30"></script>
-<script defer src="/js/near-minima-alerts.js?v=20261231-1"></script>
+<script defer src="/js/near-minima-alerts.js?v=20261231-2"></script>
 </head>
 <body class="market-page">
 <header class="sm-page-header">
@@ -84,7 +84,7 @@
   </article>
   <article class="sm-card sm-radar sm-near-low sm-workspace-panel" id="smNearLowPanel" hidden aria-labelledby="smNearLowTitle">
     <div class="sm-card-head"><div><h3 id="smNearLowTitle">Top 30 mundial · próximas das mínimas</h3><p id="smNearLowStatus" role="status">Consultando o Top 30 mundial...</p></div><div class="sm-low-filter"><label for="smNearLowPeriod">Janela</label><select id="smNearLowPeriod"><option value="all">Todas as mínimas</option><option value="24">24h</option><option value="48">48h</option><option value="72">72h</option><option value="168">7 dias</option></select><button type="button" id="smNearLowRefresh" class="sm-btn">Atualizar</button></div></div>
-    <div class="sm-near-alert"><div><strong>Alertas no celular</strong><small>Binance · até 1% acima das mínimas de 24h, 48h, 72h ou 7 dias</small><span id="smNearAlertStatus" role="status">Verificando alertas…</span></div><div class="sm-near-alert-actions"><button type="button" class="sm-btn" id="smNearAlertToggle" disabled>Ativar alertas</button><a href="/index.html#notificationsCard">Configurar aparelho</a></div></div>
+    <div class="sm-near-alert"><div><strong>Alertas no celular</strong><small>Binance · até 1% acima das mínimas de 24h, 48h, 72h ou 7 dias</small><span id="smNearAlertStatus" role="status">Verificando alertas…</span><span id="smNearAlertTestStatus" role="status" hidden></span></div><div class="sm-near-alert-actions"><button type="button" class="sm-btn" id="smNearAlertToggle" disabled>Ativar alertas</button><button type="button" class="sm-btn" id="smNearAlertTest" disabled>Enviar teste</button><a href="/index.html#notificationsCard">Configurar aparelho</a></div></div>
     <div id="smNearLowRows" class="sm-radar-rows"></div>
     <div class="sm-pages sm-near-low-pages" id="smNearLowPages" hidden><button type="button" class="sm-btn" id="smNearLowPrev" disabled>Anterior</button><span id="smNearLowPage">—</span><button type="button" class="sm-btn" id="smNearLowNext" disabled>Próxima</button></div>
     <details class="sm-method"><summary>Critérios da seleção e cálculo</summary><p class="sm-muted sm-radar-note">Somente ativos das posições 1 a 30 do ranking global de capitalização do CoinGecko, com par USDT na corretora e identidade e capitalização verificadas. Stablecoins, moedas fiduciárias tokenizadas e duplicatas comuns são excluídas: as posições excluídas ou indisponíveis não são preenchidas com ativos de posição 31 ou inferior. O número de elegíveis pode ser menor que 30; cada card mostra a posição mundial original. O painel indica a hora do ranking, inclusive quando usa dados anteriores. Exibe pares até 1% acima de uma mínima móvel de 24h, 48h, 72h ou 7 dias. RSI, tendência e reação de alta de 15m nos pares elegíveis, quando há candles suficientes; volume de 24h. Na Binance, janelas longas são arredondadas ao minuto; nas demais corretoras são aproximações por candles de 1h. Reação de alta: último candle fechado acima do anterior e da MA7, com RSI entre 35 e 70. Não confirma reversão. Proximidade da mínima não indica que o preço voltará a subir.</p></details>

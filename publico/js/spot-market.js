@@ -276,15 +276,16 @@
   function topNearLowPairs(pairs){
     if(!['ok','partial','stale'].includes(state.assetStatus))return [];
     const candidates=pairs.filter(p=>{
-      const symbol=String(p.base||'').toUpperCase(),asset=meta(p),cap=asset.marketCap;
-      // Never use volume or guess capitalization for an unidentified ticker.
-      if(p.quote!=='USDT'||!symbol||!Number.isFinite(cap)||cap<=0||LOW_EXCLUDED.has(symbol))return false;
+      const symbol=String(p.base||'').toUpperCase(),asset=meta(p),cap=asset.marketCap,rank=asset.rank;
+      // Strict global positions 1–30. An unavailable/excluded asset leaves a gap;
+      // never backfill with a lower-ranked coin or infer rank from exchange volume.
+      if(p.quote!=='USDT'||!symbol||!Number.isSafeInteger(rank)||rank<1||rank>NEAR_LOW_TOP||!Number.isFinite(cap)||cap<=0||LOW_EXCLUDED.has(symbol))return false;
       // Additional defense against newly listed fiat-pegged tokens and wrappers.
       if(/^(?:[A-Z0-9]{0,6}(?:USD|EUR)[A-Z0-9]{0,6})$/.test(symbol)||/\b(?:stablecoin|wrapped|bridged|tokenized (?:gold|dollar|euro))\b/i.test(asset.name||''))return false;
       return true;
-    }).sort((a,b)=>meta(b).marketCap-meta(a).marketCap||a.id.localeCompare(b.id));
-    const seen=new Set(),top=[];
-    for(const p of candidates){if(seen.has(p.base))continue;seen.add(p.base);top.push(p);if(top.length===NEAR_LOW_TOP)break;}
+    }).sort((a,b)=>meta(a).rank-meta(b).rank||meta(b).marketCap-meta(a).marketCap||a.id.localeCompare(b.id));
+    const seen=new Set(),ranks=new Set(),top=[];
+    for(const p of candidates){const symbol=String(p.base).toUpperCase(),rank=meta(p).rank;if(seen.has(symbol)||ranks.has(rank))continue;seen.add(symbol);ranks.add(rank);top.push(p);}
     return top;
   }
   function nearLowRows(pairs){
@@ -314,7 +315,7 @@
   function openNearLow(symbol,epoch,buy){
     if(epoch!==state.catalogEpoch||state.lowCatalogError||!state.lowCatalogAt)return;
     const row=nearLowRows(state.pairs).find(r=>r.p.id===symbol);
-    if(!row){renderNearLows();show('smNearLowStatus','O par não está mais entre os elegíveis ou saiu da faixa de 1%.');return;}
+    if(!row){renderNearLows();show('smNearLowStatus','O par não está mais entre os elegíveis do Top 30 mundial ou saiu da faixa de 1%.');return;}
     $('smQuote').value='USDT';$('smOnlyFav').checked=false;$('smOnlyRadar').checked=false;$('smSearch').value='';state.page=0;
     closeDiscoveryForTrade();state.pendingChartBuy=null;selectPair(row.p);renderPairs();renderTape();
     $(buy?'smTradePanel':'smChart').scrollIntoView({block:'start',behavior:'smooth'});
@@ -323,21 +324,26 @@
     const dst=$('smNearLowRows');dst.replaceChildren();
     const top=topNearLowPairs(state.pairs),windows=LOW_WINDOWS.filter(w=>state.lowPeriod==='all'||String(w.h)===state.lowPeriod),available=top.filter(p=>windows.some(w=>lowLevel(p,p.ticker,w.h))).length;
     const rankingReady=['ok','partial','stale'].includes(state.assetStatus);
-    const ready=rankingReady&&top.length>0&&state.lowCatalogAt>0&&!state.lowCatalogError&&available>0;
+    const catalogReady=rankingReady&&state.lowCatalogAt>0&&!state.lowCatalogError;
+    const ready=catalogReady&&top.length>0&&available>0;
     const rows=ready?nearLowRows(state.pairs):[],pages=Math.max(1,Math.ceil(rows.length/NEAR_LOW_PAGE));
     state.lowPage=Math.min(Math.max(0,state.lowPage),pages-1);
     $('smNearLowPages').hidden=pages<=1;$('smNearLowPrev').disabled=state.lowPage===0;$('smNearLowNext').disabled=state.lowPage===pages-1;
-    show('smNearLowPage',(state.lowPage+1)+' / '+pages);show('smNearLowCount',ready?rows.length:'—');
+    show('smNearLowPage',(state.lowPage+1)+' / '+pages);show('smNearLowCount',ready||catalogReady&&!top.length?rows.length:'—');
+    const rankingStamp=' · CoinGecko: '+(state.assetUpdatedAt?new Date(state.assetUpdatedAt).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'horário indisponível')+(state.assetStatus==='stale'?' (ranking anterior)':state.assetStatus==='partial'?' (dados parciais)':'');
     if(!ready){
-      const message=state.assetStatus==='loading'?'Consultando as maiores capitalizações...':!rankingReady?'Ranking de capitalização indisponível.':!state.lowCatalogAt&&!state.lowCatalogError?'Consultando cotações USDT...':!top.length?'Nenhum par USDT com capitalização válida.':'Mínimas indisponíveis ou aguardando consulta nesta janela.';
-      show('smNearLowStatus',message);return;
+      const message=state.assetStatus==='loading'?'Consultando o Top 30 mundial...':!rankingReady?'Ranking de capitalização global indisponível.':!catalogReady?'Cotações USDT indisponíveis ou aguardando consulta.':!top.length?'0/30 elegíveis no ranking global'+rankingStamp:top.length+'/30 elegíveis no ranking global · Mínimas indisponíveis ou aguardando consulta'+rankingStamp;
+      show('smNearLowStatus',message);
+      if(catalogReady&&!top.length)dst.append(el('p','sm-empty','Nenhum ativo das posições 1–30 tem par USDT e capitalização verificada após os filtros. Não usamos moedas abaixo da 30ª posição.'));
+      return;
     }
-    show('smNearLowStatus',rows.length+' de '+top.length+' maiores por capitalização · '+available+' com mínima válida · Cobertura '+windows.map(w=>w.label+': '+top.filter(p=>lowLevel(p,p.ticker,w.h)).length+'/'+top.length).join(' · ')+' · Consulta '+time(state.lowCatalogAt)+(state.assetStatus==='stale'?' · Ranking anterior: '+time(state.assetUpdatedAt):state.assetStatus==='partial'?' · Ranking parcial':''));
+    show('smNearLowStatus',rows.length+' próximas das mínimas · '+top.length+'/30 elegíveis no ranking global · '+available+' com mínima válida · Cobertura '+windows.map(w=>w.label+': '+top.filter(p=>lowLevel(p,p.ticker,w.h)).length+'/'+top.length).join(' · ')+' · Cotações '+time(state.lowCatalogAt)+rankingStamp);
     const epoch=state.catalogEpoch;
     for(const {p,distance,levels} of rows.slice(state.lowPage*NEAR_LOW_PAGE,(state.lowPage+1)*NEAR_LOW_PAGE)){
       const item=el('div','sm-radar-item'),head=el('div','sm-radar-item-head');
       const label=distance===0?'Na mínima':distance<0.01?'< 0,01% acima':'+'+Math.min(distance,1).toFixed(2).replace('.',',')+'% acima';
-      head.append(el('b','',p.base+'/USDT'),el('span','sm-near-low-tag',label));
+      const rank=meta(p).rank;const title=el('b','','#'+rank+' · '+p.base+'/USDT');title.title='Posição '+rank+' no ranking global de capitalização (CoinGecko)';
+      head.append(title,el('span','sm-near-low-tag',label));
       const stats=el('div','sm-near-low-stats');
       const capital=el('div','sm-low-cap');capital.append(el('small','sm-muted','Cap. US$ '+compact(meta(p).marketCap)),el('small','sm-muted','Vol. 24h: '+compact(p.ticker.volume)+' USDT'));stats.append(capital);
       const current=el('div','sm-low-price-row sm-low-current');current.append(el('small','sm-muted','Atual'),el('b','',fmt(p.ticker.last)+' USDT'),brlNode(p.ticker.last,'USDT'));stats.append(current);
@@ -352,12 +358,12 @@
         cell.append(el('small','sm-muted','Mínima '+g.labels.join(' / ')+' · '+(g.distance===0?'na mínima':pct(g.distance)+' acima')),el('b','',fmt(g.value)+' USDT'),brlNode(g.value,'USDT'));stats.append(cell);
       }
       const dedicated=state.lowSignals.get(p.id)?.metric;const signal=dedicated?.expiresAt>Date.now()?dedicated:(state.radar?.metrics||state.radar?.rows||[]).find(r=>r.symbol===p.id&&r.expiresAt>Date.now());
-      stats.append(el('small',signal?.favorable?'sm-green sm-low-indicator':'sm-muted sm-low-indicator',signal?'RSI 15m: '+Number(signal.rsi).toFixed(1)+' · '+signal.trend+(signal.reaction?' · Reação de alta':signal.favorable?' · Sinal altista':' · Sem reação de alta confirmada'):'RSI 15m: não analisado'));
+      stats.append(el('small',signal?.reaction||signal?.favorable?'sm-green sm-low-indicator':'sm-muted sm-low-indicator',signal?'RSI 15m: '+Number(signal.rsi).toFixed(1)+' · '+signal.trend+(signal.reaction?' · Reação de alta':signal.favorable?' · Sinal altista':' · Sem reação de alta confirmada'):'RSI 15m: não analisado'));
       const actions=el('div','sm-radar-actions'),view=el('button','sm-btn','Gráfico'),buy=el('button','sm-quick-buy','Abrir compra');
       view.type=buy.type='button';view.addEventListener('click',()=>openNearLow(p.id,epoch,false));buy.addEventListener('click',()=>openNearLow(p.id,epoch,true));
       actions.append(view,buy);item.append(head,stats,actions);dst.append(item);
     }
-    if(!rows.length)dst.append(el('p','sm-empty','Nenhum par com dados válidos está até 1% acima das mínimas selecionadas.'));
+    if(!rows.length)dst.append(el('p','sm-empty','Nenhum par elegível do Top 30 mundial está até 1% acima das mínimas selecionadas.'));
   }
   async function loadRadar(){
     const epoch=state.catalogEpoch,ex=state.exchange;

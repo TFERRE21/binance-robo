@@ -123,6 +123,13 @@ router.get('/low-windows',route(async(req,res)=>{
   if(typeof symbols!=='string'||symbols.length>2000)throw safe('Informe os pares para consultar as mínimas.');
   res.json({success:true,...await scanLowWindows(exchange,symbols.split(','))});
 }));
+// Read-only evidence for the selected pair: independent historical slices.
+router.get('/low-history',route(async(req,res)=>{
+  const {exchange,symbol}=req.query;checkPair(exchange,symbol);
+  await marketData.market(exchange,symbol);
+  const bars=await marketData.candles(exchange,symbol,'1h');
+  res.json({success:true,exchange,symbol,...require('../services/marketLowHistory').historicalLowRanges(bars)});
+}));
 router.get('/low-signals',route(async(req,res)=>{
   const {exchange,symbols}=req.query;
   if(typeof symbols!=='string'||symbols.length>2000)throw safe('Informe os pares para análise técnica.');
